@@ -6,7 +6,7 @@
  */
 
 // 코드를 고칠 때마다 날짜를 바꿔 두면, 웹앱 주소를 브라우저에서 열어 배포 버전을 확인할 수 있습니다.
-var API_VERSION = '2026-11-27 느린 학생 과제 메일(과제메일.gs) 추가';
+var API_VERSION = '2026-12-02 학습 기록 저장에 구글 로그인 확인(계정.gs learnCheck_)';
 
 // 화면에서 부를 수 있는 함수 목록 (여기 없는 이름은 거절)
 var PUBLIC_ACTIONS = {
@@ -81,6 +81,11 @@ function doPost(e) {
     var args = Array.isArray(req.args) ? req.args : [];
 
     if (PUBLIC_ACTIONS.hasOwnProperty(action)) {
+      // 기록·포인트가 쌓이는 저장은 로그인한 본인(또는 맡은 학급 선생님)만 — 계정.gs의 learnCheck_
+      if (LEARN_GUARDED.indexOf(action) !== -1) {
+        var why = learnCheck_(req.idToken, args[0]);
+        if (why) return json_({ ok: false, error: why, needLogin: true });
+      }
       return json_({ ok: true, result: PUBLIC_ACTIONS[action].apply(null, args) });
     }
     if (ADMIN_ACTIONS.hasOwnProperty(action)) {
@@ -112,6 +117,7 @@ function logError_(where, err, req) {
     if (!sh) return;
     var safeReq = JSON.parse(JSON.stringify(req || {}));
     delete safeReq.adminPassword; // 비밀번호는 기록하지 않음
+    delete safeReq.idToken; // 학습 저장의 로그인 증표도 기록하지 않음
     // 로그인 증표(보고서·포인트의 idToken)도 기록하지 않음
     if (Array.isArray(safeReq.args) && safeReq.args[0] && safeReq.args[0].idToken) safeReq.args[0] = { idToken: '(생략)' };
     sh.appendRow([new Date(), where, String(err && err.stack || err), JSON.stringify(safeReq).slice(0, 2000)]);

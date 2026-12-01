@@ -1,17 +1,17 @@
 /*
  * login.js — 진단 첫 화면(index.html)의 구글 로그인과 '평가자 선택' 자동 채우기
  *
- *  - '평가자 선택' 줄 오른쪽에 [🔑 구글 로그인] 버튼을 붙입니다. 로그인은 선택 사항입니다.
- *  - 로그인하면 서버(GAS 계정.gs의 whoAmI)가 시트에서 찾아
- *      학생 → 학년·반·번호·이름을 채우고 바꿀 수 없게 잠급니다.
- *      담임 → 학년·반을 채웁니다(번호는 선생님이 고름).
- *      그 밖의 교사·명단에 없는 계정 → 지금처럼 직접 고릅니다.
- *  - 실시간 현황판용 익명 로그인(api.js, Firebase 앱 이름 'live-report')과 섞이지 않도록
- *    이 파일은 따로 'student-login'이라는 이름의 Firebase 앱을 씁니다.
- *  - config.js의 FIREBASE가 비어 있으면 버튼을 만들지 않습니다(예전과 똑같이 작동).
+ *  - '평가자 선택' 줄 맨 앞에 [🔑 구글 로그인] 버튼을 붙입니다.
+ *  - 2026-12-02부터 로그인해야 학습할 수 있습니다.
+ *      로그인 전 / 명부에 없는 계정 → 평가자 칸을 비우고 잠금 (진단 시작 불가, 서버도 저장을 거절)
+ *      학생 → 학년·반·번호·이름을 채우고 잠금
+ *      선생님(교사학급 시트) → 직접 고를 수 있음, 담임이면 학년·반을 미리 채움
+ *  - 서버(GAS 계정.gs의 whoAmI)가 시트에서 누구인지 찾습니다. 저장할 때도 서버가 다시 확인합니다(learnCheck_).
+ *  - 로그인 연결은 api.js의 window.loginAuth()를 함께 씁니다(Firebase 앱 이름 'student-login').
+ *    실시간 현황판용 익명 로그인('live-report')과는 섞이지 않습니다.
+ *  - config.js의 FIREBASE가 비어 있으면 버튼을 만들지 않고 예전처럼 직접 고릅니다.
  */
 (function () {
-  var FB_VER = '10.12.2';
   var SEL = ['grade', 'classNum', 'studentNum'];
   var am = null, auth = null, box = null, applied = null;
 
@@ -31,17 +31,43 @@
     box.style.cssText = 'display:inline-flex;align-items:center;gap:8px;margin-right:10px;font-size:14px;color:#334155;';
     bar.insertBefore(box, bar.firstChild); // 로그인을 맨 앞에: 로그인하면 뒤의 선택 칸이 자동으로 채워짐
     show('<button type="button" disabled style="' + btnCss('#94a3b8') + '">🔑 로그인 준비 중…</button>');
+    loginOn = true;
+    closed();   // 로그인이 확인될 때까지 평가자를 고를 수 없음
 
-    var base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
-    Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]).then(function (m) {
-      am = m[1];
-      auth = am.getAuth(m[0].initializeApp(cfg, 'student-login'));
+    window.loginAuth().then(function (a) {
+      am = a.am;
+      auth = a.auth;
       am.onAuthStateChanged(auth, function (u) {
         reportAccess(false);
         if (u && !u.isAnonymous) identify(u); else signedOut();
       });
-    }).catch(function () { show(''); });
+    }).catch(function () {
+      show(tag('#fee2e2', '#991b1b', '로그인 기능을 불러오지 못했어요. 새로고침해 주세요'));
+    });
   });
+
+  // 진단 시작 버튼을 눌렀는데 학생이 비어 있을 때 보여 줄 말 (index.html의 시작 함수들이 부름)
+  window.loginNeedMsg = function () {
+    if (loginOn && !applied && !teacher) {
+      if (loginState === 'none') return '학생명부에 없는 계정이에요. 로그아웃한 뒤 학교 계정(@cpe.es.kr)으로 다시 로그인해 주세요!';
+      if (loginState === 'error') return '로그인을 확인하지 못했어요. 새로고침한 뒤 다시 로그인해 주세요!';
+      return '먼저 맨 앞의 🔑 구글 로그인을 눌러 학교 계정으로 로그인해 주세요!';
+    }
+    return '학생 정보를 먼저 선택해주세요!';
+  };
+  var teacher = false, loginOn = false, loginState = 'out';
+
+  // 평가자 칸을 비우고 잠금 (로그인 전·명부에 없는 계정)
+  function closed(state) {
+    teacher = false;
+    loginState = state || 'out';
+    whenListReady(function () {
+      if (applied || teacher) return;
+      var n = $('studentNum');
+      if (n && n.value) { n.value = ''; n.dispatchEvent(new Event('change')); }
+    });
+    lock('구글 로그인을 하면 자동으로 채워져요');
+  }
 
   function btnCss(bg) {
     return 'font-size:15px;font-weight:bold;padding:6px 12px;border-radius:8px;border:none;cursor:pointer;color:#fff;background:' + bg + ';';
@@ -51,9 +77,9 @@
   function reportAccess(on) { if (window.setReportAccess) window.setReportAccess('login', on); }
 
   function signedOut() {
-    unlock();
     markMine(null);
     applied = null;
+    closed();
     show('<button type="button" id="loginBtn" style="' + btnCss('#2563eb') + '">🔑 구글 로그인</button>');
     $('loginBtn').onclick = function () {
       var p = new am.GoogleAuthProvider();
@@ -82,14 +108,15 @@
       if (res.role === 'student') {
         whenListReady(function () {
           var ok = choose(res.grade, res.classNum, res.num);
-          if (!ok) { show(tag('#fef3c7', '#92400e', '⚠ 명부와 맞지 않아요: ' + esc(res.grade + '학년 ' + res.classNum + ' ' + res.num + '번')) + logoutLink()); bindLogout(); return; }
-          lock();
+          if (!ok) { closed(); show(tag('#fef3c7', '#92400e', '⚠ 명부와 맞지 않아요: ' + esc(res.grade + '학년 ' + res.classNum + ' ' + res.num + '번')) + logoutLink()); bindLogout(); return; }
+          lock('로그인한 학생으로 고정되어 있어요');
           markMine(res.grade);
           applied = res;
           show(tag('#dcfce7', '#166534', '🎒 ' + esc(res.grade + '학년 ' + res.classNum + ' ' + res.num + '번 ' + res.name)) + logoutLink());
           bindLogout();
         });
       } else if (res.role === 'teacher') {
+        teacher = true;
         unlock();
         reportAccess(true);
         var h = res.homeroom || [];
@@ -98,13 +125,13 @@
         show(tag('#e0e7ff', '#3730a3', '👩‍🏫 ' + esc(h.length ? h.map(function (x) { return x.grade + '학년 ' + x.classNum; }).join(', ') + ' 담임' : '선생님')) + logoutLink());
         bindLogout();
       } else {
-        unlock();
-        show(tag('#f1f5f9', '#475569', esc(res.email) + ' — 명부에 없는 계정이에요. 직접 골라 주세요') + logoutLink());
+        closed('none');
+        show(tag('#f1f5f9', '#475569', esc(res.email) + ' — 학생명부에 없는 계정이에요. 학교 계정으로 다시 로그인하거나 선생님께 알려 주세요') + logoutLink());
         bindLogout();
       }
     }).catch(function (e) {
-      unlock();
-      show(tag('#fee2e2', '#991b1b', '로그인 확인 실패 — 직접 골라 주세요') + logoutLink());
+      closed('error');
+      show(tag('#fee2e2', '#991b1b', '로그인을 확인하지 못했어요 — 새로고침하거나 다시 로그인해 주세요') + logoutLink());
       bindLogout();
       if (window.console) console.warn('로그인 확인 실패:', e && e.message);
     });
@@ -151,8 +178,8 @@
     (MINE[String(grade)] || []).forEach(function (id) { var b = $(id); if (b) { b.classList.add('mine'); b.title = '우리 학년 영역'; } });
   }
 
-  function lock() {
-    SEL.forEach(function (id) { var s = $(id); if (s) { s.disabled = true; s.title = '로그인한 학생으로 고정되어 있어요'; } });
+  function lock(why) {
+    SEL.forEach(function (id) { var s = $(id); if (s) { s.disabled = true; s.title = why || ''; } });
   }
   function unlock() {
     SEL.forEach(function (id) { var s = $(id); if (s) { s.disabled = false; s.title = ''; } });
