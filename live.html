@@ -987,7 +987,9 @@ function workHtml(num, compact) {
     let g = {}, e = {};
     try { g = JSON.parse(pr.g || '{}'); } catch (x) { /* 빈 칸 */ }
     try { e = JSON.parse(pr.e || '{}'); } catch (x) { /* 빈 칸 */ }
-    return `<div class="wkc${pr.r ? ' bad' : ''}"><div class="wkt">문제 ${Number(q) + 1} <span>${esc(pr.x || '')}</span>${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
+    // 카드 안에 문제가 그대로 그려지는 경우(주어진 수·가로셈 식)는 윗줄에 문제를 다시 쓰지 않음
+    const showX = !(g && g.t === 2);
+    return `<div class="wkc${pr.r ? ' bad' : ''}"><div class="wkt">문제 ${Number(q) + 1} ${showX ? `<span>${esc(pr.x || '')}</span>` : ''}${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
   }).join('');
   const after = laterAttempt(num, w);
   const state = w.done ? '제출함' : after ? '제출 안 하고 그만둠' : '풀이 중';
