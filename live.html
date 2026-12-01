@@ -182,6 +182,19 @@
   table.wkg td.root, .wki .in.root { background: #f04438; color: #fff; }
   .wki { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; min-height: 30px; }
   .wki .in { min-width: 17px; padding: 1px 4px; border: 1.5px solid #84caff; border-radius: 5px; color: #0e7ad1; background: #f5faff; text-align: center; }
+  /* 📌 나란히 보기: 여러 학생의 풀이를 화면 아래에 함께 띄움 (최대 4명) */
+  .watch { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: none; gap: 8px; padding: 8px; background: #fff;
+    border-top: 2px solid #84caff; box-shadow: 0 -4px 16px rgba(16,24,40,.12); max-height: 48vh; }
+  .watch.show { display: flex; }
+  .wcol { flex: 1 1 0; min-width: 0; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  .wcol-h { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; position: sticky; top: -6px; background: #fff; padding: 2px 0; }
+  .wcol-h .wn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wcol-h button { padding: 2px 8px; font-size: 12px; }
+  .wcol .wkh { font-size: 12px; margin: 0 0 4px; }
+  .wcol .wkh small { margin-left: 0; }
+  .wcol .wkgrid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .wcol-none { font-size: 13px; color: var(--sub); padding: 8px 0; }
+  .card.pinned { outline: 3px solid #2e90fa; outline-offset: -1px; }
   .wknote { font-size: 12px; color: var(--sub); margin: 0 0 12px; }
   .foot { margin-top: 30px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
   .foot button { font-size: 13px; color: var(--sub); }
@@ -303,6 +316,7 @@
 </main>
 
 <button id="fsExit" title="전체화면 끄기 (Esc)">✕ 전체화면 끄기</button>
+<div class="watch" id="watch"></div>
 <div class="dim" id="dim"><div class="modal" id="modal"></div></div>
 
 <script type="module">
@@ -320,6 +334,8 @@ let unsub = null;
 let unsubHelp = null;
 let unsubWork = null;
 let workData = {};        // { 번호: { 세션id: { op, level, done, at, p: { 문항: { g, x, e, r } } } } } (mathwork.js)
+let watch = [];         // 📌 나란히 보기 중인 학생 번호 (최대 WATCH_MAX명)
+const WATCH_MAX = 4;
 let openNum = null;       // 학생 기록 창을 연 학생 번호 (풀이 과정 실시간 갱신용)
 let helpData = {};        // { 번호: { pushId: 도움요청 } }
 let helpSeen = null;      // 알림음용: 이미 본 요청 id
@@ -425,6 +441,7 @@ function stop() {
 }
 function subscribe() {
   stop();
+  watch = [];
   if (!user) return;
   const g = $('grade').value, c = $('classNum').value, day = $('day').value;
   if (!g || !c || !day) { msg('학년과 반을 선택해 주세요. (학생명부에 학생이 있어야 목록이 나옵니다)'); return; }
@@ -444,6 +461,7 @@ function subscribe() {
     render();
     const box = $('wkBox');
     if (box && openNum && $('dim').classList.contains('show')) box.innerHTML = workHtml(openNum);
+    renderWatch();
   }, () => { workData = {}; });
   unsub = dbm.onValue(dbm.ref(db, path), (snap) => {
     data = snap.val() || {};
@@ -645,7 +663,12 @@ function render() {
   }).join('');
   $('grid').innerHTML = html || '<div class="notice">이 반의 학생명부가 비어 있습니다.</div>';
   renderHelp(nameOf);
-  $('grid').querySelectorAll('.card[data-num]').forEach((el) => { el.onclick = () => openStudent(el.dataset.num, nameOf(el.dataset.num)); });
+  $('grid').querySelectorAll('.card[data-num]').forEach((el) => {
+    el.classList.toggle('pinned', watch.includes(el.dataset.num));
+    // Shift·Ctrl + 누르기 = 바로 나란히 보기에 넣기/빼기, 그냥 누르기 = 기록 창
+    el.onclick = (ev) => (ev.shiftKey || ev.ctrlKey || ev.metaKey) ? toggleWatch(el.dataset.num) : openStudent(el.dataset.num, nameOf(el.dataset.num));
+  });
+  renderWatch();
 
   renderNowStats(nums, nameOf, all);
 
@@ -926,9 +949,9 @@ function drawSnap(g, errs, rk) {
   }
   return '';
 }
-function workHtml(num) {
+function workHtml(num, compact) {
   const w = latestWork(num);
-  if (!w) return '';
+  if (!w) return compact ? '<div class="wcol-none">아직 풀이가 없습니다.</div>' : '';
   const ps = Object.entries(w.p || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
   const cards = ps.map(([q, pr]) => {
     let g = {}, e = {};
@@ -937,21 +960,52 @@ function workHtml(num) {
     return `<div class="wkc${pr.r ? ' bad' : ''}"><div class="wkt">문제 ${Number(q) + 1} <span>${esc(pr.x || '')}</span>${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
   }).join('');
   return `<div class="wkh">✏️ 풀이 과정<small>${esc(w.op)} · ${esc(shortLevel(w.level))} · ${w.done ? '제출함' : '풀이 중'} · ${ago(w.at)}</small></div>
-    <div class="wkgrid">${cards}</div>
-    <p class="wknote">파란 글자 = 학생이 쓴 칸 · 연한 빨강 = 틀린 칸 · 진한 빨강 = 처음 틀린 곳(원인 오류). 쓰고 있는 줄은 다 쓸 때까지 판정하지 않습니다.</p>`;
+    <div class="wkgrid">${cards}</div>${compact ? '' : `
+    <p class="wknote">파란 글자 = 학생이 쓴 칸 · 연한 빨강 = 틀린 칸 · 진한 빨강 = 처음 틀린 곳(원인 오류). 쓰고 있는 줄은 다 쓸 때까지 판정하지 않습니다.</p>`}`;
 }
 
 function openStudent(num, name) {
   const list = attemptsOf(num).slice().reverse();
   const avgs = classAvgSec();
   openNum = num;
-  $('modal').innerHTML = `<h3>${esc(num)}번 ${esc(name)} <small style="color:var(--sub);font-weight:500">${esc($('day').value)} · ${list.length}회</small></h3>
+  const pinned = watch.includes(num);
+  $('modal').innerHTML = `<h3>${esc(num)}번 ${esc(name)} <small style="color:var(--sub);font-weight:500">${esc($('day').value)} · ${list.length}회</small>
+    <button id="pinBtn" style="float:right;font-size:13px" title="이 학생의 풀이를 화면 아래에 띄워 두고 다른 학생과 나란히 봅니다 (최대 ${WATCH_MAX}명). 카드를 Shift·Ctrl과 함께 눌러도 됩니다.">${pinned ? '📌 나란히 보기에서 빼기' : '📌 나란히 보기'}</button></h3>
     <div id="wkBox">${workHtml(num)}</div>
     <table class="feed"><thead><tr><th>시각</th><th>영역·단계</th><th>정답/문항</th><th>걸린 시간 <small style="font-weight:500">· 반평균 · 격차</small></th></tr></thead><tbody>
     ${list.map((r) => `<tr><td>${clock(r.at)}</td><td title="${esc(r.level)}"><div class="two">${esc(r.op)}<small>${esc(shortLevel(r.level))}</small></div></td>
       <td title="점수 ${r.score}">${marksTwo(r)}</td><td>${timeVsAvg(r, avgs)}</td></tr>`).join('')}
     </tbody></table><div class="foot"><button onclick="document.getElementById('dim').classList.remove('show')">닫기</button></div>`;
+  $('pinBtn').onclick = () => { toggleWatch(num); $('dim').classList.remove('show'); };
   $('dim').classList.add('show');
+}
+
+/* ---------- 📌 나란히 보기 ---------- */
+function nameOfNum(n) {
+  if (!$('showNames').checked) return '';
+  return (((roster[$('grade').value] || {})[$('classNum').value]) || {})[n] || '';
+}
+function toggleWatch(num) {
+  num = String(num);
+  if (watch.includes(num)) watch = watch.filter((n) => n !== num);
+  else { watch.push(num); if (watch.length > WATCH_MAX) watch.shift(); }   // 넘치면 가장 먼저 넣은 학생을 뺌
+  document.querySelectorAll('#grid .card[data-num]').forEach((el) => el.classList.toggle('pinned', watch.includes(el.dataset.num)));
+  renderWatch();
+}
+function renderWatch() {
+  const box = $('watch');
+  if (!box) return;
+  if (!watch.length) { box.classList.remove('show'); box.innerHTML = ''; document.body.style.paddingBottom = ''; return; }
+  const keep = {};                                           // 다시 그려도 칸마다 스크롤 위치 유지
+  box.querySelectorAll('.wcol[data-num]').forEach((c) => { keep[c.dataset.num] = c.scrollTop; });
+  box.innerHTML = watch.map((n) => `<div class="wcol" data-num="${esc(n)}"><div class="wcol-h"><span class="wn">${esc(n)}번 ${esc(nameOfNum(n))}</span>
+    <button data-open="${esc(n)}" title="기록 창 열기">기록</button><button data-unpin="${esc(n)}" title="나란히 보기에서 빼기">✕</button></div>${workHtml(n, true)}</div>`).join('')
+    + (watch.length > 1 ? '' : '<div class="wcol-none" style="align-self:center;flex:0 0 auto">다른 학생 카드를 Shift·Ctrl과 함께 누르거나<br>기록 창의 📌 단추로 더 넣을 수 있어요.</div>');
+  box.querySelectorAll('.wcol[data-num]').forEach((c) => { if (keep[c.dataset.num]) c.scrollTop = keep[c.dataset.num]; });
+  box.querySelectorAll('[data-unpin]').forEach((b) => { b.onclick = () => toggleWatch(b.dataset.unpin); });
+  box.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => openStudent(b.dataset.open, nameOfNum(b.dataset.open)); });
+  box.classList.add('show');
+  document.body.style.paddingBottom = box.offsetHeight + 'px';
 }
 
 /* ---------- 과제 메일 (선생님 확인 후 보내기) ----------
