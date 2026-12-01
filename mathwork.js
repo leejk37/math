@@ -248,7 +248,8 @@
           t = Array.prototype.map.call(h.querySelectorAll('.number-tile'), function (x) { return x.textContent.trim(); }).join(op === '뺄셈' ? ' − ' : ' + ');
         else if (h) {                                // 학생이 채우는 칸은 □로: 7 + □ = 15
           var cl = h.cloneNode(true);
-          Array.prototype.forEach.call(cl.querySelectorAll('input'), function (x) { x.replaceWith(' □ '); });
+          var blank = h.matches('.problem-display') ? ' □ ' : '';   // 가로셈 식의 받아내림 칸은 문제에서 뺌
+          Array.prototype.forEach.call(cl.querySelectorAll('input'), function (x) { x.replaceWith(blank); });
           t = cl.textContent;
         }
         else {                                       // 세로셈: 입력칸 없는 줄(윗수, 연산 기호와 아랫수)을 이어 붙임
