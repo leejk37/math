@@ -167,7 +167,9 @@
   .wkh { font-weight: 700; margin: 2px 0 8px; }
   table.wkg td.sl { text-decoration: line-through; text-decoration-color: #ef4444; text-decoration-thickness: 2px; }
   .wki table.wkg { margin: 0; }
-  .wki .br { flex-basis: 100%; height: 0; }
+  .wki { flex-direction: column; gap: 4px; }
+  .wki .ln { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; justify-content: center; }
+  .wki .ln .in, .wki .ln .tile { min-width: 15px; padding: 0 3px; }
   .wki .tile { min-width: 17px; padding: 1px 4px; border: 1px solid #d0d5dd; border-radius: 5px; background: #fff; color: var(--ink); text-align: center; }
   .wkh small { font-weight: 500; color: var(--sub); margin-left: 6px; }
   .wkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 6px; }
@@ -966,11 +968,14 @@ function drawSnap(g, errs, rk) {
   }).join('')}</tr>`).join('')}</table>`;
   if (g && g.t === 1) return table(g.rows);
   if (g && g.t === 2) {
-    return `<div class="wki">${(g.toks || []).map((t) => (t[1] & 32) ? table(t[2])
-      : (t[1] & 128) ? '<span class="br"></span>'
+    // 줄 바꿈(128) 사이를 한 줄로 묶어, 식 한 줄이 중간에서 꺾이지 않게 함
+    const lines = [[]];
+    (g.toks || []).forEach((t) => { if (t[1] & 128) lines.push([]); else lines[lines.length - 1].push(t); });
+    const tok = (t) => (t[1] & 32) ? table(t[2])
       : (t[1] & 64) ? `<span class="tile">${esc(t[0])}</span>`
       : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
-      : `<span>${esc(t[0])}</span>`).join('')}</div>`;
+      : `<span>${esc(t[0])}</span>`;
+    return `<div class="wki">${lines.filter((l) => l.length).map((l) => `<div class="ln">${l.map(tok).join('')}</div>`).join('')}</div>`;
   }
   return '';
 }
