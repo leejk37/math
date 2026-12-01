@@ -63,3 +63,55 @@ function findStudentByEmail_(email) {
   }
   return null;
 }
+// ------------------------------------------------------------
+// 학습 기록 저장 때 로그인 확인 (2026-12-02)
+//  - 기록·포인트가 쌓이는 저장(LEARN_GUARDED)은 구글 로그인 증표가 있어야 받습니다. API.gs의 doPost가 부름.
+//  - 학생: 로그인한 본인(학생명부 이메일)의 학년·반·번호로만 저장
+//  - 선생님: 교사학급 시트에서 볼 수 있는 학급(담임·학년·전교) 학생으로 저장 가능 (대신 시켜 보기·0번 시험)
+//  - 설정 시트에 '학습로그인' = '끔' 이라고 적으면 확인하지 않음 (로그인이 안 될 때의 비상용)
+// ------------------------------------------------------------
+var LEARN_GUARDED = ['submitDiagnostic', 'submitHundred', 'submitGugudan', 'submitUnitTest', 'submitHelpRequest'];
+
+/** 저장해도 되면 null, 아니면 화면에 보여 줄 쉬운 말 */
+function learnCheck_(idToken, data) {
+  if (String(getConfig()['학습로그인'] || '').trim() === '끔') return null;
+  data = data || {};
+  idToken = String(idToken || '');
+  if (idToken.length < 100) return '🔑 구글 로그인을 해야 기록이 저장돼요. 첫 화면에서 로그인한 뒤 다시 해 주세요.';
+  var email;
+  try { email = reportVerify_(idToken); }
+  catch (e) {
+    if (e && e.userMessage) return e.userMessage;
+    return '로그인을 확인하지 못했어요. 잠시 후 다시 저장해 주세요.';
+  }
+  var who = learnWho_(email);
+  var g = normGrade_(data.grade), c = String(data.classNum == null ? '' : data.classNum).trim(), n = String(data.studentNum == null ? '' : data.studentNum).trim();
+  if (who.role === 'student') {
+    if (g === who.grade && c === who.classNum && n === who.num) return null;
+    return '로그인한 학생(' + who.grade + '학년 ' + who.classNum + ' ' + who.num + '번)의 기록만 저장할 수 있어요.';
+  }
+  if (who.role === 'teacher') {
+    if (who.all || who.grades[g] || who.classes[g + '|' + c]) return null;
+    return '선생님 계정으로는 맡은 학급 학생의 기록만 저장할 수 있어요. (교사학급 시트 확인)';
+  }
+  return email + ' 계정은 학생명부에 없어요. 담임 선생님께 알려 주세요.';
+}
+
+/** 이메일 → { role: 'student', grade, classNum, num } | { role: 'teacher', all, grades, classes } | { role: 'none' } (10분 기억) */
+function learnWho_(email) {
+  var cache = CacheService.getScriptCache(), key = 'LW_' + email.slice(0, 200);
+  var hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  var who = { role: 'none' };
+  var domain = String(getConfig()['학교도메인'] || '').trim().toLowerCase().replace(/^@/, '');
+  var st = (!domain || email.slice(-(domain.length + 1)) === '@' + domain) ? findStudentByEmail_(email) : null;
+  if (st) who = { role: 'student', grade: st.grade, classNum: st.classNum, num: st.num };
+  else {
+    try {
+      var s = reportScopeOf_(email);
+      who = { role: 'teacher', all: s.all, grades: s.grades, classes: s.classes };
+    } catch (e) { if (!(e && e.userMessage)) throw e; }
+  }
+  cache.put(key, JSON.stringify(who), 600);
+  return who;
+}

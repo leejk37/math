@@ -97,14 +97,46 @@
     });
   }
 
+  // ---- 학생 구글 로그인 (2026-12-02) ----
+  // 첫 화면(login.js)과 문제 화면(iframe·단원평가 등)이 같은 'student-login' 로그인을 씁니다.
+  // 같은 주소(github.io)라 한 번 로그인하면 다른 화면에서도 그 로그인이 그대로 이어집니다.
+  var loginConn = null;
+  window.loginAuth = function () {
+    var cfg = window.APP_CONFIG && window.APP_CONFIG.FIREBASE;
+    if (!cfg || !cfg.apiKey) return Promise.reject(new Error('로그인 설정(FIREBASE)이 없습니다.'));
+    if (!loginConn) {
+      var base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
+      loginConn = Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]).then(function (m) {
+        return { am: m[1], auth: m[1].getAuth(m[0].initializeApp(cfg, 'student-login')) };
+      });
+      loginConn.catch(function () { loginConn = null; });
+    }
+    return loginConn;
+  };
+  // 로그인 증표(없으면 '') — 서버가 이것으로 누구인지 확인하고 본인 기록만 저장합니다
+  function loginToken() {
+    return window.loginAuth().then(function (a) {
+      return a.auth.authStateReady().then(function () {
+        var u = a.auth.currentUser;
+        return u && !u.isAnonymous ? u.getIdToken() : '';
+      });
+    }).catch(function () { return ''; });
+  }
+  // 서버(계정.gs LEARN_GUARDED)가 로그인을 확인하는 저장
+  var NEED_TOKEN = { submitDiagnostic: 1, submitHundred: 1, submitGugudan: 1, submitUnitTest: 1, submitHelpRequest: 1 };
+
   // 서버에 한 번 요청
   function callOnce(action, args) {
     var url = getApiUrl();
     if (!url) return Promise.reject(new Error('서버 주소가 설정되지 않았습니다. config.js의 API_URL을 채워 주세요.'));
-    return fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // CORS 사전요청을 피하는 방식
-      body: JSON.stringify({ action: action, args: args || [], adminPassword: getAdminPassword() })
+    return (NEED_TOKEN[action] ? loginToken() : Promise.resolve('')).then(function (idToken) {
+      var body = { action: action, args: args || [], adminPassword: getAdminPassword() };
+      if (idToken) body.idToken = idToken;
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // CORS 사전요청을 피하는 방식
+        body: JSON.stringify(body)
+      });
     })
       .then(function (r) {
         if (!r.ok) { var e = new Error('서버 연결에 실패했습니다 (' + r.status + ')'); e.retryable = (r.status === 429 || r.status >= 500); throw e; }

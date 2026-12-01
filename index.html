@@ -1185,7 +1185,7 @@ function executeTargetSearch() {
     }
 
 function startMulQuiz() {
-  if (!document.getElementById('studentName').value) { alert("학생 정보를 먼저 선택해주세요!"); return; }
+  if (!document.getElementById('studentName').value) { alert(window.loginNeedMsg ? window.loginNeedMsg() : "학생 정보를 먼저 선택해주세요!"); return; }
   document.getElementById('mul-startSection').style.display = 'none';
   document.getElementById('dashboardControls').style.display = 'none'; 
   document.getElementById('targetSearchResult').style.display = 'none'; 
@@ -1515,7 +1515,7 @@ function startDivTimer() {
 
 // 2. 진단 시작 및 화면 전환 로직
 function startDivQuiz() {
-  if (!document.getElementById('studentName').value) { alert("학생 정보를 먼저 선택해주세요!"); return; }
+  if (!document.getElementById('studentName').value) { alert(window.loginNeedMsg ? window.loginNeedMsg() : "학생 정보를 먼저 선택해주세요!"); return; }
 
   // UI 전환
   document.getElementById('div-startSection').style.display = 'none';
@@ -2670,7 +2670,7 @@ setTimeout(() => {
 
     // 💡 [라우터] 시작 버튼: 선택한 레벨에 맞는 문제 생성 함수 연결
     function startAddQuiz() {
-      if (!document.getElementById('studentName').value) { alert("학생 정보를 먼저 선택해주세요!"); return; }
+      if (!document.getElementById('studentName').value) { alert(window.loginNeedMsg ? window.loginNeedMsg() : "학생 정보를 먼저 선택해주세요!"); return; }
 
       document.getElementById('add-startSection').style.display = 'none';
       document.getElementById('dashboardControls').style.display = 'none';
@@ -3767,7 +3767,7 @@ setTimeout(() => {
     }
 
     function startSubQuiz() {
-      if (!document.getElementById('studentName').value) { alert("학생 정보를 먼저 선택해주세요!"); return; }
+      if (!document.getElementById('studentName').value) { alert(window.loginNeedMsg ? window.loginNeedMsg() : "학생 정보를 먼저 선택해주세요!"); return; }
 
       document.getElementById('sub-startSection').style.display = 'none';
       document.getElementById('dashboardControls').style.display = 'none';
@@ -5241,7 +5241,7 @@ setTimeout(() => {
     }
 
     function startFracQuiz(key) {
-      if (!document.getElementById('studentName').value) { alert("학생 정보를 먼저 선택해주세요!"); return; }
+      if (!document.getElementById('studentName').value) { alert(window.loginNeedMsg ? window.loginNeedMsg() : "학생 정보를 먼저 선택해주세요!"); return; }
       const sel = document.getElementById(key + '-subLevel');
       const op = sel.dataset.op;
       const file = (FRAC_FILES[op] || [])[sel.selectedIndex];
@@ -5306,7 +5306,7 @@ setTimeout(() => {
         studentNum: document.getElementById('studentNum').value,
         name: document.getElementById('studentName').value || ''
       };
-      if (!who.name && !confirm('학생을 고르지 않으면 결과가 실시간 현황판에 나오지 않아요.\n그래도 시작할까요?')) return;
+      if (!who.name) { alert(window.loginNeedMsg ? window.loginNeedMsg() : "학생 정보를 먼저 선택해주세요!"); return; }   // 2026-12-02: 로그인해야 학습
       try { sessionStorage.setItem('gugu_who', JSON.stringify(who)); } catch (e) {}
       ['dashboardControls', 'targetSearchResult', 'chartContainer', 'nav-menu'].forEach(function(id) {
         const el = document.getElementById(id); if (el) el.style.display = 'none';
