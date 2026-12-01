@@ -257,9 +257,11 @@
             .map(function (tr) { return tr.textContent.replace(/\s+/g, ''); }).filter(Boolean).join('');
         }
         var qn = c.querySelector('.question-num');
-        if (!t.trim() && c.querySelector('.tree-container')) {   // 모으기·가르기: 주어진 수와 (모으기)·(가르기)
-          var kind = qn ? (/\((.+)\)/.exec(qn.textContent) || [])[1] || '' : '';
-          t = kind + ' ' + Array.prototype.map.call(c.querySelectorAll('.static-box'), function (x) { return x.textContent.trim(); }).join(', ');
+        if (!t.trim() && c.querySelector('.tree-container')) {   // 모으기 4, 3 → □ · 가르기 9 → □, 5 (빈칸 자리 그대로)
+          var rows = Array.prototype.map.call(c.querySelectorAll('.tree-row'), function (r) {
+            return Array.prototype.map.call(r.children, function (x) { return x.tagName === 'INPUT' ? '□' : x.textContent.trim(); }).join(', ');
+          });
+          t = rows.join(' → ');
         }
         if (!t.trim()) t = c.textContent.replace(qn ? qn.textContent : '', '');   // 혼합 계산 등: 카드의 글자
         return t.replace(/\s+/g, ' ').replace(/=\s*$/, '').trim().slice(0, 40);
