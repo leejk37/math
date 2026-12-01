@@ -167,6 +167,8 @@
   .wkh { font-weight: 700; margin: 2px 0 8px; }
   table.wkg td.sl { text-decoration: line-through; text-decoration-color: #ef4444; text-decoration-thickness: 2px; }
   .wki table.wkg { margin: 0; }
+  .wki .br { flex-basis: 100%; height: 0; }
+  .wki .tile { min-width: 17px; padding: 1px 4px; border: 1px solid #d0d5dd; border-radius: 5px; background: #fff; color: var(--ink); text-align: center; }
   .wkh small { font-weight: 500; color: var(--sub); margin-left: 6px; }
   .wkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 6px; }
   .wkc { border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px 6px; background: #fbfcfe; }
@@ -965,6 +967,8 @@ function drawSnap(g, errs, rk) {
   if (g && g.t === 1) return table(g.rows);
   if (g && g.t === 2) {
     return `<div class="wki">${(g.toks || []).map((t) => (t[1] & 32) ? table(t[2])
+      : (t[1] & 128) ? '<span class="br"></span>'
+      : (t[1] & 64) ? `<span class="tile">${esc(t[0])}</span>`
       : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
       : `<span>${esc(t[0])}</span>`).join('')}</div>`;
   }

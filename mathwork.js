@@ -29,7 +29,7 @@
   /* ---------- 카드 모양 찍기 ----------
    * 카드에 표 하나뿐이면 { t:1, rows } (나눗셈·세로셈)
    * 그 밖에는 { t:2, toks } — 글자·입력칸·표를 나온 순서대로 (가로셈 "34 + 58 =" 뒤 답 칸, 모으기·가르기, 혼합 계산)
-   *   toks 한 개: [글자] · [값, 4, 칸 이름] · ['', 32, rows](표)
+   *   toks 한 개: [글자] · [값, 4, 칸 이름] · ['', 32, rows](표) · [수, 64](주어진 수 상자) · ['', 128](줄 바꿈)
    * 칸 표시(f): 1 가로 실선 · 2 나눗셈 괄호 · 4 입력칸 · 8 받아올림·받아내림 칸(작게) · 16 사선(빌려준 자리)
    */
   function cellFlags(td) {
@@ -60,10 +60,14 @@
         if (n.matches('.question-num, .help-bar, button, script, style, svg')) return;
         if (n.tagName === 'TABLE') { tables++; toks.push(['', 32, tableRows(n, keyOf)]); return; }
         if (n.tagName === 'INPUT') { toks.push([n.value, 4, keyOf(n.id) || '']); return; }
+        if (n.matches('.number-tile, .static-box')) { toks.push([n.textContent.trim(), 64]); return; }   // 주어진 수 (한 칸씩 상자로)
         if (/check-badge/.test(n.className)) { toks.push(['|']); }
         walk(n);
+        // 문제 줄·식 줄·모으기 가르기 줄은 줄을 바꿔 그림 (카드에 보이는 모양대로)
+        if (n.matches('.problem-display, .formula-row, .tree-row') && toks.length && toks[toks.length - 1][1] !== 128) toks.push(['', 128]);
       });
     })(card);
+    while (toks.length && toks[toks.length - 1][1] === 128) toks.pop();
     if (tables === 1 && toks.length === 1) return { t: 1, rows: toks[0][2] };   // 표만 있는 카드 (나눗셈·세로셈)
     return { t: 2, toks: toks };
   }
@@ -208,7 +212,11 @@
     if (/_step2$/.test(id)) return '뒤 계산';
     if (/_final$/.test(id)) return '최종 답';
     if (/bg-green/.test(cn)) return '10 만들기';
-    if (/ans-input/.test(cn)) return '답';
+    if (/ans-input/.test(cn)) {
+      var prev = el.previousElementSibling, next = el.nextElementSibling;
+      if (prev && /operator/.test(prev.className) && next && /=/.test(next.textContent)) return '□ 구하기';   // 7 + □ = 15
+      return op === '뺄셈' ? '차 구하기' : '합 구하기';
+    }
     if (/math-input/.test(cn)) return '남은 수';
     return '답';
   }
@@ -236,7 +244,13 @@
         var c = cards[q];
         if (!c) return '';
         var h = c.querySelector('.add-hexpr, .problem-display'), t = '';
-        if (h) t = h.textContent;
+        if (h && h.matches('.problem-display') && !h.querySelector('.operator'))   // 세 수 더하기: 3 2 8 → 3 + 2 + 8
+          t = Array.prototype.map.call(h.querySelectorAll('.number-tile'), function (x) { return x.textContent.trim(); }).join(op === '뺄셈' ? ' − ' : ' + ');
+        else if (h) {                                // 학생이 채우는 칸은 □로: 7 + □ = 15
+          var cl = h.cloneNode(true);
+          Array.prototype.forEach.call(cl.querySelectorAll('input'), function (x) { x.replaceWith(' □ '); });
+          t = cl.textContent;
+        }
         else {                                       // 세로셈: 입력칸 없는 줄(윗수, 연산 기호와 아랫수)을 이어 붙임
           var tb = c.querySelector('table');
           if (tb) t = Array.prototype.filter.call(tb.rows, function (tr) { return !tr.querySelector('input'); })
