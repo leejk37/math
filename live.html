@@ -940,9 +940,15 @@ function latestWork(num) {
     .sort((a, b) => (a[0] < b[0] ? -1 : 1));
   return e.length ? e[e.length - 1][1] : null;
 }
-function activeWork(num) {            // 제출 전이고 15분 안에 움직임이 있던 풀이
+// 제출하지 않고 그만둔 풀이: 그 뒤에 이 학생의 제출 기록이 있으면 (다른 단계·영역으로 넘어감)
+function laterAttempt(num, w) {
+  if (!w || w.done) return null;
+  const later = attemptsOf(num).filter((r) => r.at > w.at);
+  return later.length ? later[later.length - 1] : null;
+}
+function activeWork(num) {            // 제출 전이고 15분 안에 움직임이 있던 풀이 (그 뒤 다른 제출이 있으면 아님)
   const w = latestWork(num);
-  return w && !w.done && Date.now() - w.at < 15 * 60000 ? w : null;
+  return w && !w.done && Date.now() - w.at < 15 * 60000 && !laterAttempt(num, w) ? w : null;
 }
 function workRoots(w) { return Object.values(w.p || {}).map((p) => p && p.r).filter(Boolean); }
 function workLine(w) {
@@ -974,7 +980,11 @@ function workHtml(num, compact) {
     try { e = JSON.parse(pr.e || '{}'); } catch (x) { /* 빈 칸 */ }
     return `<div class="wkc${pr.r ? ' bad' : ''}"><div class="wkt">문제 ${Number(q) + 1} <span>${esc(pr.x || '')}</span>${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
   }).join('');
-  return `<div class="wkh">✏️ 풀이 과정<small>${esc(w.op)} · ${esc(shortLevel(w.level))} · ${w.done ? '제출함' : '풀이 중'} · ${ago(w.at)}</small></div>
+  const after = laterAttempt(num, w);
+  const state = w.done ? '제출함' : after ? '제출 안 하고 그만둠' : '풀이 중';
+  const afterNote = after ? `<p class="wknote" style="color:#b54708">이 풀이는 제출하지 않았고, 그 뒤 ${clock(after.at)}에 ${esc(after.op)} ${esc(shortLevel(after.level))}을(를) 제출했습니다.
+    그 제출의 풀이 과정이 오지 않았다면 학생 화면이 새 버전으로 바뀌기 전의 화면입니다(학생 화면 새로고침).</p>` : '';
+  return `<div class="wkh">✏️ 풀이 과정<small>${esc(w.op)} · ${esc(shortLevel(w.level))} · ${state} · ${ago(w.at)}</small></div>${afterNote}
     <div class="wkgrid">${cards}</div>${compact ? '' : `
     <p class="wknote">파란 글자 = 학생이 쓴 칸 · 연한 빨강 = 틀린 칸 · 진한 빨강 = 처음 틀린 곳(원인 오류). 쓰고 있는 줄은 다 쓸 때까지 판정하지 않습니다.</p>`}`;
 }
