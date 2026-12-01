@@ -165,6 +165,8 @@
   .card .wkline { margin-top: 6px; font-size: 12px; font-weight: 700; color: #b54708; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card .wkline .wkr { color: var(--x); margin-left: 4px; }
   .wkh { font-weight: 700; margin: 2px 0 8px; }
+  table.wkg td.sl { text-decoration: line-through; text-decoration-color: #ef4444; text-decoration-thickness: 2px; }
+  .wki table.wkg { margin: 0; }
   .wkh small { font-weight: 500; color: var(--sub); margin-left: 6px; }
   .wkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 6px; }
   .wkc { border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px 6px; background: #fbfcfe; }
@@ -937,15 +939,16 @@ function workLine(w) {
 }
 function drawSnap(g, errs, rk) {
   const mark = (key) => (key && errs[key] ? (rk.has(key) ? ' root' : ' err') : '');
-  if (g && g.t === 1) {
-    return `<table class="wkg">${(g.rows || []).map((tr) => `<tr>${tr.map((c) => {
-      const f = c[1] || 0, cls = (f & 1 ? ' lb' : '') + (f & 2 ? ' lr' : '') + (f & 4 ? ' in' : '') + (f & 8 ? ' cy' : '') + mark(c[2]);
-      return `<td class="${cls.trim()}" title="${esc(c[2] && errs[c[2]] ? errs[c[2]] + ' 오류' : '')}">${esc(c[0])}</td>`;
-    }).join('')}</tr>`).join('')}</table>`;
-  }
+  // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선
+  const table = (rows) => `<table class="wkg">${(rows || []).map((tr) => `<tr>${tr.map((c) => {
+    const f = c[1] || 0, cls = (f & 1 ? ' lb' : '') + (f & 2 ? ' lr' : '') + (f & 4 ? ' in' : '') + (f & 8 ? ' cy' : '') + (f & 16 ? ' sl' : '') + mark(c[2]);
+    return `<td class="${cls.trim()}" title="${esc(c[2] && errs[c[2]] ? errs[c[2]] + ' 오류' : '')}">${esc(c[0])}</td>`;
+  }).join('')}</tr>`).join('')}</table>`;
+  if (g && g.t === 1) return table(g.rows);
   if (g && g.t === 2) {
-    return `<div class="wki">${(g.toks || []).map((t) => (t[1] & 4)
-      ? `<span class="in${mark(t[2])}">${esc(t[0]) || '&nbsp;'}</span>` : `<span>${esc(t[0])}</span>`).join('')}</div>`;
+    return `<div class="wki">${(g.toks || []).map((t) => (t[1] & 32) ? table(t[2])
+      : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
+      : `<span>${esc(t[0])}</span>`).join('')}</div>`;
   }
   return '';
 }
