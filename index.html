@@ -11,7 +11,7 @@
   <script src="api.js"></script>
   <script src="confirm-near.js"></script> <!-- 확인 창을 누른 자리 가까이 띄움 -->
   <script src="help.js"></script>
-  <script src="mathwork.js"></script> <!-- 풀이 과정 실시간 보기·오류 위치 진단·풀이 기록 (나눗셈) -->
+  <script src="mathwork.js"></script> <!-- 풀이 과정 실시간 보기·오류 위치 진단·풀이 기록 (나눗셈·곱셈·덧셈·뺄셈) -->
   <script src="home.js"></script> <!-- 첫 화면: 진단 중 평가자 잠금, 통계 대시보드 접기 -->
   <script src="login.js"></script> <!-- 구글 로그인 → 평가자 자동 선택 (학생은 잠금, 담임은 학년·반만) -->
   <style>
@@ -1266,7 +1266,7 @@ function startMulQuiz() {
         let maxValLen = isFormatB ? Math.max(String(p.p1).length, String(p.p2).length, String(p.total).length) : String(p.total).length;
         let startCol = Math.min(xPos, 5 - maxValLen);
 
-        let html = `<div class="math-card"><div class="question-num">문제 ${i + 1}</div><table class="math-grid-table">`;
+        let html = `<div class="math-card" id="mul-card-${i}"><div class="question-num">문제 ${i + 1}</div><table class="math-grid-table">`;
         const isScaffold = (lv === 1 && i < 3) || (lv === 2 && i < 3) || (lv === 3 && i < 3); // 💡 1~3단계 1~3번: 부분곱 단계별 표시 형식
         const showCarryRow = (lv !== 1) && !isScaffold; // 1단계, 부분곱 형식은 받아올림칸 없음
         html += `<tr>${[0, 1, 2, 3, 4].map(c => { if (showCarryRow && c < 4 && (strN1[c] !== ' ' || (strN2[c] !== ' ' && strN2[c] !== '×') || (lv === 3 && c === 2))) { return `<td class="carry-cell"><input type="text" maxlength="1" id="mul_q${i}_carry_${c}" class="carry-input" data-q="${i}" data-row="carry" data-col="${c}" onfocus="this.select()" oninput="onMulCellInput(this)" onkeydown="onMulCellKeydown(this, event)"></td>`; } return `<td class="carry-cell"></td>`; }).join('')}</tr>`;
@@ -1285,6 +1285,8 @@ function startMulQuiz() {
         if (isScaffold || isFormatB) { html += createInputRow('p1', false, p.p1) + createInputRow('p2', true, p.p2) + createInputRow('total', false, p.total); } else { html += createInputRow('total', false, p.total); }
         grid.insertAdjacentHTML('beforeend', html + `</table></div>`);
       }
+      // ✏️ 풀이 과정 실시간 보기·오류 진단·풀이 기록 (mathwork.js)
+      if (window.MathWork) MathWork.start(MathWork.mul(levelText, lv, grid, mulProblems));
     }
 
 // createMulProblem 함수 내부의 12단계 처리 부분 수정
@@ -1481,12 +1483,13 @@ function createMulProblem(levelText, forcedParam) {
         else { qScore += gradeMulRow(i, 'total', mulProblems[i].total); if (qScore === 1) { score += 20; results.push('O'); } else { results.push('X'); } }
       }
 
+      const mulWork = window.MathWork ? MathWork.finish(results) : null;   // 문항별 풀이 과정 → 시트 '풀이과정' 탭
       const submitBtn = document.getElementById('mul-submitBtn'); submitBtn.innerText = "채점 및 저장 중...⏳"; submitBtn.disabled = true; submitBtn.style.backgroundColor = "#94a3b8"; 
       
       if(typeof google !== 'undefined' && google.script) {
         google.script.run.withSuccessHandler(function() { submitBtn.style.display = 'none'; submitBtn.innerText = "제출 및 채점하기"; submitBtn.disabled = false; submitBtn.style.backgroundColor = "#003366"; document.getElementById('mul-resultButtons').style.display = 'flex'; document.getElementById('mul-retryBtn').focus(); })
           .withFailureHandler(function(error) { alert("저장 오류: " + error.message); submitBtn.innerText = "제출 및 채점하기"; submitBtn.disabled = false; submitBtn.style.backgroundColor = "#003366"; })
-          .submitDiagnostic({ targetSheet: '종합평가결과', grade: document.getElementById('grade').value, classNum: document.getElementById('classNum').value, studentNum: document.getElementById('studentNum').value, name: document.getElementById('studentName').value, operation: '곱셈', level: levelTextFull, score: score, timeString: timeStr, timeSeconds: diff, results: results });
+          .submitDiagnostic({ targetSheet: '종합평가결과', grade: document.getElementById('grade').value, classNum: document.getElementById('classNum').value, studentNum: document.getElementById('studentNum').value, name: document.getElementById('studentName').value, operation: '곱셈', level: levelTextFull, score: score, timeString: timeStr, timeSeconds: diff, results: results, work: mulWork });
       }
     }
 
@@ -2682,6 +2685,9 @@ setTimeout(() => {
       } else {
         document.getElementById('add-quizGrid').innerHTML = '<div style="padding: 50px; width: 100%; text-align: center; grid-column: 1 / -1; font-weight: bold; color: #64748b;">해당 레벨의 문제가 아직 연결되지 않았습니다.</div>';
       }
+      // ✏️ 풀이 과정 실시간 보기·오류 진단·풀이 기록 (mathwork.js)
+      if (window.MathWork && typeof window['gradeAddLevel' + lv] === 'function')
+        MathWork.start(MathWork.addSub('덧셈', lv, levelText, document.getElementById('add-quizGrid'), window['gradeAddLevel' + lv]));
     }
 
     // 다른 단계 선택 (초기화)
@@ -2756,6 +2762,7 @@ setTimeout(() => {
         gradeResult = gradeAddLevel11();
       }
 
+      const addWork = window.MathWork ? MathWork.finish(gradeResult.results) : null;   // 문항별 풀이 과정 → 시트 '풀이과정' 탭
       const submitBtn = document.getElementById('add-submitBtn'); 
       submitBtn.innerText = "채점 및 저장 중...⏳"; 
       submitBtn.disabled = true; 
@@ -2787,13 +2794,15 @@ setTimeout(() => {
             score: gradeResult.score, 
             timeString: timeStr, 
             timeSeconds: diff, 
-            results: gradeResult.results 
+            results: gradeResult.results,
+            work: addWork
           });
       }
     }
 
     // 💡 [유틸리티] 덧셈 공통 이벤트 리스너 연결 함수 (코드 중복 방지)
     function attachAddEvents(orderedArray) {
+        if (window.MathWork) MathWork.order(orderedArray);   // 계산 순서 = 풀이 진단 순서
         orderedArray.forEach((input, index) => {
             input.addEventListener('focus', function() { this.select(); });
             input.addEventListener('input', function() {
@@ -3750,6 +3759,9 @@ setTimeout(() => {
       const genMap = { 1: generateSubLevel1, 2: generateSubLevel2, 3: generateSubLevel3, 4: generateSubLevel4, 5: generateSubLevel5, 6: generateSubLevel6, 7: generateSubLevel7, 8: generateSubLevel8, 9: generateSubLevel9, 10: generateSubLevel10, 11: generateSubLevel11, 12: generateSubLevel12 };
       if (genMap[lv]) genMap[lv]();
       else document.getElementById('sub-quizGrid').innerHTML = '<div style="padding: 50px; width: 100%; text-align: center; grid-column: 1 / -1; font-weight: bold; color: #64748b;">해당 레벨의 문제가 아직 연결되지 않았습니다.</div>';
+      // ✏️ 풀이 과정 실시간 보기·오류 진단·풀이 기록 (mathwork.js)
+      if (window.MathWork && typeof window['gradeSubLevel' + lv] === 'function')
+        MathWork.start(MathWork.addSub('뺄셈', lv, levelText, document.getElementById('sub-quizGrid'), window['gradeSubLevel' + lv]));
     }
 
     function resetToSubLevelSelection() {
@@ -3797,6 +3809,7 @@ setTimeout(() => {
       const gradeMap = { 1: gradeSubLevel1, 2: gradeSubLevel2, 3: gradeSubLevel3, 4: gradeSubLevel4, 5: gradeSubLevel5, 6: gradeSubLevel6, 7: gradeSubLevel7, 8: gradeSubLevel8, 9: gradeSubLevel9, 10: gradeSubLevel10, 11: gradeSubLevel11, 12: gradeSubLevel12 };
       let gradeResult = { score: 0, results: [] };
       if (gradeMap[lv]) gradeResult = gradeMap[lv]();
+      const subWork = window.MathWork ? MathWork.finish(gradeResult.results) : null;   // 문항별 풀이 과정 → 시트 '풀이과정' 탭
 
       const submitBtn = document.getElementById('sub-submitBtn');
       submitBtn.innerText = "채점 및 저장 중...⏳";
@@ -3829,12 +3842,14 @@ setTimeout(() => {
             score: gradeResult.score,
             timeString: timeStr,
             timeSeconds: diff,
-            results: gradeResult.results
+            results: gradeResult.results,
+            work: subWork
           });
       }
     }
 
     function attachSubEvents(orderedArray) {
+      if (window.MathWork) MathWork.order(orderedArray);   // 계산 순서 = 풀이 진단 순서
       orderedArray.forEach((input, index) => {
         input.addEventListener('focus', function() { this.select(); });
         input.addEventListener('input', function() {
@@ -4948,6 +4963,7 @@ setTimeout(() => {
     // 그래서 "현재 몇 번째 단계인지"를 하나의 포인터로 추적하는 방식으로 따로 구현한다.
     // ==========================================
     function attachSubLevel12Sequence(steps) {
+      if (window.MathWork) MathWork.order(steps);   // 계산 순서 = 풀이 진단 순서 (같은 칸이 두 번 나오면 처음 자리로)
       let currentIndex = 0;
 
       function focusStep(idx) {
