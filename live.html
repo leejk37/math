@@ -183,7 +183,7 @@
   .wki { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; min-height: 30px; }
   .wki .in { min-width: 17px; padding: 1px 4px; border: 1.5px solid #84caff; border-radius: 5px; color: #0e7ad1; background: #f5faff; text-align: center; }
   /* 📌 나란히 보기: 여러 학생의 풀이를 화면 아래에 함께 띄움 (최대 4명) */
-  /* 3명까지 한 줄, 4~6명은 3칸 × 2줄. '화면 가득'이면 모니터 전체를 3×2로 나눔 */
+  /* 한 줄에 2칸, 6명이면 2칸 × 3줄. '화면 가득'이면 모니터 전체를 2×3으로 나눔 */
   .watch { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: none; gap: 6px 8px; padding: 6px 8px 8px; background: #fff;
     border-top: 2px solid #84caff; box-shadow: 0 -4px 16px rgba(16,24,40,.12); max-height: 62vh; overflow: auto;
     grid-template-columns: repeat(var(--wc, 1), minmax(0, 1fr)); }
@@ -192,7 +192,7 @@
   .wbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #175cd3; }
   .wbar .sp { flex: 1; }
   .wbar button { padding: 2px 10px; font-size: 12px; }
-  .watch:not(.full) .wcol { max-height: 28vh; }
+  .watch:not(.full) .wcol { max-height: 26vh; }
   .watch.full .wkgrid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   .watch.full table.wkg td { width: 21px; height: 23px; font-size: 16px; }
   .watch.full .wki { font-size: 16px; }
@@ -1013,9 +1013,9 @@ function renderWatch() {
   if (!watch.length) { watchFull = false; box.classList.remove('show', 'full'); box.innerHTML = ''; document.body.style.paddingBottom = ''; return; }
   const keep = {};                                           // 다시 그려도 칸마다 스크롤 위치 유지
   box.querySelectorAll('.wcol[data-num]').forEach((c) => { keep[c.dataset.num] = c.scrollTop; });
-  const cols = Math.min(watch.length, 3);
+  const cols = Math.min(watch.length, 2);
   box.style.setProperty('--wc', cols);
-  box.style.setProperty('--wr', Math.ceil(watch.length / 3));
+  box.style.setProperty('--wr', Math.ceil(watch.length / 2));
   box.classList.toggle('full', watchFull);
   box.innerHTML = `<div class="wbar">📌 나란히 보기 ${watch.length} / ${WATCH_MAX}명<span class="sp"></span>
     <button id="wFull">${watchFull ? '⤡ 아래로 줄이기' : '⤢ 화면 가득'}</button><button id="wClear">모두 빼기</button></div>` + watch.map((n) => `<div class="wcol" data-num="${esc(n)}"><div class="wcol-h"><span class="wn">${esc(n)}번 ${esc(nameOfNum(n))}</span>
