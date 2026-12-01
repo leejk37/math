@@ -375,6 +375,33 @@
         ['chk_p1', '검산', p.divisor * p.quotient], ['chk_p2', '검산', p.divisor * p.quotient],
         ['chk_r', '검산', p.remainder], ['chk_d', '검산', p.dividend]]
         .forEach(function (x) { if (has(x[0])) push([x[0]], x[1], eq([x[0]], x[2])); });
+    } else if ((lv === 8 || lv === 9) && window.divPlan89 && card && card.querySelector('table')) {
+      // 8·9단계: 화면과 같은 줄 계획으로 진단 (몫 가운데 0 자리는 곱·뺄셈 줄 없음)
+      var plan = window.divPlan89(p), qi = 0;
+      var qPush = function (upto) {
+        while (qi < plan.qs.length && plan.qs[qi].idx <= upto) {
+          var qq = plan.qs[qi++], kq = 'q_' + qq.idx;
+          if (!has(kq)) continue;
+          if (qq.exp === null) { if (raw(kq) !== '') push([kq], '몫', parseInt(raw(kq), 10) === 0); }
+          else push([kq], '몫', raw(kq) === '' ? null : parseInt(raw(kq), 10) === qq.exp);
+        }
+      };
+      plan.rows.forEach(function (row) {
+        var ks = []; for (var c = 0; c < row.width; c++) if (has(row.key + '_' + c)) ks.push(row.key + '_' + c);
+        if (row.kind === 'diff') {
+          qPush(row.end - 1);                       // 이 줄 앞에 쓰는 몫(0 포함)
+          var w = num(ks);
+          if (w === null) push(ks, '빼기', null);
+          else if (w === row.exp) push(ks, '빼기', true);
+          else push(ks, Math.floor(w / Math.pow(10, row.k)) !== row.rem ? '빼기' : '내림', false);
+        } else {
+          qPush(row.end);
+          var v = num(ks);
+          push(ks, '곱', v === null ? null : v === row.exp);
+        }
+      });
+      qPush(99);
+      if (has('r')) push(['r'], '나머지', eq(['r'], p.remainder));
     } else if (lv === 1 || i === 4 || !(card && card.querySelector('table'))) {
       if (has('q_0')) push(['q_0'], '몫', eq(['q_0'], p.quotient));
       if (has('r')) push(['r'], '나머지', eq(['r'], p.remainder));

@@ -1733,6 +1733,44 @@ function createDivProblem(levelText, qIndex) {
 
 
 // 4. 나눗셈 화면(그리드) 렌더링 로직
+// ==========================================
+// 8·9단계(세 자리 ÷ 한 자리) 세로셈 줄 계획 — 화면 줄·입력 순서·풀이 진단이 함께 씀
+// 교과서 방식: 몫에 0이 서는 자리(915÷9의 십의 자리)는 곱·뺄셈 줄 없이 0만 쓰고 다음 자리를 함께 내려 씀
+//   예) 915÷9 → 몫 101: 9(곱) / 15(뺀 차+내린 수) / 9(곱) / 나머지 6
+// rows: [{ key:'step1', kind:'prod'|'diff', end(끝 열), width, exp(정답 값), rem·k(뺀 차·내린 자리 수, diff만), line }]
+// flow: 입력 순서 (q_c · stepN_k · r)
+// ==========================================
+function divPlan89(p) {
+  const digits = String(p.dividend).split('').map(Number), d = p.divisor;
+  const rows = [], flow = [], qs = [];
+  let cur = 0, started = false, pend = null, n = 0;   // pend: 곱 뒤에 아직 안 쓴 뺀 차 { rem, k }
+  const addRow = (kind, end, exp, extra) => {
+    n++;
+    const width = Math.min(2, end + 1);
+    rows.push(Object.assign({ key: 'step' + n, kind, end, width, exp, line: kind === 'prod' }, extra || {}));
+    for (let c = 0; c < width; c++) flow.push('step' + n + '_' + c);
+  };
+  digits.forEach((dg, idx) => {
+    cur = cur * 10 + dg;
+    const qd = Math.floor(cur / d), last = idx === digits.length - 1;
+    if (pend) pend.k++;
+    if (!started && qd === 0 && !last) { if (idx === 0) flow.push('q_0'); qs.push({ idx, exp: null }); return; }
+    if (qd === 0) {                                   // 중간·끝자리 몫 0: 0만 쓰고 계속 내림
+      flow.push('q_' + idx); qs.push({ idx, exp: 0 });
+      return;
+    }
+    if (pend) { addRow('diff', idx, cur, { rem: pend.rem, k: pend.k }); pend = null; }
+    started = true;
+    flow.push('q_' + idx); qs.push({ idx, exp: qd });
+    addRow('prod', idx, qd * d);
+    cur = cur - qd * d;
+    if (!last) pend = { rem: cur, k: 0 };
+  });
+  flow.push('r');
+  return { rows, flow, qs, remainder: cur };
+}
+window.divPlan89 = divPlan89;
+
 function generateDivProblems() {
   const levelText = document.getElementById('div-subLevel').value;
   const lv = parseInt(levelText.split('단계')[0], 10);
@@ -1938,19 +1976,9 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                         return rowHtml + `</tr>`;
                     };
 
-                    if (qLen === 2) {
-                        html += buildCalcRow('step1', 2, 1, true);
-                        html += buildCalcRow('step2', 2, 2, false);
-                        html += buildCalcRow('step3', 2, 2, true);
-                        html += buildRemainderRow(2);
-                    } else {
-                        html += buildCalcRow('step1', 1, 0, true);
-                        html += buildCalcRow('step2', 2, 1, false);
-                        html += buildCalcRow('step3', 2, 1, true);
-                        html += buildCalcRow('step4', 2, 2, false);
-                        html += buildCalcRow('step5', 2, 2, true);
-                        html += buildRemainderRow(2);
-                    }
+                    // 몫에 0이 서는 자리가 있으면 줄 수가 달라지므로 계획(divPlan89)대로 줄을 만든다
+                    divPlan89(p).rows.forEach((row) => { html += buildCalcRow(row.key, row.width, row.end, row.line); });
+                    html += buildRemainderRow(2);
                 }
             } // else 끝
             html += `</table></div>`;
@@ -2147,7 +2175,7 @@ function getDivFocusFlow(qIdx, lv) {
 
     // 💡 디버깅 포인트: 배열 꼬임 발생 시 해당 레벨 함수만 확인
     if (lv >= 10 && lv <= 13) return getFlowLv10to13(qLen, lv);
-    if (lv === 8 || lv === 9) return getFlowLv8to9(qLen);
+    if (lv === 8 || lv === 9) return divPlan89(p).flow;
     return getFlowDefault(p, qLen, lv);
 }
 
