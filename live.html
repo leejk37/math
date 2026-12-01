@@ -160,6 +160,29 @@
   .taskmsg { font-size: 14px; color: var(--sub); padding: 10px 0; }
   .taskmsg.err { color: var(--x); }
   .modal h3 { margin: 0 0 10px; }
+  /* ✏️ 풀이 과정 (mathwork.js가 work/ 에 보내는 칸 모양) */
+  .card.none.working { background: #fffaf0; color: var(--ink); cursor: pointer; border-left-color: #f79009; }
+  .card .wkline { margin-top: 6px; font-size: 12px; font-weight: 700; color: #b54708; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .wkline .wkr { color: var(--x); margin-left: 4px; }
+  .wkh { font-weight: 700; margin: 2px 0 8px; }
+  .wkh small { font-weight: 500; color: var(--sub); margin-left: 6px; }
+  .wkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-bottom: 6px; }
+  .wkc { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 8px; background: #fbfcfe; }
+  .wkc.bad { border-color: #fda29b; background: #fffbfa; }
+  .wkt { font-size: 12px; color: var(--sub); margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+  .wkt span { color: var(--ink); font-weight: 600; }
+  .wkr { color: var(--x); font-size: 12px; }
+  table.wkg { border-collapse: collapse; margin: 0 auto; font-family: 'Courier New', monospace; }
+  table.wkg td { width: 20px; height: 22px; text-align: center; font-size: 15px; font-weight: 700; border: 1px dashed #d0d5dd; padding: 0; }
+  table.wkg td.in { color: #0e7ad1; background: #f5faff; }
+  table.wkg td.lb { border-bottom: 2px solid #344054; }
+  table.wkg td.lr { border-right: 2px solid #344054; }
+  table.wkg td.cy { font-size: 11px; height: 14px; border: none; }
+  table.wkg td.err, .wki .in.err { background: #fee4e2; color: #b42318; }
+  table.wkg td.root, .wki .in.root { background: #f04438; color: #fff; }
+  .wki { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; min-height: 40px; }
+  .wki .in { min-width: 22px; padding: 2px 5px; border: 1.5px solid #84caff; border-radius: 5px; color: #0e7ad1; background: #f5faff; text-align: center; }
+  .wknote { font-size: 12px; color: var(--sub); margin: 0 0 12px; }
   .foot { margin-top: 30px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
   .foot button { font-size: 13px; color: var(--sub); }
   .foot button.primary { color: #fff; font-size: 14px; } /* 과제 보내기 '선택한 학생에게 보내기': 파란 바탕에 흰 글씨 */
@@ -295,6 +318,9 @@ let roster = {};          // { 학년: { 반: { 번호: 이름 } } }
 let db, dbm, auth, authm, user = null;
 let unsub = null;
 let unsubHelp = null;
+let unsubWork = null;
+let workData = {};        // { 번호: { 세션id: { op, level, done, at, p: { 문항: { g, x, e, r } } } } } (mathwork.js)
+let openNum = null;       // 학생 기록 창을 연 학생 번호 (풀이 과정 실시간 갱신용)
 let helpData = {};        // { 번호: { pushId: 도움요청 } }
 let helpSeen = null;      // 알림음용: 이미 본 요청 id
 let data = {};            // { 번호: { pushId: 기록 } }
@@ -395,13 +421,14 @@ function fillClasses() {
 function stop() {
   if (unsub) { unsub(); unsub = null; }
   if (unsubHelp) { unsubHelp(); unsubHelp = null; }
+  if (unsubWork) { unsubWork(); unsubWork = null; }
 }
 function subscribe() {
   stop();
   if (!user) return;
   const g = $('grade').value, c = $('classNum').value, day = $('day').value;
   if (!g || !c || !day) { msg('학년과 반을 선택해 주세요. (학생명부에 학생이 있어야 목록이 나옵니다)'); return; }
-  data = {}; seenCount = {}; firstLoad = true; helpData = {}; helpSeen = null;
+  data = {}; seenCount = {}; firstLoad = true; helpData = {}; helpSeen = null; workData = {};
   msg('현황을 불러오는 중…');
   const cls = `${window.liveKey(g)}_${window.liveKey(c)}`;
   loadReset(cls, day);
@@ -411,6 +438,13 @@ function subscribe() {
     if (helpSeen === null) helpSeen = new Set(Object.keys(helpData).flatMap(helpsOf).map((h) => h.id)); // 처음 불러온 요청은 알림음 없음
     render();
   }, () => { /* 권한 오류는 아래 live 구독에서 안내 */ });
+  // ✏️ 풀이 과정 (규칙에 work 노드가 아직 없으면 권한 오류 → 조용히 넘어감)
+  unsubWork = dbm.onValue(dbm.ref(db, `work/${day}/${cls}`), (snap) => {
+    workData = snap.val() || {};
+    render();
+    const box = $('wkBox');
+    if (box && openNum && $('dim').classList.contains('show')) box.innerHTML = workHtml(openNum);
+  }, () => { workData = {}; });
   unsub = dbm.onValue(dbm.ref(db, path), (snap) => {
     data = snap.val() || {};
     showBoard(); render(); firstLoad = false;
@@ -572,7 +606,7 @@ function render() {
   const names = (roster[$('grade').value] || {})[$('classNum').value] || {};
   const showNames = $('showNames').checked;
   // 0번은 담임이 학생 입장에서 시험해 보는 계정이라 현황판(카드·요약·순위·문항 분석)에서 뺌
-  const nums = Array.from(new Set([...Object.keys(names), ...Object.keys(data), ...Object.keys(helpData)]))
+  const nums = Array.from(new Set([...Object.keys(names), ...Object.keys(data), ...Object.keys(helpData), ...Object.keys(workData)]))
     .filter((n) => String(n) !== '0').sort((a, b) => Number(a) - Number(b));
   const nameOf = (n) => showNames ? (names[n] || '') : '';
 
@@ -588,7 +622,10 @@ function render() {
     seenCount[n] = list.length;
     const asks = pendingOf(n);
     const hb = asks.length ? `<div class="hb">${asks.map((h) => `<span class="tag ${h.type}">${HELP[h.type].icon} 문제${h.q}</span>`).join('')}</div>` : '';
+    const wk = activeWork(n), wl = wk ? workLine(wk) : '';
     if (!list.length) {
+      if (wk) return `<div class="card none working${asks.length ? ' asking' : ''}" data-num="${esc(n)}"><div class="top"><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>
+              <div class="lv" style="margin-top:14px">아직 제출 없음</div>${wl}${hb}</div>`;
       return `<div class="card none${asks.length ? ' asking' : ''}"><div class="top"><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>
               <div class="lv" style="margin-top:14px">아직 제출 없음</div>${hb}</div>`;
     }
@@ -604,7 +641,7 @@ function render() {
       <div class="score" style="color:${colorOf(r.score)}">${r.score}${rankBadge(ranks, r, n)}</div>
       <div class="marks">${r.gu ? r.gu : marks(r.results, r)}</div>
       ${avgLine(r, list, ranks, guClass)}
-      <div class="meta"><span>${r.gu ? r.tries : list.length}회째</span><span title="걸린 시간">⏱ ${mmss(r.sec)}</span><span>${ago(r.at)}</span></div>${hb}</div>`;
+      <div class="meta"><span>${r.gu ? r.tries : list.length}회째</span><span title="걸린 시간">⏱ ${mmss(r.sec)}</span><span>${ago(r.at)}</span></div>${wl}${hb}</div>`;
   }).join('');
   $('grid').innerHTML = html || '<div class="notice">이 반의 학생명부가 비어 있습니다.</div>';
   renderHelp(nameOf);
@@ -860,10 +897,56 @@ function marksTwo(r) {
   return `<div class="two"><b>${esc(p[1] || r.score)}</b>${wrong ? `<small>${esc(wrong)}</small>` : ''}</div>`;
 }
 
+/* ---------- ✏️ 풀이 과정 (mathwork.js) ---------- */
+function latestWork(num) {
+  const e = Object.entries(workData[num] || {}).filter(([, w]) => w && typeof w.at === 'number' && w.at >= resetAt)
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return e.length ? e[e.length - 1][1] : null;
+}
+function activeWork(num) {            // 제출 전이고 15분 안에 움직임이 있던 풀이
+  const w = latestWork(num);
+  return w && !w.done && Date.now() - w.at < 15 * 60000 ? w : null;
+}
+function workRoots(w) { return Object.values(w.p || {}).map((p) => p && p.r).filter(Boolean); }
+function workLine(w) {
+  const roots = workRoots(w);
+  return `<div class="wkline" title="${esc(w.op + ' ' + w.level)} — 누르면 풀이 과정을 봅니다">✏️ 풀이 중</div>${roots.length ? `<div class="wkline"><span class="wkr" style="margin:0">⚠ ${esc(roots.join('·'))}</span></div>` : ''}`;
+}
+function drawSnap(g, errs, rk) {
+  const mark = (key) => (key && errs[key] ? (rk.has(key) ? ' root' : ' err') : '');
+  if (g && g.t === 1) {
+    return `<table class="wkg">${(g.rows || []).map((tr) => `<tr>${tr.map((c) => {
+      const f = c[1] || 0, cls = (f & 1 ? ' lb' : '') + (f & 2 ? ' lr' : '') + (f & 4 ? ' in' : '') + (f & 8 ? ' cy' : '') + mark(c[2]);
+      return `<td class="${cls.trim()}" title="${esc(c[2] && errs[c[2]] ? errs[c[2]] + ' 오류' : '')}">${esc(c[0])}</td>`;
+    }).join('')}</tr>`).join('')}</table>`;
+  }
+  if (g && g.t === 2) {
+    return `<div class="wki">${(g.toks || []).map((t) => (t[1] & 4)
+      ? `<span class="in${mark(t[2])}">${esc(t[0]) || '&nbsp;'}</span>` : `<span>${esc(t[0])}</span>`).join('')}</div>`;
+  }
+  return '';
+}
+function workHtml(num) {
+  const w = latestWork(num);
+  if (!w) return '';
+  const ps = Object.entries(w.p || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+  const cards = ps.map(([q, pr]) => {
+    let g = {}, e = {};
+    try { g = JSON.parse(pr.g || '{}'); } catch (x) { /* 빈 칸 */ }
+    try { e = JSON.parse(pr.e || '{}'); } catch (x) { /* 빈 칸 */ }
+    return `<div class="wkc${pr.r ? ' bad' : ''}"><div class="wkt">문제 ${Number(q) + 1} <span>${esc(pr.x || '')}</span>${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
+  }).join('');
+  return `<div class="wkh">✏️ 풀이 과정<small>${esc(w.op)} · ${esc(shortLevel(w.level))} · ${w.done ? '제출함' : '풀이 중'} · ${ago(w.at)}</small></div>
+    <div class="wkgrid">${cards}</div>
+    <p class="wknote">파란 글자 = 학생이 쓴 칸 · 연한 빨강 = 틀린 칸 · 진한 빨강 = 처음 틀린 곳(원인 오류). 쓰고 있는 줄은 다 쓸 때까지 판정하지 않습니다.</p>`;
+}
+
 function openStudent(num, name) {
   const list = attemptsOf(num).slice().reverse();
   const avgs = classAvgSec();
+  openNum = num;
   $('modal').innerHTML = `<h3>${esc(num)}번 ${esc(name)} <small style="color:var(--sub);font-weight:500">${esc($('day').value)} · ${list.length}회</small></h3>
+    <div id="wkBox">${workHtml(num)}</div>
     <table class="feed"><thead><tr><th>시각</th><th>영역·단계</th><th>정답/문항</th><th>걸린 시간 <small style="font-weight:500">· 반평균 · 격차</small></th></tr></thead><tbody>
     ${list.map((r) => `<tr><td>${clock(r.at)}</td><td title="${esc(r.level)}"><div class="two">${esc(r.op)}<small>${esc(shortLevel(r.level))}</small></div></td>
       <td title="점수 ${r.score}">${marksTwo(r)}</td><td>${timeVsAvg(r, avgs)}</td></tr>`).join('')}
@@ -1184,12 +1267,13 @@ async function cleanOld() {
   if (!user) return;
   const today = window.liveToday();
   try {
-    const [snap, snapH] = await Promise.all(['live', 'help'].map((k) => dbm.get(dbm.query(dbm.ref(db, k), dbm.orderByKey(), dbm.endBefore(today)))));
-    const days = Array.from(new Set([...Object.keys(snap.val() || {}), ...Object.keys(snapH.val() || {})])).sort();
+    const [snap, snapH, snapW] = await Promise.all(['live', 'help', 'work'].map((k) => dbm.get(dbm.query(dbm.ref(db, k), dbm.orderByKey(), dbm.endBefore(today))).catch(() => null)));
+    const days = Array.from(new Set([snap, snapH, snapW].flatMap((x) => Object.keys((x && x.val()) || {})))).sort();
     if (!days.length) { alert('지울 지난 기록이 없습니다.'); return; }
     if (!confirm(`현황판의 지난 기록 ${days.length}일치(${days[0]} ~ ${days[days.length - 1]})를 지웁니다.\n평가데이터 시트의 기록은 그대로 남습니다. 계속할까요?`)) return;
     const updates = {}; days.forEach((d) => { updates[d] = null; });
-    await Promise.all([dbm.update(dbm.ref(db, 'live'), updates), dbm.update(dbm.ref(db, 'help'), updates)]);
+    await Promise.all([dbm.update(dbm.ref(db, 'live'), updates), dbm.update(dbm.ref(db, 'help'), updates),
+      snapW ? dbm.update(dbm.ref(db, 'work'), updates) : Promise.resolve()]);
     alert('지웠습니다.');
   } catch (e) { alert('지우지 못했습니다: ' + e.message); }
 }

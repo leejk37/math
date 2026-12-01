@@ -68,8 +68,48 @@ function submitDiagnostic(data) {
       var text = data.methods.slice(0, 10).map(function (m) { return String(m || '').slice(0, 20); }).join(', ');
       sheet.getRange(last + 1, mcol).setValue(text);
     }
+    // 풀이 과정(mathwork.js): 문항마다 한 줄 → '풀이과정' 탭 (지금은 나눗셈)
+    if (Array.isArray(data.work) && data.work.length) writeWork_(ss, data);
     return '제출이 완료되었습니다!';
   });
+}
+
+// ------------------------------------------------------------
+// 풀이 과정 기록 (2026-12-01, 화면: mathwork.js)
+// 문항 하나에 한 줄. 종합평가결과 탭은 그대로 두고 따로 쌓음 (그 탭을 읽는 보고서·포인트 계산이 느려지지 않게)
+//  원인 오류: 처음 틀린 단계 (몫·곱·빼기·내림·나머지·검산, 틀렸는데 진단할 칸이 없으면 '빈칸·기타')
+//  오류 칸  : 틀린 칸 이름과 단계 (q_1=몫의 두 번째 칸, step2_0=두 번째 풀이 줄의 첫 칸, r=나머지)
+//  최종 답  : 제출할 때 칸마다 쓴 값 (JSON)
+//  입력 순서: [시작 뒤 초, 칸, 값] 목록 (JSON) — 학생이 어떤 순서로 풀었는지 다시 볼 수 있음
+// ------------------------------------------------------------
+var SHEET_WORK = '풀이과정';
+var HEADERS_WORK = ['제출일시', '학년', '반', '번호', '이름', '영역', '단계', '문항', '문제', '정오', '원인 오류', '오류 칸', '최종 답', '입력 순서'];
+
+function writeWork_(ss, data) {
+  var sh = ss.getSheetByName(SHEET_WORK) || ss.insertSheet(SHEET_WORK);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, HEADERS_WORK.length).setValues([HEADERS_WORK]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  var now = new Date();
+  var rows = data.work.slice(0, 20).map(function (w) {
+    w = w || {};
+    var errs = (w.errs && typeof w.errs === 'object')
+      ? Object.keys(w.errs).slice(0, 40).map(function (k) { return String(k).slice(0, 20) + ':' + String(w.errs[k]).slice(0, 10); }).join(', ')
+      : '';
+    return [now, data.grade, data.classNum, data.studentNum, data.name, data.operation, data.level,
+      Number(w.q) || '', String(w.x || '').slice(0, 40), w.ok ? 'O' : 'X', String(w.root || '').slice(0, 20), errs,
+      workJson_(w.final, 5000), workJson_(w.log, 45000)];
+  });
+  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, HEADERS_WORK.length).setValues(rows);
+}
+
+/** 셀 하나에 들어갈 JSON (시트 셀 한도 5만 자 안으로 자름) */
+function workJson_(v, max) {
+  try {
+    var s = JSON.stringify(v == null ? '' : v);
+    return s.length > max ? s.slice(0, max) : s;
+  } catch (e) { return ''; }
 }
 
 /** 마지막 30줄 안에, 2분 안에 들어온 똑같은 결과(학년·반·번호·영역·단계·점수·소요시간·문항)가 있는지 */
