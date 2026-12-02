@@ -1155,6 +1155,7 @@ function executeTargetSearch() {
         .then((res) => {
           if (!res || res.status === 'error' || !res.allowed) { featureAdmin = false; featureSetBadge(0); return; }
           featureAdmin = true; featureItems = res.items || []; featureSetBadge(res.unread || 0);
+          setReportAccess('feature', true);   // 관리자(전교)면 학생 명부의 0번 등으로 로그인해도 선생님 메뉴(통계·보고서 링크)를 보임
           if (document.getElementById('featureListOverlay').style.display === 'flex') featureRenderList();
         })
         .catch(() => {});
@@ -1163,7 +1164,7 @@ function executeTargetSearch() {
       featureRefresh();
       clearInterval(featureTimer); featureTimer = setInterval(featureRefresh, 3 * 60 * 1000);   // 3분마다 새 요구 확인
     };
-    window.onTeacherLogout = function () { clearInterval(featureTimer); featureAdmin = false; featureItems = []; featureSetBadge(0); };
+    window.onTeacherLogout = function () { clearInterval(featureTimer); featureAdmin = false; featureItems = []; featureSetBadge(0); setReportAccess('feature', false); };
 
     function featureRenderList() {
       const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
