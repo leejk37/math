@@ -6,7 +6,7 @@
  */
 
 // 코드를 고칠 때마다 날짜를 바꿔 두면, 웹앱 주소를 브라우저에서 열어 배포 버전을 확인할 수 있습니다.
-var API_VERSION = '2026-12-02 학습 기록 저장에 구글 로그인 확인(계정.gs learnCheck_)';
+var API_VERSION = '2026-12-02 기능개선요구 메일 알림·선생님 목록(기능개선.gs)';
 
 // 화면에서 부를 수 있는 함수 목록 (여기 없는 이름은 거절)
 var PUBLIC_ACTIONS = {
@@ -45,7 +45,9 @@ var OPTIONAL_ACTIONS = [
   // 풀이기록.gs — points.html의 '🧾 내 풀이 기록' (학생 본인 / 선생님이 고른 학생)
   'getMyAttempts', 'getStudentAttempts',
   // 과제메일.gs — 실시간 현황판(live.html)의 '📧 과제 보내기' (선생님 로그인, 2026-11-27)
-  'sendSlowTasks'
+  'sendSlowTasks',
+  // 기능개선.gs — 첫 화면 🔧 기능개선요구: 전교 선생님용 목록·확인 (2026-12-02)
+  'getFeatureRequests', 'markFeatureRequest'
 ];
 // 요청이 들어올 때 한 번 채움 (이때는 모든 .gs 파일이 다 읽힌 뒤라 파일 순서와 상관없음)
 function addOptionalActions_() {

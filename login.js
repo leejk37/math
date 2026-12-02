@@ -56,6 +56,10 @@
     return '학생 정보를 먼저 선택해주세요!';
   };
   var teacher = false, loginOn = false, loginState = 'out';
+  // 로그인한 사람의 구글 증표(idToken) — 선생님 전용 기능(기능개선요구 목록 등)을 서버에 부를 때 씀
+  window.loginToken = function () {
+    return (auth && auth.currentUser) ? auth.currentUser.getIdToken() : Promise.reject(new Error('로그인이 필요합니다.'));
+  };
 
   // 평가자 칸을 비우고 잠금 (로그인 전·명부에 없는 계정)
   function closed(state) {
@@ -77,6 +81,8 @@
   function reportAccess(on) { if (window.setReportAccess) window.setReportAccess('login', on); }
 
   function signedOut() {
+    if (teacher && typeof window.onTeacherLogout === 'function') { try { window.onTeacherLogout(); } catch (e) {} }
+    teacher = false;
     markMine(null);
     applied = null;
     closed();
@@ -125,6 +131,7 @@
         markMine(h.length ? h[0].grade : null);
         show(tag('#e0e7ff', '#3730a3', '👩‍🏫 ' + esc(h.length ? h.map(function (x) { return x.grade + '학년 ' + x.classNum; }).join(', ') + ' 담임' : '선생님')) + logoutLink());
         bindLogout();
+        if (typeof window.onTeacherLogin === 'function') { try { window.onTeacherLogin(res); } catch (e) {} }   // 🔧 기능개선요구 알림 등 (index.html)
       } else {
         closed('none');
         show(tag('#f1f5f9', '#475569', esc(res.email) + ' — 학생명부에 없는 계정이에요. 학교 계정으로 다시 로그인하거나 선생님께 알려 주세요') + logoutLink());
