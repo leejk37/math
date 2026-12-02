@@ -68,6 +68,16 @@
     .carry-input:focus { border: 1px solid #e11d48 !important; background-color: #fff1f2 !important; }
     /* 나눗셈 12·13단계 보조칸: 학생이 [✏️ 보조칸]을 눌렀을 때만 보임 (11단계는 늘 보임) */
     tr.div-aux-off { display: none; }
+    /* 나눗셈 10~13단계 문제 5: 가로셈 아래 '묶어 덜어내기' 풀이 칸 (채점하지 않음) */
+    .divw { width: 100%; border-top: 1px dashed #cbd5e1; margin-top: 2px; padding-top: 4px; font-size: 13px; color: #0f172a; }
+    .divw-tip { font-size: 11px; color: #94a3b8; margin-bottom: 2px; }
+    .divw-h { font-size: 11px; font-weight: bold; color: #be185d; margin: 3px 0 0; }
+    .divw-row { display: flex; align-items: center; gap: 3px; white-space: nowrap; margin: 1px 0; font-weight: bold; }
+    .math-card .divw-in { height: 22px; }
+    .divw-in { width: 36px; height: 22px; border: 1px solid #94a3b8; border-radius: 4px; text-align: center; font-size: 13px; font-weight: bold; padding: 0; background: #fff; color: #1d4ed8; }
+    .divw-in.d1 { width: 20px; }
+    .divw-in:focus { outline: none; border: 2px solid #be185d; background: #fdf2f8; }
+    .divw-mirror { display: inline-block; min-width: 30px; text-align: center; color: #1d4ed8; border-bottom: 1px dotted #94a3b8; }
     .div-aux-btn { font: inherit; font-size: 11px; font-weight: normal; margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1px dashed #fda4af; background: #fff; color: #e11d48; cursor: pointer; }
     .div-aux-btn.on { border-style: solid; background: #fff1f2; font-weight: bold; }
 
@@ -1818,7 +1828,8 @@ function generateDivProblems() {
       </div>`;
     }
     else if (lv === 1 || i === 4) {
-      html += `<div style="display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; white-space: nowrap; height: 100%; font-size: 18px; font-weight: bold; color: #0f172a; padding: 10px 0;">`;
+      const withWork = (i === 4 && lv >= 10 && lv <= 13);   // 10~13단계 문제 5: 가로셈 아래에 풀이 칸
+      html += `<div style="display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; white-space: nowrap; height: ${withWork ? 'auto' : '100%'}; font-size: 18px; font-weight: bold; color: #0f172a; padding: ${withWork ? '2px 0 4px' : '10px 0'};">`;
       html += `<span>${p.dividend} ÷ ${p.divisor} = </span>`;
       html += `<input type="text" id="div_q${i}_q_0" class="cell-input" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)" style="width: 34px; height: 32px; border: 2px solid #0ea5e9; border-radius: 6px; margin-left: 4px; font-size: 17px; background-color: #fff; text-align: center; padding: 0;">`;
       
@@ -1827,7 +1838,9 @@ let showRemainder = p.remainder > 0 || lv >= 3;
         html += `<span style="margin: 0 3px; color: #64748b; font-weight: bold;">...</span>`;
         html += `<input type="text" id="div_q${i}_r" class="cell-input" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)" style="width: 28px; height: 32px; border: 2px solid #94a3b8; border-radius: 6px; font-size: 17px; background-color: #fff; text-align: center; padding: 0;">`;
       }
-      html += `</div></div>`;
+      html += `</div>`;
+      if (withWork) html += buildDivWork(i, p, lv);
+      html += `</div>`;
     } 
     else {
       let divStr = String(p.dividend);
@@ -2308,6 +2321,55 @@ function getNextElHorizontal(info, action) {
 }
 
 // [4-3] 세로셈(2~13단계) 이동 계산
+// ==========================================
+// 10~13단계 문제 5: 가로셈 아래 '묶어 덜어내기' 풀이 칸 — 채점·풀이 진단에 넣지 않음 (id가 divw_로 시작)
+//   몫 두 자리(12·13): ① 십의 자리 어림(D × □0) ② 덜어내기 ③ 일의 자리 찾기(D × □) ④ 나머지와 몫
+//   몫 한 자리(10·11): ① 몫 찾기(D × □) ② 나머지
+// ==========================================
+function buildDivWork(i, p, lv) {
+    let k = 0;
+    const box = (d1, extra = '') => `<input type="text" inputmode="numeric" autocomplete="off" class="divw-in${d1 ? ' d1' : ''}" id="divw_q${i}_${k++}" data-max="${d1 ? 1 : 3}" ${extra} oninput="onDivwInput(this)" onkeydown="onDivwKeydown(this, event)">`;
+    const row = (inner) => `<div class="divw-row">${inner}</div>`;
+    const D = p.divisor, N = p.dividend;
+    let h = `<div class="divw"><div class="divw-tip">✏️ 풀이 칸 (채점하지 않아요) — 풀고 나서 위에 답을 써요</div>`;
+    if (lv >= 12) {
+        h += `<div class="divw-h">① 몫의 십의 자리 어림</div>`;
+        for (let t = 0; t < 2; t++) h += row(`${D} × ${box(true)}0 = ${box(false)}`);
+        h += `<div class="divw-h">② 덜어내기</div>`;
+        h += row(`${N} − ${box(false)} = ${box(false, `data-mirror="divw_m${i}"`)}`);
+        h += `<div class="divw-h">③ 몫의 일의 자리 찾기</div>`;
+        for (let t = 0; t < 2; t++) h += row(`${D} × ${box(true)} = ${box(false)}`);
+        h += `<div class="divw-h">④ 나머지와 몫</div>`;
+        h += row(`<span class="divw-mirror" id="divw_m${i}">&nbsp;</span> − ${box(false)} = ${box(false)}`);
+        h += row(`몫 ${box(false)} + ${box(true)} = ${box(false)}`);
+    } else {
+        h += `<div class="divw-h">① 몫 찾기</div>`;
+        for (let t = 0; t < 2; t++) h += row(`${D} × ${box(true)} = ${box(false)}`);
+        h += `<div class="divw-h">② 나머지</div>`;
+        h += row(`${N} − ${box(false)} = ${box(false)}`);
+    }
+    return h + `</div>`;
+}
+function divwCells(el) { return [...el.closest('.divw').querySelectorAll('.divw-in')]; }
+function onDivwInput(el) {
+    el.value = el.value.replace(/[^0-9]/g, '').slice(0, Number(el.dataset.max) || 3);
+    if (!divTimerStarted && el.value.length > 0) { startDivTimer(); divTimerStarted = true; }
+    if (el.dataset.mirror) { const m = document.getElementById(el.dataset.mirror); if (m) m.innerHTML = el.value || '&nbsp;'; }
+    if (el.dataset.max === '1' && el.value.length === 1) divwMove(el, 1);   // 한 자리 칸은 쓰면 바로 다음 칸
+}
+function onDivwKeydown(el, e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); divwMove(el, 1); }
+    else if (e.key === 'Backspace' && el.value === '') { e.preventDefault(); divwMove(el, -1); }
+}
+function divwMove(el, dir) {
+    const cells = divwCells(el), n = cells.indexOf(el) + dir;
+    if (n >= 0 && n < cells.length) { cells[n].focus(); cells[n].select(); return; }
+    if (dir > 0) {                                   // 풀이를 다 쓰면 위의 몫 칸으로
+        const q = document.getElementById(el.id.replace(/^divw_q(\d+)_\d+$/, 'div_q$1_q_0'));
+        if (q) q.focus();
+    }
+}
+
 // 커서가 갈 수 있는 칸인가: 없는 칸, 숨긴 보조칸(12·13단계에서 안 켠 경우)은 건너뜀
 function divCellUsable(el) {
     return !!el && !el.closest('tr.div-aux-off');
@@ -2352,7 +2414,8 @@ function getNextElVertical(info, action) {
             if (info.qIdx + 1 < 5) {
                 // 💡 문제 5(인덱스 4)는 무조건 가로셈이므로 첫 포커스를 'q_0'으로 강제 고정
                 if (info.qIdx + 1 === 4) {
-                    return document.getElementById('div_q4_q_0');
+                    // 풀이 칸이 있으면(10~13단계) 풀이 칸부터, 다 풀고 위의 답 칸으로
+                    return document.querySelector('#div-card-4 .divw-in') || document.getElementById('div_q4_q_0');
                 }
                 const nextFlow = getDivFocusFlow(info.qIdx + 1, info.lv);
                 return document.getElementById(`div_q${info.qIdx + 1}_${nextFlow[0]}`);
