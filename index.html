@@ -1275,7 +1275,12 @@ function executeTargetSearch() {
       subSelect.innerHTML = '';
       curriculumData['곱셈'].forEach(levelText => {
         let opt = new Option(levelText, levelText);
-        if (levelText.startsWith("3단계") || levelText.startsWith("6단계") || levelText.startsWith("10단계") || levelText.startsWith("12단계")) { opt.style.color = "#e11d48"; opt.style.fontWeight = "bold"; }
+        // 중요 단계(3·6·10·12)만 굵은 빨간 글씨. 나머지는 색·굵기·배경을 직접 정해 둠
+        // (정하지 않으면 목록을 펼칠 때 선택 칸의 색·배경을 물려받아 모든 단계가 빨갛게 보임)
+        const important = levelText.startsWith("3단계") || levelText.startsWith("6단계") || levelText.startsWith("10단계") || levelText.startsWith("12단계");
+        opt.style.color = important ? "#e11d48" : "#0f172a";
+        opt.style.fontWeight = important ? "bold" : "normal";
+        opt.style.backgroundColor = "#fff";
         subSelect.add(opt);
       });
       updateMulSubLevelColor();
@@ -1286,8 +1291,8 @@ function executeTargetSearch() {
       if (!subSelect) return;
       const val = subSelect.value;
       if (val && (val.startsWith("3단계") || val.startsWith("6단계") || val.startsWith("10단계") || val.startsWith("12단계"))) {
-        subSelect.style.color = "#e11d48"; subSelect.style.borderColor = "#fda4af"; subSelect.style.backgroundColor = "#fff1f2";
-      } else { subSelect.style.color = "#0369a1"; subSelect.style.borderColor = "#7dd3fc"; subSelect.style.backgroundColor = "transparent"; }
+        subSelect.style.color = "#e11d48"; subSelect.style.borderColor = "#fda4af"; subSelect.style.fontWeight = "bold"; subSelect.style.backgroundColor = "#fff";
+      } else { subSelect.style.color = "#0369a1"; subSelect.style.borderColor = "#7dd3fc"; subSelect.style.fontWeight = "normal"; subSelect.style.backgroundColor = "#fff"; }
     }
 
 function startMulQuiz() {
