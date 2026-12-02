@@ -9,6 +9,7 @@
  *   - 성장      : 그 단계에서 처음으로 첫 시도보다 높은 점수를 받았을 때
  *   - 도달 5단계마다 : 도달한 단계가 5개, 10개, 15개 … 가 될 때마다
  *   같은 단계를 몇 번 다시 풀어도 위 포인트는 단계마다 한 번씩만 받습니다(쉬운 단계 반복으로 포인트 쌓기 방지).
+ *   - 80점 이상 : 단계 진단에서 80점 이상 받을 때마다 (2026-12-02부터, 설정 탭 포인트_80점_시작일)
  *   풀이 시간·도움 요청은 포인트에 넣지 않습니다(빨리 풀기 경쟁, 도움 요청 꺼림 방지).
  *
  * 포인트는 기록 탭(종합평가결과·100칸계산·구구단)에서 계산하고, 계산된 포인트는 '수학포인트내역' 탭(통장)에 한 줄씩 쌓습니다(포인트내역.gs).
@@ -43,6 +44,7 @@ var HEADERS_MP_GIFTS = ['선물', '포인트', '설명', '사용'];
 var HEADERS_MP_SPEND = ['교환ID', '일시', '학년', '반', '번호', '이름', '선물', '포인트', '선생님', '취소'];
 
 var MP_RULE_DEFAULTS = [
+  ['80점 이상', 1, '단계 진단에서 80점 이상 받을 때마다 (설정 탭 포인트_80점_시작일부터, 2026-12-02 추가)'],
   ['단계 도달', 10, '한 단계를 정한 횟수(기본 3회) 이상 풀고, 판정 점수가 도달 기준 이상이 된 첫 번째 때 (단계마다 한 번)'],
   ['완주', 3, '한 단계를 정한 횟수(기본 3회)만큼 처음 다 풀었을 때 (단계마다 한 번)'],
   ['만점', 3, '그 단계에서 처음 100점을 받았을 때 (단계마다 한 번)'],
@@ -71,6 +73,7 @@ var MP_GIFT_DEFAULTS = [
 var MP_CONFIG_DEFAULTS = [
   ['포인트_도달시도수', '3', '연산진단 포인트: 단계 도달을 판정하기 전에 그 단계를 풀어야 하는 횟수'],
   ['포인트_시작일', '', '연산진단 포인트: 이 날짜(예: 2026-11-10)부터 받은 포인트만 셈. 비우면 처음 기록부터 모두 셈'],
+  ['포인트_80점_시작일', '2026-12-02', "'80점 이상' 포인트: 이 날짜부터 80점 이상 받은 기록만 셈 (비우면 2026-12-02)"],
   ['포인트_하루통과횟수', '3', '매일 훈련: 같은 단계를 하루에 몇 번까지 통과 포인트를 줄지 (100칸·구구단)'],
   ['포인트_오늘완료_구구단', '2', '오늘의 훈련 완료: 하루에 구구단을 몇 번 통과해야 하는지 (20문항 이상)'],
   ['포인트_오늘완료_100칸', '모든단계', '오늘의 훈련 완료: 100칸 조건 — 모든단계(12단계 모두 1번씩) · 연산별(덧·뺄·곱·나 각 1번) · 아무단계(1번)']
@@ -192,6 +195,7 @@ function mpOptions_() {
     basis: reportBasis_(cfg),
     minTries: Math.max(1, parseInt(cfg['포인트_도달시도수'], 10) || 3),
     from: mpDayText_(cfg['포인트_시작일'], tz),
+    from80: mpDayText_(cfg['포인트_80점_시작일'], tz) || '2026-12-02',
     dailyCap: Math.max(1, parseInt(cfg['포인트_하루통과횟수'], 10) || 3),
     guguNeed: Math.max(0, parseInt(cfg['포인트_오늘완료_구구단'], 10) || 0),
     hundredMode: String(cfg['포인트_오늘완료_100칸'] || '모든단계').trim(),
@@ -231,7 +235,7 @@ function mpReadResultsLite_() {
 /** 단계 진단 + 100칸 계산 + 구구단 포인트를 학생별로 합치고, 오늘의 훈련 완료·연속 훈련을 더함 */
 function mpBuildAll_(grade, classNum, onlyNum, o) {
   var calc = mathPointsBuild_({ results: mpReadResultsLite_(), grade: grade, classNum: classNum, onlyNum: onlyNum,
-    rules: o.rules, reach: o.reach, basis: o.basis, minTries: o.minTries, from: o.from, dayOf: o.dayOf });
+    rules: o.rules, reach: o.reach, basis: o.basis, minTries: o.minTries, from: o.from, from80: o.from80, dayOf: o.dayOf });
   var stagesH = hundredStages_();
   var hund = hundredBuild_({ rows: mpReadSheet_(SHEET_H100), grade: grade, classNum: classNum, onlyNum: onlyNum,
     stages: stagesH.map, rules: o.rules, from: o.from, dayOf: o.dayOf, dailyCap: o.dailyCap });
@@ -537,6 +541,8 @@ function mathPointsBuild_(o) {
       a.forEach(function (z, k) {
         sum += z.score;
         var n = k + 1, mean = Math.round(sum / n);
+        // 80점 이상: 받을 때마다 (단계마다 한 번이 아님) — 포인트_80점_시작일부터
+        if (z.score >= 80 && (!o.from80 || z.day >= o.from80)) got += give(z, L, '80점 이상');
         if (!done && n >= minTries) { done = true; got += give(z, L, '완주', 'done'); }
         if (!perfect && z.score >= 100) { perfect = true; got += give(z, L, '만점', 'perfect'); }
         if (!grew && k > 0 && z.score > first) { grew = true; got += give(z, L, '성장', 'grow'); }
