@@ -5515,10 +5515,11 @@ setTimeout(() => {
     #memoLayer { position: absolute; left: 0; top: 0; z-index: 9990; pointer-events: none; touch-action: auto; }
     body.memo-pen #memoLayer { pointer-events: auto; touch-action: none; cursor: crosshair; }
     body.memo-pen.memo-eraser #memoLayer { cursor: cell; }
-    #memoBar { display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9999;
-      gap: 8px; padding: 8px 10px; background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(15,23,42,0.25); border: 2px solid #0ea5e9; }
+    /* 펜 도구 막대: 화면 오른쪽 위에 작게 (문제를 가리지 않도록) */
+    #memoBar { display: none; position: fixed; right: 16px; top: 12px; z-index: 9999;
+      gap: 5px; padding: 5px 6px; background: #fff; border-radius: 10px; box-shadow: 0 4px 16px rgba(15,23,42,0.22); border: 2px solid #0ea5e9; }
     body.memo-pen #memoBar { display: flex; }
-    #memoBar button { padding: 8px 14px; border-radius: 8px; border: 2px solid #cbd5e1; background: #fff; color: #475569; font-weight: bold; cursor: pointer; font-size: 14px; }
+    #memoBar button { padding: 4px 9px; border-radius: 6px; border: 2px solid #cbd5e1; background: #fff; color: #475569; font-weight: bold; cursor: pointer; font-size: 12px; }
     #memoBar button.on { border-color: #0ea5e9; background: #e0f2fe; color: #0369a1; }
     #memoBar #memoEraserBtn.on { border-color: #ef4444; background: #fee2e2; color: #b91c1c; }
     #memoBar .memo-clear { border-color: #fca5a5; background: #fef2f2; color: #dc2626; }
