@@ -421,6 +421,8 @@
             <span class="timer-display" id="div-timerDisplay">00:00</span>
           </div>
         </div>
+        <!-- 10~13단계: 보조칸·풀이 칸은 채점하지 않는다는 안내 (generateDivProblems에서 단계에 맞게 채움) -->
+        <div id="div-workNote" style="display: none; margin-top: 8px; padding: 6px 10px; background: #fff; border: 1px dashed #f9a8d4; border-radius: 6px; font-size: 13px; color: #9d174d;"></div>
       </div>
 
   <div class="grid" id="div-quizGrid" style="display: none;"></div>
@@ -1797,6 +1799,15 @@ function generateDivProblems() {
   grid.innerHTML = '';
   divProblems = [];
 
+  // 단계 아래 안내: 보조칸·풀이 칸은 채점하지 않음
+  const workNote = document.getElementById('div-workNote');
+  if (workNote) {
+    const aux = (lv === 11) ? '빨간 점선 <b>보조칸</b>과 ' : (lv === 12 || lv === 13) ? '<b>보조칸</b>(✏️ 보조칸을 누르면 나와요)과 ' : '';
+    workNote.innerHTML = (lv >= 10 && lv <= 13)
+      ? `✏️ ${aux}문제 5의 <b>풀이 칸</b>은 계산을 돕는 칸이라 <b>채점하지 않아요.</b> 몫과 나머지로 채점해요.` : '';
+    workNote.style.display = (lv >= 10 && lv <= 13) ? 'block' : 'none';
+  }
+
   const buildCell = (id, extraStyle = "") => `<input type="text" maxlength="1" id="${id}" class="cell-input" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)" style="${extraStyle}">`;
 
   for (let i = 0; i < 5; i++) {
@@ -2331,20 +2342,20 @@ function buildDivWork(i, p, lv) {
     const box = (d1, extra = '') => `<input type="text" inputmode="numeric" autocomplete="off" class="divw-in${d1 ? ' d1' : ''}" id="divw_q${i}_${k++}" data-max="${d1 ? 1 : 3}" ${extra} oninput="onDivwInput(this)" onkeydown="onDivwKeydown(this, event)">`;
     const row = (inner) => `<div class="divw-row">${inner}</div>`;
     const D = p.divisor, N = p.dividend;
-    let h = `<div class="divw"><div class="divw-tip">✏️ 풀이 칸 (채점하지 않아요) — 풀고 나서 위에 답을 써요</div>`;
+    let h = `<div class="divw"><div class="divw-tip">✏️ 풀이 칸 — 풀고 나서 위에 답을 써요</div>`;
     if (lv >= 12) {
         h += `<div class="divw-h">① 몫의 십의 자리 어림</div>`;
-        for (let t = 0; t < 2; t++) h += row(`${D} × ${box(true)}0 = ${box(false)}`);
+        for (let t = 0; t < 1; t++) h += row(`${D} × ${box(true)}0 = ${box(false)}`);
         h += `<div class="divw-h">② 덜어내기</div>`;
         h += row(`${N} − ${box(false)} = ${box(false, `data-mirror="divw_m${i}"`)}`);
         h += `<div class="divw-h">③ 몫의 일의 자리 찾기</div>`;
-        for (let t = 0; t < 2; t++) h += row(`${D} × ${box(true)} = ${box(false)}`);
+        for (let t = 0; t < 1; t++) h += row(`${D} × ${box(true)} = ${box(false)}`);
         h += `<div class="divw-h">④ 나머지와 몫</div>`;
         h += row(`<span class="divw-mirror" id="divw_m${i}">&nbsp;</span> − ${box(false)} = ${box(false)}`);
         h += row(`몫 ${box(false)} + ${box(true)} = ${box(false)}`);
     } else {
         h += `<div class="divw-h">① 몫 찾기</div>`;
-        for (let t = 0; t < 2; t++) h += row(`${D} × ${box(true)} = ${box(false)}`);
+        for (let t = 0; t < 1; t++) h += row(`${D} × ${box(true)} = ${box(false)}`);
         h += `<div class="divw-h">② 나머지</div>`;
         h += row(`${N} − ${box(false)} = ${box(false)}`);
     }
@@ -2705,6 +2716,7 @@ function retryDivCurrentLevel() {
 
 // 다른 단계 선택하기 (초기 화면으로 리셋)
 function resetToDivLevelSelection() {
+    const wn = document.getElementById('div-workNote'); if (wn) wn.style.display = 'none';
     // 1. 메뉴 및 설정 컨트롤 다시 표시
     document.getElementById('div-startSection').style.display = 'block';
     document.getElementById('dashboardControls').style.display = 'flex';
