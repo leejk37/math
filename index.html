@@ -416,7 +416,7 @@
     <div id="div-curriculumControls" style="background: #fdf4ff; border: 2px solid #fbcfe8; border-radius: 8px; padding: 10px 20px; margin-bottom: 12px;">
         <div class="ctrl-row">
           <label style="color: #be185d; white-space: nowrap;"><b>세부 단계 : </b></label>
-          <select id="div-subLevel" style="font-size: 15px; flex-grow: 1; max-width: 460px; min-width: 0;"></select>
+          <select id="div-subLevel" style="font-size: 15px; flex-grow: 1; max-width: 340px; min-width: 0;"></select>
           <div class="ctrl-item"><label style="color: #be185d;"><b>입력 방향 : </b></label>
         <select id="div-inputDir">
           <option value="ltr" selected>앞에서부터(몫부터)</option>
@@ -5520,14 +5520,19 @@ setTimeout(() => {
     #memoBar #memoEraserBtn.on { border-color: #ef4444; background: #fee2e2; color: #b91c1c; }
     #memoBar .memo-clear { border-color: #fca5a5; background: #fef2f2; color: #dc2626; }
     #memoBar .memo-done { border-color: #16a34a; background: #dcfce7; color: #166534; }
+    /* 손글씨 버튼: 문제를 푸는 중에는 '진행 시간' 아래에, 그 밖에는 오른쪽 아래에 떠 있음 */
+    #memoFab { position: fixed; bottom: 24px; right: 24px; z-index: 9998; width: 56px; height: 56px; border-radius: 50%;
+      background: #0ea5e9; color: #fff; border: none; box-shadow: 0 4px 14px rgba(14,165,233,0.45); font-size: 24px; cursor: pointer; }
+    #memoFab .memo-txt { display: none; }
+    #memoFab.memo-inline { position: static; width: auto; height: auto; border-radius: 8px; padding: 5px 12px; font-size: 14px; font-weight: bold; box-shadow: none; }
+    #memoFab.memo-inline .memo-txt { display: inline; margin-left: 4px; }
+    .memo-slot { flex-basis: 100%; display: flex; justify-content: flex-end; }
+    .timer-group.show { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
     body.memo-pen #memoFab { box-shadow: 0 0 0 4px #fde68a, 0 4px 14px rgba(14,165,233,0.45); }
     body.memo-pen { user-select: none; -webkit-user-select: none; }
   </style>
   <canvas id="memoLayer"></canvas>
-  <button id="memoFab" onclick="toggleMemoPen()" title="손글씨 펜: 화면에 바로 써요"
-    style="position:fixed; bottom:24px; right:24px; z-index:9998; width:56px; height:56px; border-radius:50%;
-           background:#0ea5e9; color:#fff; border:none; box-shadow:0 4px 14px rgba(14,165,233,0.45);
-           font-size:24px; cursor:pointer;">✏️</button>
+  <button id="memoFab" onclick="toggleMemoPen()" title="손글씨 펜: 화면에 바로 써요"><span class="memo-ico">✏️</span><span class="memo-txt">손글씨</span></button>
   <div id="memoBar">
     <button id="memoPenBtn" class="on" onclick="setMemoTool('pen')">✏️ 펜</button>
     <button id="memoEraserBtn" onclick="setMemoTool('eraser')">🧹 지우개</button>
@@ -5604,6 +5609,23 @@ setTimeout(() => {
         if (ms.some(function (m) { return m.target && /quizGrid$/.test(m.target.id || '') && m.removedNodes.length; })) clearMemoCanvas();
       }).observe(document.body, { childList: true, subtree: true });
     })();
+
+    // 손글씨 버튼 자리: 지금 보이는 화면에서 '진행 시간'이 보이면(문제 푸는 중) 그 아래로, 아니면 오른쪽 아래 떠 있는 버튼
+    function placeMemoFab() {
+      const fab = document.getElementById('memoFab');
+      const tg = [...document.querySelectorAll('.screen.active .timer-group.show')][0];
+      if (tg) {
+        let slot = tg.querySelector('.memo-slot');
+        if (!slot) { slot = document.createElement('div'); slot.className = 'memo-slot'; tg.appendChild(slot); }
+        if (fab.parentNode !== slot) slot.appendChild(fab);
+        if (!fab.classList.contains('memo-inline')) fab.classList.add('memo-inline');   // 같은 class를 다시 넣어도 변화 감지가 일어나 무한 반복되므로 확인 후 넣음
+      } else if (fab.parentNode !== document.body) {
+        document.body.appendChild(fab);
+        if (fab.classList.contains('memo-inline')) fab.classList.remove('memo-inline');
+      }
+    }
+    new MutationObserver(placeMemoFab).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    document.addEventListener('DOMContentLoaded', placeMemoFab);
 
     function setMemoTool(tool) {
       memoTool = tool;
