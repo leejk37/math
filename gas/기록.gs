@@ -136,7 +136,7 @@ function isRecentDuplicate_(sheet, last, data) {
 }
 
 // ------------------------------------------------------------
-// 기능개선요구 접수
+// 개선요청 접수
 // ------------------------------------------------------------
 function submitFeatureRequest(data) {
   var res = withLock_(function () {

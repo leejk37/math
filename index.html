@@ -230,7 +230,7 @@
     .add-hexpr { font-size: 15px; font-weight: bold; color: #334155; white-space: nowrap; }
     .add-hcarry { position: absolute; top: -24px; }
 
-    /* 🔧 기능개선요구: 확인 안 한 요구가 있으면(전교 선생님 화면) 깜박임 + 숫자 */
+    /* 🔧 개선요청: 확인 안 한 요청이 있으면(전교 선생님 화면) 깜박임 + 숫자 */
     #featureBtn.feature-new { background: #fef3c7; border-color: #f59e0b; color: #92400e; font-weight: bold; animation: featurePulse 1.4s ease-in-out infinite; }
     @keyframes featurePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.55); } 50% { box-shadow: 0 0 0 6px rgba(245,158,11,0); background: #fde68a; } }
     .feature-badge { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; margin-left: 5px; padding: 0 5px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: bold; text-align: center; }
@@ -274,7 +274,7 @@
     <h1>초등수학 연산영역 진단시스템</h1>
     
     <div style="text-align: right; width: 100%; margin-bottom: 5px; display: flex; justify-content: flex-end; align-items: center; gap: 14px;">
-      <span id="featureBtn" onclick="openFeatureRequestModal()" class="top-link" style="cursor: pointer; user-select: none;">🔧 기능개선요구<span id="featureBadge" class="feature-badge" style="display:none;"></span></span>
+      <span id="featureBtn" onclick="openFeatureRequestModal()" class="top-link" style="cursor: pointer; user-select: none;">🔧 개선요청<span id="featureBadge" class="feature-badge" style="display:none;"></span></span>
       <a href="points.html" class="top-link" title="내 포인트·뱃지·선물 (학교 구글 계정으로 로그인)">⭐ 포인트</a>
       <a href="report.html" id="reportLink" class="top-link" style="display: none;" title="선생님만 볼 수 있어요">📋 분석보고서</a>
       <a href="live.html" id="liveLink" class="top-link" style="display: none;" title="선생님만 볼 수 있어요 — 학생 풀이를 실시간으로 봐요">📡 실시간 현황판</a>
@@ -283,7 +283,7 @@
 
     <div id="featureRequestOverlay" onclick="if(event.target===this) closeFeatureRequestModal();" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.45); z-index: 1000; align-items: center; justify-content: center;">
       <div style="background: #fff; border-radius: 12px; padding: 24px; width: 92%; max-width: 520px; box-shadow: 0 10px 40px rgba(0,0,0,0.25); box-sizing: border-box;">
-        <h3 style="margin: 0 0 4px; color: #0f172a;">🔧 기능개선요구</h3>
+        <h3 style="margin: 0 0 4px; color: #0f172a;">🔧 개선요청</h3>
         <p style="margin: 0 0 16px; font-size: 13px; color: #64748b;">불편사항이나 개선아이디어를 남겨주시면 감사하겠습니다.</p>
         <div style="display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; gap: 8px;">
@@ -1124,7 +1124,7 @@ function executeTargetSearch() {
     }
 
     // ==========================================
-    // 🔧 기능개선요구 팝업
+    // 🔧 개선요청 팝업
     // ==========================================
     function updateFeatureSubLevels() {
       const opSel = document.getElementById('featureOperation');
@@ -1136,7 +1136,7 @@ function executeTargetSearch() {
     }
 
     // ==========================================
-    // 🔧 기능개선요구 알림 (전교 선생님): 확인 안 한 요구가 있으면 버튼이 깜박이고 숫자가 붙음,
+    // 🔧 개선요청 알림 (전교 선생님): 확인 안 한 요청이 있으면 버튼이 깜박이고 숫자가 붙음,
     //    누르면 목록 → [확인]. 학생·다른 선생님은 지금처럼 요구 쓰기 창 (서버: 기능개선.gs)
     // ==========================================
     let featureAdmin = false, featureItems = [], featureTimer = null;
@@ -1146,7 +1146,7 @@ function executeTargetSearch() {
       b.textContent = n > 0 ? String(n) : '';
       b.style.display = n > 0 ? '' : 'none';
       btn.classList.toggle('feature-new', n > 0);
-      btn.title = n > 0 ? '확인하지 않은 기능개선요구 ' + n + '건' : '';
+      btn.title = n > 0 ? '확인하지 않은 개선요청 ' + n + '건' : '';
     }
     function featureRefresh() {
       if (!window.loginToken) return Promise.resolve();
@@ -1169,7 +1169,7 @@ function executeTargetSearch() {
     function featureRenderList() {
       const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const body = document.getElementById('featureListBody');
-      if (!featureItems.length) { body.innerHTML = '<div style="color:#64748b; padding:10px 0;">아직 들어온 요구가 없어요.</div>'; return; }
+      if (!featureItems.length) { body.innerHTML = '<div style="color:#64748b; padding:10px 0;">아직 들어온 요청이 없어요.</div>'; return; }
       body.innerHTML = featureItems.map((x) => `
         <div class="feature-item${x.checked ? ' done' : ''}">
           <div class="feature-meta">${esc(x.at)} · ${esc([x.grade, x.classNum, x.name].filter(Boolean).join(' '))}${x.operation || x.level ? ' · ' + esc([x.operation, x.level].filter(Boolean).join(' ')) : ''}</div>
@@ -5661,14 +5661,14 @@ setTimeout(() => {
     <span id="updateLinkWrap" style="display:none;"> | <a href="#" id="updateLink" onclick="openUpdateLog(); return false;" style="color:#6b7280;">🆕 업데이트 <span id="updateDate"></span></a></span>
   </div>
 
-  <!-- 🔧 기능개선요구 목록 (전교 선생님) -->
+  <!-- 🔧 개선요청 목록 (전교 선생님) -->
   <div id="featureListOverlay" onclick="if (event.target === this) closeFeatureList();" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:10000; align-items:center; justify-content:center;">
     <div style="background:#fff; border-radius:12px; padding:16px 20px; width:min(92vw, 640px); max-height:82vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,0.25);">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <b style="font-size:16px; color:#0f172a;">🔧 기능개선요구</b>
+        <b style="font-size:16px; color:#0f172a;">🔧 개선요청</b>
         <span style="display:flex; gap:6px;">
           <button class="feature-mini on" onclick="featureMark('all')">모두 확인</button>
-          <button class="feature-mini" onclick="openFeatureRequestForm()">✏️ 새 요구 쓰기</button>
+          <button class="feature-mini" onclick="openFeatureRequestForm()">✏️ 새 요청 쓰기</button>
           <button onclick="closeFeatureList()" style="border:none; background:#f1f5f9; width:30px; height:30px; border-radius:8px; font-size:16px; cursor:pointer;">×</button>
         </span>
       </div>

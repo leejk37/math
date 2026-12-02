@@ -1,5 +1,5 @@
 /**
- * 기능개선.gs — 🔧 기능개선요구 알림·목록 (2026-12-02)
+ * 기능개선.gs — 🔧 개선요청 알림·목록 (2026-12-02)
  *
  *  - 접수(submitFeatureRequest, 기록.gs)는 '기능개선' 탭에 한 줄 쓰고, 여기의 featureNotify_로 선생님께 메일을 보냅니다.
  *      받는 사람: 설정 탭 '기능개선_알림메일'(쉼표로 여러 명) → 비었으면 '관리자이메일' (둘 다 비면 메일은 보내지 않음)
@@ -24,16 +24,16 @@ function featureNotify_(data) {
   if (!to || MailApp.getRemainingDailyQuota() < 1) return;
   var school = String(cfg['학교명'] || '').trim();
   var body = [
-    '연산진단시스템에 새 기능개선요구가 들어왔습니다.',
+    '연산진단시스템에 새 개선요청이 들어왔습니다.',
     '',
     '보낸 사람: ' + [data.grade, data.classNum, data.name].filter(String).join(' '),
     '영역·단계: ' + [data.operation, data.level].filter(String).join(' · '),
     '',
     String(data.comment || ''),
     '',
-    '진단시스템 첫 화면에서 선생님 계정으로 로그인한 뒤 🔧 기능개선요구를 누르면 목록을 보고 확인할 수 있습니다.'
+    '진단시스템 첫 화면에서 선생님 계정으로 로그인한 뒤 🔧 개선요청을 누르면 목록을 보고 확인할 수 있습니다.'
   ].join('\n');
-  MailApp.sendEmail({ to: to, subject: '[연산진단' + (school ? ' ' + school : '') + '] 기능개선요구: ' + String(data.comment || '').slice(0, 30),
+  MailApp.sendEmail({ to: to, subject: '[연산진단' + (school ? ' ' + school : '') + '] 개선요청: ' + String(data.comment || '').slice(0, 30),
     body: body, name: '연산진단시스템' });
 }
 
@@ -43,7 +43,7 @@ function featureIsAdmin_(auth) {
   catch (e) { return false; }
 }
 
-/** 선생님: 기능개선요구 목록 (최근 것부터, 최대 200줄) — { allowed, unread, items:[{ row, at, grade, classNum, name, operation, level, comment, checked }] } */
+/** 선생님: 개선요청 목록 (최근 것부터, 최대 200줄) — { allowed, unread, items:[{ row, at, grade, classNum, name, operation, level, comment, checked }] } */
 function getFeatureRequests(auth) {
   return reportGuard_(function () {
     if (!featureIsAdmin_(auth)) return { status: 'success', allowed: false };
@@ -69,7 +69,7 @@ function getFeatureRequests(auth) {
 function markFeatureRequest(auth, req) {
   return reportGuard_(function () {
     req = req || {};
-    if (!featureIsAdmin_(auth)) throw reportErr_('기능개선요구는 전교 선생님(관리자)만 확인할 수 있습니다.');
+    if (!featureIsAdmin_(auth)) throw reportErr_('개선요청은 전교 선생님(관리자)만 확인할 수 있습니다.');
     return withLock_(function () {
       var sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_FEATURE);
       if (!sheet || sheet.getLastRow() < 2) return { status: 'success' };
@@ -80,7 +80,7 @@ function markFeatureRequest(auth, req) {
         rng.setValues(rng.getValues().map(function (r) { return [String(r[0]).trim() === '' ? now : r[0]]; }));
       } else {
         var row = parseInt(req.row, 10);
-        if (!(row >= 2 && row <= sheet.getLastRow())) throw reportErr_('요구 줄을 찾지 못했습니다. 새로고침해 주세요.');
+        if (!(row >= 2 && row <= sheet.getLastRow())) throw reportErr_('요청 줄을 찾지 못했습니다. 새로고침해 주세요.');
         sheet.getRange(row, FEATURE_CHECK_COL).setValue(req.undo ? '' : now);
       }
       return { status: 'success' };

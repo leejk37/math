@@ -46,7 +46,7 @@ var OPTIONAL_ACTIONS = [
   'getMyAttempts', 'getStudentAttempts',
   // 과제메일.gs — 실시간 현황판(live.html)의 '📧 과제 보내기' (선생님 로그인, 2026-11-27)
   'sendSlowTasks',
-  // 기능개선.gs — 첫 화면 🔧 기능개선요구: 전교 선생님용 목록·확인 (2026-12-02)
+  // 기능개선.gs — 첫 화면 🔧 개선요청: 전교 선생님용 목록·확인 (2026-12-02)
   'getFeatureRequests', 'markFeatureRequest'
 ];
 // 요청이 들어올 때 한 번 채움 (이때는 모든 .gs 파일이 다 읽힌 뒤라 파일 순서와 상관없음)
