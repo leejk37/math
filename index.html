@@ -1834,15 +1834,21 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                 let qLen = String(p.quotient).length;
                 let dsrStr = String(p.divisor);
 
-                // 💡 11단계는 제수가 몇십몇(일의자리≠0)이라 곱셈(제수×몫)을 암산 한 번에 하기 어렵다.
-                // 일의자리끼리 곱한 값의 십의자리(받아올림)를 몫의 십의자리 칸 바로 위에 적어둘 수 있게 한다.
-                if (lv === 11 && qLen === 1) {
+                // 💡 11~13단계는 제수가 몇십몇(일의자리≠0)이라 곱셈(제수×몫)을 암산 한 번에 하기 어렵다.
+                // 보조격자: 높은 자리부터 곱할 때(82×9 → 80×9=720, 2×9=18) 앞 곱의 일의 숫자(720의 2)를
+                // 곱의 그 자리 열 위에 적어 두고, 뒤 곱의 받아올림(18의 1)과 더해 그 자리 답(3)을 쓴다.
+                //   11단계: 곱 한 번(step1, 세 칸) → carry_1(십의 자리 열 위)
+                //   12·13단계: 곱 두 번 → 몫 십의 자리 곱(step1, 백·십 두 칸)은 carry_0(백의 자리 열 위),
+                //              몫 일의 자리 곱(step3, 세 칸)은 carry_1(십의 자리 열 위) — 열이 달라 서로 섞이지 않음
+                const carryCols = (lv === 11 && qLen === 1) ? [1] : ((lv === 12 || lv === 13) && qLen === 2) ? [0, 1] : [];
+                if (carryCols.length) {
                     html += `<tr>`;
                     html += `<td class="carry-cell"></td>`;
                     html += `<td class="carry-cell"></td>`;
-                    html += `<td class="carry-cell"></td>`;
-                    html += `<td class="carry-cell"><input type="text" maxlength="1" id="div_q${i}_carry_1" class="carry-input" onfocus="this.select()" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)"></td>`;
-                    html += `<td class="carry-cell"></td>`;
+                    for (let c = 0; c < 3; c++) {
+                        if (carryCols.includes(c)) html += `<td class="carry-cell"><input type="text" maxlength="1" id="div_q${i}_carry_${c}" class="carry-input" onfocus="this.select()" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)"></td>`;
+                        else html += `<td class="carry-cell"></td>`;
+                    }
                     html += `</tr>`;
                 }
 
@@ -2182,18 +2188,19 @@ function getDivFocusFlow(qIdx, lv) {
 
 // [3-1] 10~13단계 (인지적 지그재그) 동선
 function getFlowLv10to13(qLen, lv) {
+    // 💡 곱 줄은 왼쪽(높은 자리)부터, 뺄셈 줄(뺀 차·나머지)은 오른쪽(일의 자리)부터 쓴다.
+    //    보조격자(carry_*)는 높은 자리 곱을 쓴 뒤, 받아올림을 더할 자리를 쓰기 직전에 거친다.
     if (qLen === 1) {
-        // 💡 11단계는 일의자리 곱의 받아올림을 적어두는 칸을 십의자리 곱 계산 직전에 거치도록 끼워 넣는다.
-        if (lv === 11) return ['q_0', 'q_1', 'q_2', 'step1_0', 'carry_1', 'step1_1', 'step1_2', 'r_0', 'r_1'];
-        return ['q_0', 'q_1', 'q_2', 'step1_0', 'step1_1', 'step1_2', 'r_0', 'r_1'];
+        if (lv === 11) return ['q_0', 'q_1', 'q_2', 'step1_0', 'carry_1', 'step1_1', 'step1_2', 'r_1', 'r_0'];
+        return ['q_0', 'q_1', 'q_2', 'step1_0', 'step1_1', 'step1_2', 'r_1', 'r_0'];
     } else {
         return [
-            'q_0', 'q_1', 
-            'step1_0', 'step1_1', 'step1_2', 
-            'step2_0', 'step2_1', 'step2_2', 
-            'q_2',                           // 💡 일의 자리 몫 복귀
-            'step3_0', 'step3_1', 'step3_2', 
-            'r_0', 'r_1'
+            'q_0', 'q_1',
+            'carry_0', 'step1_0', 'step1_1',            // 몫 십의 자리 곱 (보조격자 → 왼쪽부터)
+            'step2_1', 'step2_0', 'step2_2',            // 뺀 차는 오른쪽부터, 그다음 내려 쓰는 수
+            'q_2',                                      // 💡 일의 자리 몫 복귀
+            'step3_0', 'carry_1', 'step3_1', 'step3_2', // 몫 일의 자리 곱 (왼쪽부터, 보조격자 거침)
+            'r_1', 'r_0'                                // 나머지는 오른쪽부터
         ];
     }
 }
