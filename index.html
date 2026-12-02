@@ -1492,6 +1492,11 @@ function createMulProblem(levelText, forcedParam) {
     } else if (lv === 4) {
       c1 = Math.floor((u * (n2 % 10)) / 10);
       if (c1 > 0) continue;
+    } else if (lv === 11) {
+      // 11단계 '올림 여러번': 세 자리 수 × 몇의 각 자리 계산에서 올림이 두 번 이상 (예: 232×30처럼 올림 없는 문제 제외)
+      const dd = n2 / 10; let cin = 0, cnt = 0;
+      [u, t, h].forEach(x => { cin = Math.floor((x * dd + cin) / 10); if (cin > 0) cnt++; });
+      if (cnt < 2) continue;
     }
 
     // 💡 핵심 추가: 이번 세트(5문제) 내에서 동일한 (n1, n2) 조합이 이미 나왔으면 재추첨
@@ -1533,9 +1538,13 @@ function createMulProblem(levelText, forcedParam) {
         // 💡 받아올림칸 + 합계 한 줄 형식: 그 자리 받아올림칸 → 그 자리 정답칸 순으로 교차 배치
         //   예) 일의자리곱 받아올림(십의자리 칸) → 정답 일의자리 → 십의자리곱 받아올림(백의자리 칸) → 정답 십의자리 → 정답 백의자리
         const carryByCol = {}; carryCells.forEach(el => { carryByCol[el.dataset.col] = el; });
+        // 몇십을 곱하는 단계(7·11단계: 47×30, 556×70)는 답이 한 자리 왼쪽으로 밀림(일의 자리는 0) →
+        //   일의 자리 곱(6×7=42)의 2는 답의 십의 칸, 받아올림 4는 같은 열(십의 자리 숫자 위) 칸 → 받아올림칸 = 그 정답칸과 같은 열
+        const P = mulProblems[q];
+        const shift = (P && P.n1 >= 10 && P.n2 >= 10 && P.n2 % 10 === 0) ? 1 : 0;
         totalCells.forEach(totalEl => {
           const tc = parseInt(totalEl.dataset.col);
-          const carryCol = tc - 1; // 받아올림칸은 항상 그 정답칸보다 한 자리 왼쪽(윗자리)에 위치
+          const carryCol = tc - 1 + shift; // 받아올림칸은 그 정답칸보다 한 자리 왼쪽(윗자리) — 몇십을 곱하면 같은 열
           if (carryByCol[carryCol]) { seq.push(carryByCol[carryCol]); delete carryByCol[carryCol]; }
           seq.push(totalEl);
         });
