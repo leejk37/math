@@ -12,8 +12,9 @@
   var GRIDS = {
     'add-quizGrid': { op: '덧셈', prefix: 'add' },
     'sub-quizGrid': { op: '뺄셈', prefix: 'sub' },
-    'mul-quizGrid': { op: '곱셈', prefix: 'mul' },
-    'div-quizGrid': { op: '나눗셈', prefix: 'div' }
+    'mul-quizGrid': { op: '곱셈', prefix: 'mul' }
+    // 나눗셈은 2026-12-02부터 도움 버튼 없음 (문제 5 풀이 칸 자리를 넓히려고) — 다시 쓰려면 위 줄 끝에 쉼표를 붙이고 아래 줄의 // 를 지움
+    // 'div-quizGrid': { op: '나눗셈', prefix: 'div' }
   };
   var TYPES = {
     unknown: { icon: '🤔', label: '도움', tip: '모르겠어요 — 선생님께 도움을 요청합니다' },
