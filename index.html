@@ -5388,102 +5388,132 @@ setTimeout(() => {
   </div>
 
   <!-- ==========================================
-       손글씨 메모장 (화면 어디서나 열 수 있는 공통 팝업, 임시용 - 저장 안 됨)
+       손글씨 펜 (화면 위에 바로 쓰기, 임시용 - 저장 안 됨)
+       - ✏️ 버튼을 누르면 화면 전체가 펜 모드: 문제 위에 바로 써서 계산
+       - ⌨️ 입력으로 버튼(또는 ✏️ 다시 누르기, Esc)으로 돌아오면 쓴 것은 그대로 보이고 칸에 답을 입력할 수 있음
+       - 새 문제가 나오면(문제 칸이 다시 그려지면) 쓴 것은 지워짐
        ========================================== -->
-  <button id="memoFab" onclick="openMemoPopup()" title="손글씨 메모장"
+  <style>
+    #memoLayer { position: absolute; left: 0; top: 0; z-index: 9990; pointer-events: none; touch-action: auto; }
+    body.memo-pen #memoLayer { pointer-events: auto; touch-action: none; cursor: crosshair; }
+    body.memo-pen.memo-eraser #memoLayer { cursor: cell; }
+    #memoBar { display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9999;
+      gap: 8px; padding: 8px 10px; background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(15,23,42,0.25); border: 2px solid #0ea5e9; }
+    body.memo-pen #memoBar { display: flex; }
+    #memoBar button { padding: 8px 14px; border-radius: 8px; border: 2px solid #cbd5e1; background: #fff; color: #475569; font-weight: bold; cursor: pointer; font-size: 14px; }
+    #memoBar button.on { border-color: #0ea5e9; background: #e0f2fe; color: #0369a1; }
+    #memoBar #memoEraserBtn.on { border-color: #ef4444; background: #fee2e2; color: #b91c1c; }
+    #memoBar .memo-clear { border-color: #fca5a5; background: #fef2f2; color: #dc2626; }
+    #memoBar .memo-done { border-color: #16a34a; background: #dcfce7; color: #166534; }
+    body.memo-pen #memoFab { box-shadow: 0 0 0 4px #fde68a, 0 4px 14px rgba(14,165,233,0.45); }
+    body.memo-pen { user-select: none; -webkit-user-select: none; }
+  </style>
+  <canvas id="memoLayer"></canvas>
+  <button id="memoFab" onclick="toggleMemoPen()" title="손글씨 펜: 화면에 바로 써요"
     style="position:fixed; bottom:24px; right:24px; z-index:9998; width:56px; height:56px; border-radius:50%;
            background:#0ea5e9; color:#fff; border:none; box-shadow:0 4px 14px rgba(14,165,233,0.45);
            font-size:24px; cursor:pointer;">✏️</button>
-
-  <div id="memoOverlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; align-items:center; justify-content:center;">
-    <div style="background:#fff; border-radius:16px; padding:16px; width:min(94vw, 900px); max-height:92vh; display:flex; flex-direction:column; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <div style="font-weight:bold; font-size:17px; color:#0f172a;">✏️ 손글씨 메모장 <span style="font-weight:normal; font-size:12px; color:#94a3b8;">(저장되지 않는 임시 메모장입니다)</span></div>
-        <button onclick="closeMemoPopup()" style="border:none; background:#f1f5f9; width:32px; height:32px; border-radius:8px; font-size:18px; cursor:pointer; color:#475569;">×</button>
-      </div>
-      <div style="display:flex; gap:8px; margin-bottom:10px;">
-        <button id="memoPenBtn" onclick="setMemoTool('pen')"
-          style="padding:8px 14px; border-radius:8px; border:2px solid #0ea5e9; background:#e0f2fe; color:#0369a1; font-weight:bold; cursor:pointer;">✏️ 펜</button>
-        <button id="memoEraserBtn" onclick="setMemoTool('eraser')"
-          style="padding:8px 14px; border-radius:8px; border:2px solid #cbd5e1; background:#fff; color:#475569; font-weight:bold; cursor:pointer;">🧹 지우개</button>
-        <button onclick="clearMemoCanvas()"
-          style="padding:8px 14px; border-radius:8px; border:2px solid #fca5a5; background:#fef2f2; color:#dc2626; font-weight:bold; cursor:pointer; margin-left:auto;">전체 지우기</button>
-      </div>
-      <canvas id="memoCanvas" style="width:100%; height:60vh; background:#fff; border:2px dashed #cbd5e1; border-radius:10px; touch-action:none; cursor:crosshair;"></canvas>
-    </div>
+  <div id="memoBar">
+    <button id="memoPenBtn" class="on" onclick="setMemoTool('pen')">✏️ 펜</button>
+    <button id="memoEraserBtn" onclick="setMemoTool('eraser')">🧹 지우개</button>
+    <button class="memo-clear" onclick="clearMemoCanvas()">전체 지우기</button>
+    <button class="memo-done" onclick="toggleMemoPen(false)">⌨️ 입력으로</button>
   </div>
 
   <script>
-    let memoCtx = null, memoDrawing = false, memoTool = 'pen', memoLastX = 0, memoLastY = 0, memoCanvasReady = false;
+    let memoCtx = null, memoDrawing = false, memoTool = 'pen', memoLastX = 0, memoLastY = 0, memoPid = null;
+    const MEMO_DPR = Math.min(window.devicePixelRatio || 1, 1.5);   // 화면 전체 크기라 메모리를 아끼려고 1.5배까지만
 
-    function openMemoPopup() {
-      document.getElementById('memoOverlay').style.display = 'flex';
-      if (!memoCanvasReady) initMemoCanvas();
+    // 캔버스를 문서 전체 크기에 맞춤 (스크롤해도 쓴 글씨가 문제와 함께 움직이도록). 이미 쓴 것은 보존.
+    function sizeMemoLayer() {
+      const cv = document.getElementById('memoLayer');
+      const w = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+      const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+      if (cv.width === Math.round(w * MEMO_DPR) && cv.height === Math.round(h * MEMO_DPR)) return;
+      let old = null;
+      if (cv.width && cv.height) { old = document.createElement('canvas'); old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0); }
+      cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      cv.width = Math.round(w * MEMO_DPR); cv.height = Math.round(h * MEMO_DPR);
+      memoCtx = cv.getContext('2d');
+      memoCtx.setTransform(MEMO_DPR, 0, 0, MEMO_DPR, 0, 0);
+      memoCtx.lineCap = 'round'; memoCtx.lineJoin = 'round';
+      if (old) { memoCtx.save(); memoCtx.setTransform(1, 0, 0, 1, 0, 0); memoCtx.drawImage(old, 0, 0); memoCtx.restore(); }
     }
-    function closeMemoPopup() {
-      document.getElementById('memoOverlay').style.display = 'none';
+    function toggleMemoPen(force) {
+      const on = (typeof force === 'boolean') ? force : !document.body.classList.contains('memo-pen');
+      if (on) { sizeMemoLayer(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+      document.body.classList.toggle('memo-pen', on);
+      if (!on) memoDrawing = false;
     }
-    function initMemoCanvas() {
-      const canvas = document.getElementById('memoCanvas');
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width;
-      canvas.height = rect.height;
-      memoCtx = canvas.getContext('2d');
-      memoCtx.lineCap = 'round';
-      memoCtx.lineJoin = 'round';
+    // 예전 이름으로 부르는 곳이 있어도 동작하도록
+    function openMemoPopup() { toggleMemoPen(true); }
+    function closeMemoPopup() { toggleMemoPen(false); }
 
-      canvas.addEventListener('pointerdown', memoPointerDown);
-      canvas.addEventListener('pointermove', memoPointerMove);
-      window.addEventListener('pointerup', memoPointerUp);
-      memoCanvasReady = true;
+    function memoPos(e) {
+      const r = document.getElementById('memoLayer').getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
     }
-    function memoGetPos(e, canvas) {
-      const rect = canvas.getBoundingClientRect();
-      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    function memoStroke(x, y) {
+      const er = (memoTool === 'eraser');
+      memoCtx.globalCompositeOperation = er ? 'destination-out' : 'source-over';
+      memoCtx.strokeStyle = '#1d4ed8';
+      memoCtx.lineWidth = er ? 24 : 3;
+      memoCtx.beginPath(); memoCtx.moveTo(memoLastX, memoLastY); memoCtx.lineTo(x, y); memoCtx.stroke();
+      memoLastX = x; memoLastY = y;
     }
-    function memoPointerDown(e) {
-      memoDrawing = true;
-      const canvas = document.getElementById('memoCanvas');
-      const pos = memoGetPos(e, canvas);
-      memoLastX = pos.x; memoLastY = pos.y;
-      // 클릭(터치)만 해도 점이 찍히도록
-      if (memoTool !== 'eraser') {
-        memoCtx.globalCompositeOperation = 'source-over';
-        memoCtx.beginPath();
-        memoCtx.arc(pos.x, pos.y, 1.5, 0, Math.PI * 2);
-        memoCtx.fillStyle = '#1e293b';
-        memoCtx.fill();
-      }
-    }
-    function memoPointerMove(e) {
-      if (!memoDrawing) return;
-      const canvas = document.getElementById('memoCanvas');
-      const pos = memoGetPos(e, canvas);
-      const isEraser = (memoTool === 'eraser');
-      memoCtx.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
-      memoCtx.strokeStyle = '#1e293b';
-      memoCtx.lineWidth = isEraser ? 20 : 3;
-      memoCtx.beginPath();
-      memoCtx.moveTo(memoLastX, memoLastY);
-      memoCtx.lineTo(pos.x, pos.y);
-      memoCtx.stroke();
-      memoLastX = pos.x; memoLastY = pos.y;
-    }
-    function memoPointerUp() { memoDrawing = false; }
+    (function () {
+      const cv = document.getElementById('memoLayer');
+      cv.addEventListener('pointerdown', function (e) {
+        if (!document.body.classList.contains('memo-pen')) return;
+        e.preventDefault();
+        sizeMemoLayer();
+        memoDrawing = true; memoPid = e.pointerId;
+        try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+        const p = memoPos(e); memoLastX = p.x; memoLastY = p.y;
+        if (memoTool !== 'eraser') {               // 콕 찍기만 해도 점이 남도록
+          memoCtx.globalCompositeOperation = 'source-over';
+          memoCtx.beginPath(); memoCtx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); memoCtx.fillStyle = '#1d4ed8'; memoCtx.fill();
+        }
+      });
+      cv.addEventListener('pointermove', function (e) {
+        if (!memoDrawing || e.pointerId !== memoPid) return;
+        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        (evs.length ? evs : [e]).forEach(function (ev) { const p = memoPos(ev); memoStroke(p.x, p.y); });
+      });
+      const end = function () { memoDrawing = false; memoPid = null; };
+      cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('memo-pen')) toggleMemoPen(false); });
+      window.addEventListener('resize', function () { if (document.body.classList.contains('memo-pen')) sizeMemoLayer(); });
+      // 새 문제가 그려지면(…-quizGrid의 내용이 바뀌면) 쓴 것을 지움 — 앞 문제 메모가 새 문제 위에 남지 않도록
+      new MutationObserver(function (ms) {
+        if (ms.some(function (m) { return m.target && /quizGrid$/.test(m.target.id || '') && m.removedNodes.length; })) clearMemoCanvas();
+      }).observe(document.body, { childList: true, subtree: true });
+    })();
 
     function setMemoTool(tool) {
       memoTool = tool;
-      const penBtn = document.getElementById('memoPenBtn'), eraserBtn = document.getElementById('memoEraserBtn');
-      penBtn.style.background = (tool === 'pen') ? '#e0f2fe' : '#fff';
-      penBtn.style.borderColor = (tool === 'pen') ? '#0ea5e9' : '#cbd5e1';
-      eraserBtn.style.background = (tool === 'eraser') ? '#fee2e2' : '#fff';
-      eraserBtn.style.borderColor = (tool === 'eraser') ? '#ef4444' : '#cbd5e1';
+      document.getElementById('memoPenBtn').classList.toggle('on', tool === 'pen');
+      document.getElementById('memoEraserBtn').classList.toggle('on', tool === 'eraser');
+      document.body.classList.toggle('memo-eraser', tool === 'eraser');
     }
     function clearMemoCanvas() {
       if (!memoCtx) return;
-      const canvas = document.getElementById('memoCanvas');
-      memoCtx.clearRect(0, 0, canvas.width, canvas.height);
+      const cv = document.getElementById('memoLayer');
+      memoCtx.save(); memoCtx.setTransform(1, 0, 0, 1, 0, 0); memoCtx.clearRect(0, 0, cv.width, cv.height); memoCtx.restore();
     }
+
+    // 입력칸 아래에 브라우저가 예전에 쓴 숫자 목록(자동 완성)을 띄우지 않게 함 — 문제 칸은 그때그때 새로 만들어지므로 새 칸에도 적용
+    (function () {
+      function off(el) { if (el && el.tagName === 'INPUT' && !el.hasAttribute('autocomplete')) el.setAttribute('autocomplete', 'off'); }
+      document.querySelectorAll('input').forEach(off);
+      document.addEventListener('focusin', function (e) { off(e.target); }, true);
+      new MutationObserver(function (ms) {
+        ms.forEach(function (m) { m.addedNodes.forEach(function (n) {
+          if (n.nodeType !== 1) return;
+          if (n.tagName === 'INPUT') off(n); else if (n.querySelectorAll) n.querySelectorAll('input').forEach(off);
+        }); });
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    })();
   </script>
 </body>
 </html>
