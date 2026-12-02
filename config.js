@@ -21,5 +21,11 @@ window.APP_CONFIG = {
     appId: '1:569121499911:web:0b1ecbcdb22823cf29b3a2'
   },
 
-  TIME_ZONE: 'Asia/Seoul'
+  TIME_ZONE: 'Asia/Seoul',
+
+  // 학생이 로그인하면 처음 열 영역. 키는 '학년' 또는 '학년-반'(반이 학년보다 먼저), 값은 영역 이름:
+  //   add 덧셈 · sub 뺄셈 · mul 곱셈 · div 나눗셈 · mix5 혼합계산 · range5 수의 범위·어림 · h100 100칸 · gugu 구구단
+  //   frac3 · frac4 · frac5 · dec5 · frac6 · dec6 (분수·소수)
+  // 예) { '4': 'div' } → 4학년 모두 나눗셈,  { '4-2': 'div' } → 4학년 2반만 나눗셈
+  DEFAULT_SCREEN: { '4': 'div' }
 };

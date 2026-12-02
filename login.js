@@ -112,6 +112,7 @@
           lock('로그인한 학생으로 고정되어 있어요');
           markMine(res.grade);
           applied = res;
+          openDefaultScreen(res);
           show(tag('#dcfce7', '#166534', '🎒 ' + esc(res.grade + '학년 ' + res.classNum + ' ' + res.num + '번 ' + res.name)) + logoutLink());
           bindLogout();
         });
@@ -173,6 +174,18 @@
 
   // 내 학년의 분수·소수 탭을 노랗게 강조 (자연수 탭은 모든 학년 공통이라 강조하지 않음)
   var MINE = { '3': ['btn-frac3'], '4': ['btn-frac4'], '5': ['btn-frac5', 'btn-dec5', 'btn-range5', 'btn-mix5'], '6': ['btn-frac6', 'btn-dec6'] };
+  // 학생이 로그인하면 config.js의 DEFAULT_SCREEN에 정한 영역을 바로 엶 (예: 4학년 → 나눗셈)
+  //   '학년-반'(예: '4-2')이 '학년'(예: '4')보다 먼저. 문제를 푸는 중(메뉴가 숨겨짐)이면 바꾸지 않음
+  function openDefaultScreen(res) {
+    var map = (window.APP_CONFIG && window.APP_CONFIG.DEFAULT_SCREEN) || {};
+    var g = String(res.grade).replace(/\D/g, ''), c = String(res.classNum).replace(/\D/g, '');
+    var scr = map[g + '-' + c] || map[g];
+    var nav = $('nav-menu');
+    if (!scr || typeof window.switchScreen !== 'function' || !$('screen-' + scr) || !$('btn-' + scr)) return;
+    if (nav && getComputedStyle(nav).display === 'none') return;
+    window.switchScreen(scr);
+  }
+
   function markMine(grade) {
     [].forEach.call(document.querySelectorAll('#nav-menu .nav-btn.mine'), function (b) { b.classList.remove('mine'); b.title = ''; });
     (MINE[String(grade)] || []).forEach(function (id) { var b = $(id); if (b) { b.classList.add('mine'); b.title = '우리 학년 영역'; } });

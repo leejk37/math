@@ -66,7 +66,7 @@
     .carry-cell { border: none !important; height: 26px !important; vertical-align: bottom !important; padding-bottom: 2px; }
     .carry-input { width: 18px !important; height: 18px !important; font-size: 13px; color: #e11d48; border: 1px dashed #fda4af !important; border-radius: 3px !important; background-color: transparent !important; text-align: center; margin: 0 auto; display: block; padding: 0 !important; font-family: 'Courier New', Courier, monospace; font-weight: bold; box-sizing: border-box; }
     .carry-input:focus { border: 1px solid #e11d48 !important; background-color: #fff1f2 !important; }
-    /* 나눗셈 12·13단계 보조칸: 학생이 [✏️ 보조칸]을 눌렀을 때만 보임 (11단계는 늘 보임) */
+    /* 나눗셈 11~13단계 보조칸: 학생이 [✏️ 보조칸]을 눌렀을 때만 보임 */
     tr.div-aux-off { display: none; }
     /* 나눗셈 10~13단계 문제 5: 가로셈 아래 '묶어 덜어내기' 풀이 칸 (채점하지 않음) */
     .divw { width: 100%; border-top: 1px dashed #cbd5e1; margin-top: 2px; padding-top: 4px; font-size: 13px; color: #0f172a; }
@@ -1802,9 +1802,11 @@ function generateDivProblems() {
   // 단계 아래 안내: 보조칸·풀이 칸은 채점하지 않음
   const workNote = document.getElementById('div-workNote');
   if (workNote) {
-    const aux = (lv === 11) ? '빨간 점선 <b>보조칸</b>과 ' : (lv === 12 || lv === 13) ? '<b>보조칸</b>(✏️ 보조칸을 누르면 나와요)과 ' : '';
+    const auxNote = (lv >= 11 && lv <= 13)
+      ? `<div>✏️ 곱셈이 어려우면 문제 옆 <b>[✏️ 보조칸]</b>을 눌러 보조칸을 쓸 수 있어요. 쓸지 말지는 스스로 골라요.</div>` : '';
+    const aux = auxNote ? '<b>보조칸</b>과 ' : '';
     workNote.innerHTML = (lv >= 10 && lv <= 13)
-      ? `✏️ ${aux}문제 5의 <b>풀이 칸</b>은 계산을 돕는 칸이라 <b>채점하지 않아요.</b> 몫과 나머지로 채점해요.` : '';
+      ? auxNote + `<div>✏️ ${aux}문제 5의 <b>풀이 칸</b>은 계산을 돕는 칸이라 <b>채점하지 않아요.</b> 몫과 나머지로 채점해요.</div>` : '';
     workNote.style.display = (lv >= 10 && lv <= 13) ? 'block' : 'none';
   }
 
@@ -1813,8 +1815,8 @@ function generateDivProblems() {
   for (let i = 0; i < 5; i++) {
     let p = createDivProblem(levelText, i);
     divProblems.push(p);
-    // 12·13단계 세로셈 카드에는 보조칸을 켜고 끄는 버튼 (🤔 도움은 선생님 호출이라 따로 둠)
-    const auxBtn = ((lv === 12 || lv === 13) && i !== 4)
+    // 11~13단계 세로셈 카드에는 보조칸을 켜고 끄는 버튼 (🤔 도움은 선생님 호출이라 따로 둠)
+    const auxBtn = (lv >= 11 && lv <= 13 && i !== 4)
       ? `<button type="button" class="div-aux-btn" id="div-auxbtn-${i}" title="곱셈이 어려우면 눌러서 보조칸을 써요" onmousedown="event.preventDefault()" onclick="toggleDivAux(${i})">✏️ 보조칸</button>` : '';
     let html = `<div class="math-card" id="div-card-${i}"><div class="question-num">문제 ${i + 1}${auxBtn}</div>`;
 
@@ -1873,8 +1875,8 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                 //              몫 일의 자리 곱(step3, 세 칸)은 carry_1(십의 자리 열 위) — 열이 달라 서로 섞이지 않음
                 const carryCols = (lv === 11 && qLen === 1) ? [1] : ((lv === 12 || lv === 13) && qLen === 2) ? [0, 1] : [];
                 if (carryCols.length) {
-                    // 11단계는 늘 보이고, 12·13단계는 [✏️ 보조칸]을 눌러야 보임
-                    html += `<tr class="div-aux-row${lv === 11 ? '' : ' div-aux-off'}" id="div_q${i}_auxrow">`;
+                    // 11~13단계 모두 [✏️ 보조칸]을 눌러야 보임 (학생이 고름)
+                    html += `<tr class="div-aux-row div-aux-off" id="div_q${i}_auxrow">`;
                     html += `<td class="carry-cell"></td>`;
                     html += `<td class="carry-cell"></td>`;
                     for (let c = 0; c < 3; c++) {
@@ -2398,7 +2400,9 @@ function toggleDivAux(i) {
     if (window.MathWork) MathWork.input({ id: `div_q${i}_aux`, value: on ? '켬' : '끔' });
     // 곱 줄을 쓰다가 켰으면 그 곱의 보조칸으로 커서를 옮김 (첫 곱 → carry_0, 둘째 곱의 십·일 → carry_1)
     const cur = document.activeElement, m = cur && cur.id ? new RegExp(`^div_q${i}_(.+)$`).exec(cur.id) : null;
-    const goTo = { step1_0: 'carry_0', step1_1: 'carry_0', step3_1: 'carry_1', step3_2: 'carry_1' }[m ? m[1] : ''];
+    const lvNow = parseInt(document.getElementById('div-subLevel').value, 10);
+    const goTo = (lvNow === 11 ? { step1_1: 'carry_1', step1_2: 'carry_1' }
+                               : { step1_0: 'carry_0', step1_1: 'carry_0', step3_1: 'carry_1', step3_2: 'carry_1' })[m ? m[1] : ''];
     const target = on && goTo ? document.getElementById(`div_q${i}_${goTo}`) : null;
     if (target && target.value === '') target.focus();
 }
