@@ -1375,11 +1375,15 @@ function startMulQuiz() {
 
       // 💡 2단계: n1이 항상 '몇십몇'(십의자리 2 이상)을 유지해야 하므로, 이 조건(십의자리 올림 없음)에서
       // 수학적으로 유효한 n2는 3과 4뿐임(5 이상은 20×5=100처럼 애초에 성립 불가). 두 값을 3:2로 섞어 배치.
+      // 💡 8단계: (몇)×(몇십몇) 올림 한 번 — 그냥 뽑으면 '몇'이 3·4로만 나와서, 3~9 중 서로 다른 다섯 수를 미리 골라 둠
+      let mulL8APool = null;
+      if (lv === 8) { mulL8APool = [3, 4, 5, 6, 7, 8, 9]; for (let k = mulL8APool.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [mulL8APool[k], mulL8APool[j]] = [mulL8APool[j], mulL8APool[k]]; } }
+
       let mulL2N2Pool = null;
       if (lv === 2) { mulL2N2Pool = [3, 3, 3, 4, 4]; for (let k = mulL2N2Pool.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [mulL2N2Pool[k], mulL2N2Pool[j]] = [mulL2N2Pool[j], mulL2N2Pool[k]]; } }
 
       for (let i = 0; i < 5; i++) {
-        let p = createMulProblem(levelText, lv === 1 ? mulL1UPool[i] : (lv === 2 ? mulL2N2Pool[i] : null)); mulProblems.push(p);
+        let p = createMulProblem(levelText, lv === 1 ? mulL1UPool[i] : (lv === 2 ? mulL2N2Pool[i] : (lv === 8 ? mulL8APool[i] : null))); mulProblems.push(p);
         let strN1 = String(p.n1).padStart(5, ' '); let strN2 = String(p.n2).padStart(5, ' '); let arrN2 = strN2.split('');
         let xPos = Math.max(0, strN2.search(/\S/) - 1); arrN2[xPos] = '×';
         let maxValLen = isFormatB ? Math.max(String(p.p1).length, String(p.p2).length, String(p.total).length) : String(p.total).length;
@@ -1497,8 +1501,16 @@ function createMulProblem(levelText, forcedParam) {
         n1 = getRandomDigit(2, 9) * 10 + getRandomDigit(2, 9);
         n2 = getRandomDigit(3, 9) * 10;
       } else if (lv === 8) {
-        n1 = getRandomDigit(3, 9);
-        n2 = getRandomDigit(2, 9) * 10 + getRandomDigit(2, 9);
+        // '몇'을 먼저 정하고(forcedParam), 그 수와 곱했을 때 올림이 딱 한 번인 몇십몇(일의 자리 0 제외) 중에서 뽑음
+        // (전에는 몇십몇의 자리 숫자를 2~9로만 뽑아서, 올림 한 번이 되는 '몇'이 3·4뿐이었음)
+        n1 = (forcedParam !== null && forcedParam !== undefined) ? forcedParam : getRandomDigit(3, 9);
+        const okN2 = [];
+        for (let cand = 11; cand <= 99; cand++) {
+          if (cand % 10 === 0) continue;
+          let cin = 0, cnt = 0; [cand % 10, Math.floor(cand / 10)].forEach(x => { cin = Math.floor((x * n1 + cin) / 10); if (cin > 0) cnt++; });
+          if (cnt === 1) okN2.push(cand);
+        }
+        n2 = okN2[Math.floor(Math.random() * okN2.length)];
       }
     }
 
