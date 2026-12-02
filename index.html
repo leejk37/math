@@ -1806,11 +1806,9 @@ function generateDivProblems() {
   // 단계 아래 안내: 보조칸·풀이 칸은 채점하지 않음
   const workNote = document.getElementById('div-workNote');
   if (workNote) {
-    const auxNote = (lv >= 11 && lv <= 13)
-      ? `<div>✏️ 곱셈이 어려우면 문제 옆 <b>[✏️ 보조칸]</b>을 눌러 보조칸을 쓸 수 있어요. 쓸지 말지는 스스로 골라요.</div>` : '';
-    const aux = auxNote ? '<b>보조칸</b>과 ' : '';
+    const aux = (lv >= 11 && lv <= 13) ? '<b>보조칸</b>(필요하면 눌러서 써요)과 ' : '';
     workNote.innerHTML = (lv >= 10 && lv <= 13)
-      ? auxNote + `<div>✏️ ${aux}문제 5의 <b>풀이 칸</b>은 계산을 돕는 칸이라 <b>채점하지 않아요.</b> 몫과 나머지로 채점해요.</div>` : '';
+      ? `✏️ ${aux}문제 5 <b>풀이 칸</b>은 <b>채점하지 않아요.</b>` : '';
     workNote.style.display = (lv >= 10 && lv <= 13) ? 'block' : 'none';
   }
 
