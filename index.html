@@ -66,6 +66,10 @@
     .carry-cell { border: none !important; height: 26px !important; vertical-align: bottom !important; padding-bottom: 2px; }
     .carry-input { width: 18px !important; height: 18px !important; font-size: 13px; color: #e11d48; border: 1px dashed #fda4af !important; border-radius: 3px !important; background-color: transparent !important; text-align: center; margin: 0 auto; display: block; padding: 0 !important; font-family: 'Courier New', Courier, monospace; font-weight: bold; box-sizing: border-box; }
     .carry-input:focus { border: 1px solid #e11d48 !important; background-color: #fff1f2 !important; }
+    /* 나눗셈 12·13단계 보조칸: 학생이 [✏️ 보조칸]을 눌렀을 때만 보임 (11단계는 늘 보임) */
+    tr.div-aux-off { display: none; }
+    .div-aux-btn { font: inherit; font-size: 11px; font-weight: normal; margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1px dashed #fda4af; background: #fff; color: #e11d48; cursor: pointer; }
+    .div-aux-btn.on { border-style: solid; background: #fff1f2; font-weight: bold; }
 
     /* 나눗셈 세로셈 전용 테이블 및 점선 격자 */
     .div-math-grid-table {
@@ -1788,7 +1792,10 @@ function generateDivProblems() {
   for (let i = 0; i < 5; i++) {
     let p = createDivProblem(levelText, i);
     divProblems.push(p);
-    let html = `<div class="math-card" id="div-card-${i}"><div class="question-num">문제 ${i + 1}</div>`;
+    // 12·13단계 세로셈 카드에는 보조칸을 켜고 끄는 버튼 (🤔 도움은 선생님 호출이라 따로 둠)
+    const auxBtn = ((lv === 12 || lv === 13) && i !== 4)
+      ? `<button type="button" class="div-aux-btn" id="div-auxbtn-${i}" title="곱셈이 어려우면 눌러서 보조칸을 써요" onmousedown="event.preventDefault()" onclick="toggleDivAux(${i})">✏️ 보조칸</button>` : '';
+    let html = `<div class="math-card" id="div-card-${i}"><div class="question-num">문제 ${i + 1}${auxBtn}</div>`;
 
     if (lv === 7) {
       html += `<div style="display: flex; flex-direction: column; gap: 6px; width: 100%;">
@@ -1842,7 +1849,8 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                 //              몫 일의 자리 곱(step3, 세 칸)은 carry_1(십의 자리 열 위) — 열이 달라 서로 섞이지 않음
                 const carryCols = (lv === 11 && qLen === 1) ? [1] : ((lv === 12 || lv === 13) && qLen === 2) ? [0, 1] : [];
                 if (carryCols.length) {
-                    html += `<tr>`;
+                    // 11단계는 늘 보이고, 12·13단계는 [✏️ 보조칸]을 눌러야 보임
+                    html += `<tr class="div-aux-row${lv === 11 ? '' : ' div-aux-off'}" id="div_q${i}_auxrow">`;
                     html += `<td class="carry-cell"></td>`;
                     html += `<td class="carry-cell"></td>`;
                     for (let c = 0; c < 3; c++) {
@@ -2300,6 +2308,28 @@ function getNextElHorizontal(info, action) {
 }
 
 // [4-3] 세로셈(2~13단계) 이동 계산
+// 커서가 갈 수 있는 칸인가: 없는 칸, 숨긴 보조칸(12·13단계에서 안 켠 경우)은 건너뜀
+function divCellUsable(el) {
+    return !!el && !el.closest('tr.div-aux-off');
+}
+
+// 12·13단계 [✏️ 보조칸] 버튼: 보조칸 줄을 켜고 끔. 쓰던 칸에 커서를 그대로 둠.
+// 켜고 끈 것은 풀이 기록에 'aux'로 남아 교사가 누가 보조칸을 썼는지 볼 수 있음
+function toggleDivAux(i) {
+    const row = document.getElementById(`div_q${i}_auxrow`);
+    const btn = document.getElementById(`div-auxbtn-${i}`);
+    if (!row) return;
+    const on = row.classList.toggle('div-aux-off') === false;
+    if (btn) btn.classList.toggle('on', on);
+    if (!on) row.querySelectorAll('input').forEach(el => { el.value = ''; });
+    if (window.MathWork) MathWork.input({ id: `div_q${i}_aux`, value: on ? '켬' : '끔' });
+    // 곱 줄을 쓰다가 켰으면 그 곱의 보조칸으로 커서를 옮김 (첫 곱 → carry_0, 둘째 곱의 십·일 → carry_1)
+    const cur = document.activeElement, m = cur && cur.id ? new RegExp(`^div_q${i}_(.+)$`).exec(cur.id) : null;
+    const goTo = { step1_0: 'carry_0', step1_1: 'carry_0', step3_1: 'carry_1', step3_2: 'carry_1' }[m ? m[1] : ''];
+    const target = on && goTo ? document.getElementById(`div_q${i}_${goTo}`) : null;
+    if (target && target.value === '') target.focus();
+}
+
 function getNextElVertical(info, action) {
     const flow = getDivFocusFlow(info.qIdx, info.lv);
     const currentIdx = flow.indexOf(info.step);
@@ -2312,7 +2342,8 @@ function getNextElVertical(info, action) {
         // 다음 칸이 없거나 비어있는지 확인하며 자동 스킵
         while (nextIdx < flow.length) {
             nextEl = document.getElementById(`div_q${info.qIdx}_${flow[nextIdx]}`);
-            if (nextEl) break;
+            if (divCellUsable(nextEl)) break;
+            nextEl = null;
             nextIdx++;
         }
         
@@ -2332,9 +2363,12 @@ function getNextElVertical(info, action) {
         return nextEl;
 
     } else if (action === 'prev') {
-        if (currentIdx > 0) {
-            return document.getElementById(`div_q${info.qIdx}_${flow[currentIdx - 1]}`);
-        } else if (info.qIdx > 0) {
+        // 숨긴 보조칸·없는 칸은 건너뛰고 앞 칸으로
+        for (let k = currentIdx - 1; k >= 0; k--) {
+            const el = document.getElementById(`div_q${info.qIdx}_${flow[k]}`);
+            if (divCellUsable(el)) return el;
+        }
+        if (info.qIdx > 0) {
             const prevFlow = getDivFocusFlow(info.qIdx - 1, info.lv);
             return document.getElementById(`div_q${info.qIdx - 1}_${prevFlow[prevFlow.length - 1]}`);
         }
