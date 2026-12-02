@@ -139,7 +139,7 @@ function isRecentDuplicate_(sheet, last, data) {
 // 기능개선요구 접수
 // ------------------------------------------------------------
 function submitFeatureRequest(data) {
-  return withLock_(function () {
+  var res = withLock_(function () {
     var ss = SpreadsheetApp.getActive();
     var sheet = ss.getSheetByName(SHEET_FEATURE) || ss.insertSheet(SHEET_FEATURE);
     if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, HEADERS_FEATURE.length).setValues([HEADERS_FEATURE]);
@@ -147,6 +147,9 @@ function submitFeatureRequest(data) {
     sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length).setValues([row]);
     return { status: 'success' };
   });
+  // 선생님께 메일 알림 (기능개선.gs) — 메일이 실패해도 접수는 된 것으로
+  try { if (typeof featureNotify_ === 'function') featureNotify_(data || {}); } catch (e) { console.warn('기능개선 메일 실패: ' + (e && e.message)); }
+  return res;
 }
 
 // ------------------------------------------------------------

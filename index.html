@@ -230,6 +230,16 @@
     .add-hexpr { font-size: 15px; font-weight: bold; color: #334155; white-space: nowrap; }
     .add-hcarry { position: absolute; top: -24px; }
 
+    /* 🔧 기능개선요구: 확인 안 한 요구가 있으면(전교 선생님 화면) 깜박임 + 숫자 */
+    #featureBtn.feature-new { background: #fef3c7; border-color: #f59e0b; color: #92400e; font-weight: bold; animation: featurePulse 1.4s ease-in-out infinite; }
+    @keyframes featurePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.55); } 50% { box-shadow: 0 0 0 6px rgba(245,158,11,0); background: #fde68a; } }
+    .feature-badge { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; margin-left: 5px; padding: 0 5px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: bold; text-align: center; }
+    .feature-item { border: 1px solid #e2e8f0; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 8px 10px; margin: 8px 0; background: #fff; }
+    .feature-item.done { border-left-color: #cbd5e1; background: #f8fafc; opacity: 0.8; }
+    .feature-meta { font-size: 12px; color: #64748b; }
+    .feature-text { font-size: 14px; color: #0f172a; margin: 4px 0; white-space: pre-wrap; }
+    .feature-mini { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+    .feature-mini.on { border-color: #16a34a; background: #dcfce7; color: #166534; font-weight: bold; }
     /* 📊 통계 대시보드는 선생님(교사 계정 로그인 또는 🔒 선생님 비밀번호)에게만 보임 */
     body:not(.teacher-access) #teacherStats { display: none !important; }
     /* ===== 첫 화면 정리 (2026-11-08): 평가자 → 영역 → 단계 순서, 영역 탭 두 줄, 선생님 통계는 맨 아래 ===== */
@@ -264,7 +274,7 @@
     <h1>초등수학 연산영역 진단시스템</h1>
     
     <div style="text-align: right; width: 100%; margin-bottom: 5px; display: flex; justify-content: flex-end; align-items: center; gap: 14px;">
-      <span onclick="openFeatureRequestModal()" class="top-link" style="cursor: pointer; user-select: none;">🔧 기능개선요구</span>
+      <span id="featureBtn" onclick="openFeatureRequestModal()" class="top-link" style="cursor: pointer; user-select: none;">🔧 기능개선요구<span id="featureBadge" class="feature-badge" style="display:none;"></span></span>
       <a href="points.html" class="top-link" title="내 포인트·뱃지·선물 (학교 구글 계정으로 로그인)">⭐ 포인트</a>
       <a href="report.html" id="reportLink" class="top-link" style="display: none;" title="선생님만 볼 수 있어요">📋 분석보고서</a>
       <a href="live.html" id="liveLink" class="top-link" style="display: none;" title="선생님만 볼 수 있어요 — 학생 풀이를 실시간으로 봐요">📡 실시간 현황판</a>
@@ -1125,7 +1135,68 @@ function executeTargetSearch() {
       levels.forEach(levelText => levelSel.add(new Option(levelText, levelText)));
     }
 
+    // ==========================================
+    // 🔧 기능개선요구 알림 (전교 선생님): 확인 안 한 요구가 있으면 버튼이 깜박이고 숫자가 붙음,
+    //    누르면 목록 → [확인]. 학생·다른 선생님은 지금처럼 요구 쓰기 창 (서버: 기능개선.gs)
+    // ==========================================
+    let featureAdmin = false, featureItems = [], featureTimer = null;
+    function featureSetBadge(n) {
+      const btn = document.getElementById('featureBtn'), b = document.getElementById('featureBadge');
+      if (!btn || !b) return;
+      b.textContent = n > 0 ? String(n) : '';
+      b.style.display = n > 0 ? '' : 'none';
+      btn.classList.toggle('feature-new', n > 0);
+      btn.title = n > 0 ? '확인하지 않은 기능개선요구 ' + n + '건' : '';
+    }
+    function featureRefresh() {
+      if (!window.loginToken) return Promise.resolve();
+      return window.loginToken()
+        .then((t) => callApi('getFeatureRequests', [{ idToken: t }]))
+        .then((res) => {
+          if (!res || res.status === 'error' || !res.allowed) { featureAdmin = false; featureSetBadge(0); return; }
+          featureAdmin = true; featureItems = res.items || []; featureSetBadge(res.unread || 0);
+          if (document.getElementById('featureListOverlay').style.display === 'flex') featureRenderList();
+        })
+        .catch(() => {});
+    }
+    window.onTeacherLogin = function () {
+      featureRefresh();
+      clearInterval(featureTimer); featureTimer = setInterval(featureRefresh, 3 * 60 * 1000);   // 3분마다 새 요구 확인
+    };
+    window.onTeacherLogout = function () { clearInterval(featureTimer); featureAdmin = false; featureItems = []; featureSetBadge(0); };
+
+    function featureRenderList() {
+      const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const body = document.getElementById('featureListBody');
+      if (!featureItems.length) { body.innerHTML = '<div style="color:#64748b; padding:10px 0;">아직 들어온 요구가 없어요.</div>'; return; }
+      body.innerHTML = featureItems.map((x) => `
+        <div class="feature-item${x.checked ? ' done' : ''}">
+          <div class="feature-meta">${esc(x.at)} · ${esc([x.grade, x.classNum, x.name].filter(Boolean).join(' '))}${x.operation || x.level ? ' · ' + esc([x.operation, x.level].filter(Boolean).join(' ')) : ''}</div>
+          <div class="feature-text">${esc(x.comment)}</div>
+          <div style="text-align:right;">${x.checked
+            ? `<span style="font-size:12px; color:#16a34a;">✓ 확인 ${esc(x.checked)}</span> <button class="feature-mini" onclick="featureMark(${x.row}, true)">확인 취소</button>`
+            : `<button class="feature-mini on" onclick="featureMark(${x.row})">확인</button>`}</div>
+        </div>`).join('');
+    }
+    function featureMark(row, undo) {
+      const req = row === 'all' ? { all: true } : { row: row, undo: !!undo };
+      document.getElementById('featureListBody').style.opacity = '0.5';
+      window.loginToken()
+        .then((t) => callApi('markFeatureRequest', [{ idToken: t }, req]))
+        .then((res) => { if (res && res.status === 'error') alert(res.message); return featureRefresh(); })
+        .catch((e) => alert(e.message))
+        .finally(() => { document.getElementById('featureListBody').style.opacity = ''; });
+    }
+    function openFeatureList() { featureRenderList(); document.getElementById('featureListOverlay').style.display = 'flex'; featureRefresh(); }
+    function closeFeatureList() { document.getElementById('featureListOverlay').style.display = 'none'; }
+
+    // 버튼: 전교 선생님이면 목록, 그 밖에는 요구 쓰기 창
     function openFeatureRequestModal() {
+      if (featureAdmin) return openFeatureList();
+      openFeatureRequestForm();
+    }
+    function openFeatureRequestForm() {
+      closeFeatureList();
       updateFeatureSubLevels();
       document.getElementById('featureName').value = '';
       document.getElementById('featureComment').value = '';
@@ -5587,6 +5658,21 @@ setTimeout(() => {
   <div style="text-align: center; padding: 20px; margin-top: 40px; font-size: 14px; color: #6b7280; border-top: 1px solid #e5e7eb;">
     ⓒ <span id="footerYear">2026</span> <span id="footerSchool"></span> | 개발: 청평초 미래교육 연구회
     <span id="updateLinkWrap" style="display:none;"> | <a href="#" id="updateLink" onclick="openUpdateLog(); return false;" style="color:#6b7280;">🆕 업데이트 <span id="updateDate"></span></a></span>
+  </div>
+
+  <!-- 🔧 기능개선요구 목록 (전교 선생님) -->
+  <div id="featureListOverlay" onclick="if (event.target === this) closeFeatureList();" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:10000; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:12px; padding:16px 20px; width:min(92vw, 640px); max-height:82vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,0.25);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <b style="font-size:16px; color:#0f172a;">🔧 기능개선요구</b>
+        <span style="display:flex; gap:6px;">
+          <button class="feature-mini on" onclick="featureMark('all')">모두 확인</button>
+          <button class="feature-mini" onclick="openFeatureRequestForm()">✏️ 새 요구 쓰기</button>
+          <button onclick="closeFeatureList()" style="border:none; background:#f1f5f9; width:30px; height:30px; border-radius:8px; font-size:16px; cursor:pointer;">×</button>
+        </span>
+      </div>
+      <div id="featureListBody" style="margin-top:6px;"></div>
+    </div>
   </div>
 
   <!-- 업데이트 기록 (내용은 changelog.js) -->
