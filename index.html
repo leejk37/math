@@ -2358,9 +2358,11 @@ function buildDivWork(i, p, lv) {
         h += row(`${N} − ${B(false)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}"`);
         h += `<div class="divw-h">③ 몫의 일의 자리 찾기</div>`;
         h += row(`${D} × ${B(true)} = ${R()}`, `data-op="mul" data-a="${D}" data-scale="1"`);
-        h += `<div class="divw-h">④ 나머지와 몫</div>`;
-        h += row(`<span class="divw-mirror" id="divw_m${i}">&nbsp;</span> − ${B(false)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}"`);
-        h += row(`몫 ${box(false, 'data-role="a"')} + ${B(true)} = ${R()}`, `data-op="add"`);
+        if (lv === 13) {   // 12단계는 나누어떨어지므로 ④ 나머지와 몫은 생략
+            h += `<div class="divw-h">④ 나머지와 몫</div>`;
+            h += row(`<span class="divw-mirror" id="divw_m${i}">&nbsp;</span> − ${B(false)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}"`);
+            h += row(`몫 ${box(false, 'data-role="a"')} + ${B(true)} = ${R()}`, `data-op="add"`);
+        }
     } else {
         h += `<div class="divw-h">① 몫 찾기</div>`;
         h += row(`${D} × ${B(true)} = ${R()}`, `data-op="mul" data-a="${D}" data-scale="1"`);
