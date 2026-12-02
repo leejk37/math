@@ -580,8 +580,9 @@
     </div>
 
     <div id="screen-mul" class="screen active">
-      <div id="mul-curriculumControls" style="background: #e0f2fe; border: 2px solid #bae6fd; border-radius: 8px; padding: 10px 20px; margin-bottom: 12px;">
-        <div class="ctrl-row">
+      <!-- 왼쪽: 단계 선택 줄 + 안내 / 오른쪽: 진행 시간과 손글씨 버튼 (나눗셈과 같은 배치) -->
+      <div id="mul-curriculumControls" style="background: #e0f2fe; border: 2px solid #bae6fd; border-radius: 8px; padding: 10px 20px; margin-bottom: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center;">
+        <div class="ctrl-row" style="grid-column: 1; grid-row: 1;">
           <label style="color: #0369a1; white-space: nowrap;"><b>세부 단계 : </b></label>
           <select id="mul-subLevel" onchange="updateMulSubLevelColor()" style="font-size: 15px; flex-grow: 1; max-width: 460px; min-width: 0;"></select>
           <div class="ctrl-item"><label style="color: #0369a1;"><b>입력 방향 : </b></label>
@@ -590,10 +591,12 @@
               <option value="ltr">앞에서부터</option>
             </select></div>
           <span id="mul-startSection" class="start-inline"><button class="submit-btn start-btn" id="mul-startBtn" style="background-color: #ea580c;" onclick="startMulQuiz()">곱셈 시작</button></span>
-          <div class="info-group timer-group" id="mul-timerGroup">
-            <label style="color: #ea580c;"><b>진행 시간 : </b></label>
-            <span class="timer-display" id="mul-timerDisplay">00:00</span>
-          </div>
+        </div>
+        <!-- 보조칸(받아올림 칸)이 있는 단계: 채점하지 않는다는 안내 (generateMulProblems에서 채움) -->
+        <div id="mul-workNote" style="display: none; grid-column: 1; grid-row: 2; justify-self: start; margin-top: 8px; padding: 6px 10px; background: #fff; border: 1px dashed #7dd3fc; border-radius: 6px; font-size: 13px; color: #075985;"></div>
+        <div class="info-group timer-group" id="mul-timerGroup" style="grid-column: 2; grid-row: 1 / span 2;">
+          <label style="color: #ea580c;"><b>진행 시간 : </b></label>
+          <span class="timer-display" id="mul-timerDisplay">00:00</span>
         </div>
       </div>
 
@@ -1330,6 +1333,7 @@ function startMulQuiz() {
     }
 
  function resetToMulLevelSelection() {
+  const mn = document.getElementById('mul-workNote'); if (mn) mn.style.display = 'none';
   document.getElementById('mul-startSection').style.display = 'block';
   document.getElementById('dashboardControls').style.display = 'flex'; 
   document.getElementById('nav-menu').style.display = 'flex';
@@ -1378,10 +1382,12 @@ function startMulQuiz() {
         let maxValLen = isFormatB ? Math.max(String(p.p1).length, String(p.p2).length, String(p.total).length) : String(p.total).length;
         let startCol = Math.min(xPos, 5 - maxValLen);
 
-        let html = `<div class="math-card" id="mul-card-${i}"><div class="question-num">문제 ${i + 1}</div><table class="math-grid-table">`;
         const isScaffold = (lv === 1 && i < 3) || (lv === 2 && i < 3) || (lv === 3 && i < 3); // 💡 1~3단계 1~3번: 부분곱 단계별 표시 형식
         const showCarryRow = (lv !== 1) && !isScaffold; // 1단계, 부분곱 형식은 받아올림칸 없음
-        html += `<tr>${[0, 1, 2, 3, 4].map(c => { if (showCarryRow && c < 4 && (strN1[c] !== ' ' || (strN2[c] !== ' ' && strN2[c] !== '×') || (lv === 3 && c === 2))) { return `<td class="carry-cell"><input type="text" maxlength="1" id="mul_q${i}_carry_${c}" class="carry-input" data-q="${i}" data-row="carry" data-col="${c}" onfocus="this.select()" oninput="onMulCellInput(this)" onkeydown="onMulCellKeydown(this, event)"></td>`; } return `<td class="carry-cell"></td>`; }).join('')}</tr>`;
+        // 받아올림 보조칸은 처음에 숨기고, 학생이 [✏️ 보조칸]을 눌러야 보임 (나눗셈과 같음, 채점하지 않음)
+        const auxBtn = showCarryRow ? `<button type="button" class="div-aux-btn" id="mul-auxbtn-${i}" title="받아올림을 적어 두고 싶으면 눌러요" onmousedown="event.preventDefault()" onclick="toggleMulAux(${i})">✏️ 보조칸</button>` : '';
+        let html = `<div class="math-card" id="mul-card-${i}"><div class="question-num">문제 ${i + 1}${auxBtn}</div><table class="math-grid-table">`;
+        html += `<tr class="${showCarryRow ? 'div-aux-off' : ''}" id="mul_q${i}_auxrow">${[0, 1, 2, 3, 4].map(c => { if (showCarryRow && c < 4 && (strN1[c] !== ' ' || (strN2[c] !== ' ' && strN2[c] !== '×') || (lv === 3 && c === 2))) { return `<td class="carry-cell"><input type="text" maxlength="1" id="mul_q${i}_carry_${c}" class="carry-input" data-q="${i}" data-row="carry" data-col="${c}" onfocus="this.select()" oninput="onMulCellInput(this)" onkeydown="onMulCellKeydown(this, event)"></td>`; } return `<td class="carry-cell"></td>`; }).join('')}</tr>`;
         html += `<tr>${[...strN1].map(c => `<td style="${c === ' ' ? 'border: none;' : ''}">${c.trim()}</td>`).join('')}</tr>`;
         html += `<tr>${arrN2.map((c, idx) => { let style = c === ' ' ? 'border: none;' : ''; if (idx >= startCol) style += ' border-bottom: 2px solid #000;'; return `<td style="${style}">${c.trim()}</td>`; }).join('')}</tr>`;
 
@@ -1397,6 +1403,9 @@ function startMulQuiz() {
         if (isScaffold || isFormatB) { html += createInputRow('p1', false, p.p1) + createInputRow('p2', true, p.p2) + createInputRow('total', false, p.total); } else { html += createInputRow('total', false, p.total); }
         grid.insertAdjacentHTML('beforeend', html + `</table></div>`);
       }
+      // 단계 아래 안내: 보조칸이 있는 단계(2단계부터)
+      const mulNote = document.getElementById('mul-workNote');
+      if (mulNote) { mulNote.innerHTML = lv >= 2 ? '✏️ 보조칸(필요하면 눌러서 써요)은 채점하지 않아요.' : ''; mulNote.style.display = lv >= 2 ? 'inline-block' : 'none'; }
       // ✏️ 풀이 과정 실시간 보기·오류 진단·풀이 기록 (mathwork.js)
       if (window.MathWork) MathWork.start(MathWork.mul(levelText, lv, grid, mulProblems));
     }
@@ -1525,7 +1534,7 @@ function createMulProblem(levelText, forcedParam) {
         if (dir === 'rtl') cells.reverse();
         return cells;
       };
-      const carryCells = orderCols('carry');
+      const carryCells = orderCols('carry').filter(el => !el.closest('tr.div-aux-off'));   // 숨긴 보조칸은 커서가 건너뜀
       const p1Cells = orderCols('p1');
       const p2Cells = orderCols('p2');
       const totalCells = orderCols('total');
@@ -1553,6 +1562,21 @@ function createMulProblem(levelText, forcedParam) {
         seq.push(...totalCells);
       }
       return seq;
+    }
+
+    // [✏️ 보조칸] 버튼: 받아올림 칸 줄을 켜고 끔. 답을 쓰다가 켜면 바로 앞 받아올림칸으로 커서를 옮김
+    function toggleMulAux(i) {
+      const row = document.getElementById(`mul_q${i}_auxrow`), btn = document.getElementById(`mul-auxbtn-${i}`);
+      if (!row) return;
+      const on = row.classList.toggle('div-aux-off') === false;
+      if (btn) btn.classList.toggle('on', on);
+      if (!on) row.querySelectorAll('input').forEach(el => { el.value = ''; });
+      if (window.MathWork) MathWork.input({ id: `mul_q${i}_aux`, value: on ? '켬' : '끔' });
+      const cur = document.activeElement;
+      if (on && cur && cur.dataset && Number(cur.dataset.q) === i) {
+        const seq = getMulFocusSequence(i), k = seq.indexOf(cur);
+        if (k > 0 && seq[k - 1].dataset.row === 'carry' && seq[k - 1].value === '') seq[k - 1].focus();
+      }
     }
 
     function mulAutoFocus(el, action) {
