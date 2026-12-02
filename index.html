@@ -5586,7 +5586,35 @@ setTimeout(() => {
   </script>
   <div style="text-align: center; padding: 20px; margin-top: 40px; font-size: 14px; color: #6b7280; border-top: 1px solid #e5e7eb;">
     ⓒ <span id="footerYear">2026</span> <span id="footerSchool"></span> | 개발: 청평초 미래교육 연구회
+    <span id="updateLinkWrap" style="display:none;"> | <a href="#" id="updateLink" onclick="openUpdateLog(); return false;" style="color:#6b7280;">🆕 업데이트 <span id="updateDate"></span></a></span>
   </div>
+
+  <!-- 업데이트 기록 (내용은 changelog.js) -->
+  <div id="updateLogOverlay" onclick="if (event.target === this) this.style.display='none';" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:10000; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:12px; padding:16px 20px; width:min(92vw, 640px); max-height:80vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,0.25);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <b style="font-size:16px; color:#0f172a;">🆕 업데이트 기록</b>
+        <button onclick="document.getElementById('updateLogOverlay').style.display='none';" style="border:none; background:#f1f5f9; width:30px; height:30px; border-radius:8px; font-size:16px; cursor:pointer;">×</button>
+      </div>
+      <div id="updateLogBody" style="font-size:13px; color:#334155; line-height:1.6;"></div>
+    </div>
+  </div>
+  <script src="changelog.js"></script>
+  <script>
+    (function () {
+      const log = window.CHANGELOG || [];
+      if (!log.length) return;
+      document.getElementById('updateDate').textContent = log[0].date;
+      document.getElementById('updateLinkWrap').style.display = '';
+    })();
+    function openUpdateLog() {
+      const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      document.getElementById('updateLogBody').innerHTML = (window.CHANGELOG || []).map((g) =>
+        `<div style="margin:8px 0 2px; font-weight:bold; color:#be185d;">${esc(g.date)}</div><ul style="margin:0; padding-left:20px;">` +
+        g.items.map((x) => `<li>${esc(x)}</li>`).join('') + `</ul>`).join('');
+      document.getElementById('updateLogOverlay').style.display = 'flex';
+    }
+  </script>
 
   <!-- ==========================================
        손글씨 펜 (화면 위에 바로 쓰기, 임시용 - 저장 안 됨)
