@@ -72,6 +72,7 @@
     .divw { width: 100%; border-top: 1px dashed #cbd5e1; margin-top: 2px; padding-top: 4px; font-size: 13px; color: #0f172a; }
     .divw-tip { font-size: 11px; color: #94a3b8; margin-bottom: 2px; }
     .divw-hint { font-weight: normal; color: #64748b; }
+    .divw-pair { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 18px; }
     .divw-h { font-size: 11px; font-weight: bold; color: #be185d; margin: 3px 0 0; }
     .divw-row { display: flex; align-items: center; gap: 3px; white-space: nowrap; margin: 1px 0; font-weight: bold; }
     .math-card .divw-in { height: 22px; }
@@ -239,7 +240,6 @@
     #nav-menu .nav-btn.mine:not(.active) { background: #fef3c7; color: #92400e; box-shadow: 0 0 0 2px #fcd34d inset; }
     .evaluator-bar { flex-wrap: wrap; }
     .evaluator-bar select:disabled { background: #f1f5f9; color: #334155; opacity: 1; cursor: not-allowed; }
-    .evaluator-bar.quiz-locked::after { content: '🔒 진단 중에는 바꿀 수 없어요'; font-size: 13px; color: #64748b; width: 100%; text-align: center; }
     .teacher-stats { margin-top: 30px; border-top: 2px dashed #e2e8f0; padding-top: 14px; }
     .teacher-stats > summary { cursor: pointer; font-weight: bold; color: #be185d; font-size: 15px; list-style: none; padding: 8px 12px; border-radius: 8px; background: #fdf2f8; display: inline-block; }
     .teacher-stats > summary::-webkit-details-marker { display: none; }
@@ -413,8 +413,9 @@
     
 
     <div id="screen-div" class="screen">  
-    <div id="div-curriculumControls" style="background: #fdf4ff; border: 2px solid #fbcfe8; border-radius: 8px; padding: 10px 20px; margin-bottom: 12px;">
-        <div class="ctrl-row">
+    <!-- 왼쪽: 단계 선택 줄 + 안내 / 오른쪽: 진행 시간과 손글씨 버튼(두 줄 높이를 함께 씀) -->
+    <div id="div-curriculumControls" style="background: #fdf4ff; border: 2px solid #fbcfe8; border-radius: 8px; padding: 10px 20px; margin-bottom: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center;">
+        <div class="ctrl-row" style="grid-column: 1; grid-row: 1;">
           <label style="color: #be185d; white-space: nowrap;"><b>세부 단계 : </b></label>
           <select id="div-subLevel" style="font-size: 15px; flex-grow: 1; max-width: 340px; min-width: 0;"></select>
           <div class="ctrl-item"><label style="color: #be185d;"><b>입력 방향 : </b></label>
@@ -423,13 +424,13 @@
           <option value="rtl">뒤에서부터(나머지부터)</option>
         </select></div>
           <span id="div-startSection" class="start-inline"><button class="submit-btn start-btn" id="div-startBtn" style="background-color: #be185d;" onclick="startDivQuiz()">나눗셈 시작</button></span>
-          <div class="info-group timer-group" id="div-timerGroup">
-            <label style="color: #ea580c;"><b>진행 시간 : </b></label>
-            <span class="timer-display" id="div-timerDisplay">00:00</span>
-          </div>
         </div>
         <!-- 10~13단계: 보조칸·풀이 칸은 채점하지 않는다는 안내 (generateDivProblems에서 단계에 맞게 채움) -->
-        <div id="div-workNote" style="display: none; margin-top: 8px; padding: 6px 10px; background: #fff; border: 1px dashed #f9a8d4; border-radius: 6px; font-size: 13px; color: #9d174d;"></div>
+        <div id="div-workNote" style="display: none; grid-column: 1; grid-row: 2; justify-self: start; margin-top: 8px; padding: 6px 10px; background: #fff; border: 1px dashed #f9a8d4; border-radius: 6px; font-size: 13px; color: #9d174d;"></div>
+        <div class="info-group timer-group" id="div-timerGroup" style="grid-column: 2; grid-row: 1 / span 2;">
+          <label style="color: #ea580c;"><b>진행 시간 : </b></label>
+          <span class="timer-display" id="div-timerDisplay">00:00</span>
+        </div>
       </div>
 
   <div class="grid" id="div-quizGrid" style="display: none;"></div>
@@ -1810,10 +1811,9 @@ function generateDivProblems() {
   // 단계 아래 안내: 보조칸·풀이 칸은 채점하지 않음
   const workNote = document.getElementById('div-workNote');
   if (workNote) {
-    const aux = (lv >= 11 && lv <= 13) ? '<b>보조칸</b>(필요하면 눌러서 써요)과 ' : '';
-    workNote.innerHTML = (lv >= 10 && lv <= 13)
-      ? `✏️ ${aux}문제 5 <b>풀이 칸</b>은 <b>채점하지 않아요.</b>` : '';
-    workNote.style.display = (lv >= 10 && lv <= 13) ? 'block' : 'none';
+    const aux = (lv >= 11 && lv <= 13) ? '보조칸·' : '';
+    workNote.innerHTML = (lv >= 10 && lv <= 13) ? `✏️ ${aux}풀이 칸은 채점하지 않아요.` : '';
+    workNote.style.display = (lv >= 10 && lv <= 13) ? 'inline-block' : 'none';
   }
 
   const buildCell = (id, extraStyle = "") => `<input type="text" maxlength="1" id="${id}" class="cell-input" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)" style="${extraStyle}">`;
@@ -2349,31 +2349,31 @@ function buildDivWork(i, p, lv) {
     let k = 0;
     const box = (d1, extra = '') => `<input type="text" inputmode="numeric" autocomplete="off" class="divw-in${d1 ? ' d1' : ''}" id="divw_q${i}_${k++}" data-max="${d1 ? 1 : 3}" ${extra} oninput="onDivwInput(this)" onkeydown="onDivwKeydown(this, event)">`;
     // 줄마다 계산 종류를 적어 둠 → 학생이 쓴 수로 다시 계산해 결과 칸 테두리를 녹색/빨강으로 (divwCheck)
-    //   mul: a × b(×scale) = r · sub: a − b = r (a는 고정 수 또는 다른 칸 값 afrom) · add: a + b = r
+    //   mul: a × b(×scale) = r · sub: a − b = r · add: a + b = r  (afrom·bfrom: 앞 칸 값을 자동으로 가져온 수)
     const row = (inner, meta = '') => `<div class="divw-row" ${meta}>${inner}</div>`;
     const B = (d1, more = '') => box(d1, `data-role="b" ${more}`), R = (more = '') => box(false, `data-role="r" ${more}`);
+    const M = (id) => `<span class="divw-mirror" id="${id}">&nbsp;</span>`;
+    // 한 단계 = 왼쪽(몫 구하기 곱셈) + 오른쪽(이어지는 뺄셈·합치기)을 같은 줄에
+    const step = (title, left, right) => `<div class="divw-h">${title}</div><div class="divw-pair"><div>${left}</div><div>${right}</div></div>`;
     const D = p.divisor, N = p.dividend;
     let h = `<div class="divw">`;
     if (lv >= 12) {
-        h += `<div class="divw-h">① 몫의 십의 자리 어림</div>`;
-        // 빼는 수(①의 곱, ③의 곱)와 남은 수, ④의 몫은 앞 칸에 쓴 값을 자동으로 가져옴 (span.divw-mirror)
-        const M = (id) => `<span class="divw-mirror" id="${id}">&nbsp;</span>`;
-        h += row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_t${i}" data-msuf="0"` : '')}0 = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="10"`);
-        h += `<div class="divw-h">② 덜어내기</div>`;
-        h += row(`${N} − ${M(`divw_p1${i}`)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`);
-        h += `<div class="divw-h">③ 몫의 일의 자리 찾기</div>`;
-        h += row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_u${i}"` : '')} = ${R(lv === 13 ? `data-mirror="divw_p3${i}"` : '')}`, `data-op="mul" data-a="${D}" data-scale="1"`);
-        if (lv === 13) {   // 12단계는 나누어떨어지므로 ④는 생략
-            h += `<div class="divw-h">④ 몫과 나머지</div>`;
-            h += row(`몫 : ${M(`divw_t${i}`)} + ${M(`divw_u${i}`)} = ${R()}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`);
-            h += row(`나머지 : ${M(`divw_m${i}`)} − ${M(`divw_p3${i}`)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}" data-bfrom="divw_p3${i}"`);
-        }
+        // ① 십의 자리 몫 구하기: D × □0 = □  |  N − (①의 곱) = □
+        h += step('① 십의 자리 몫 구하기',
+            row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_t${i}" data-msuf="0"` : '')}0 = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="10"`),
+            row(`${N} − ${M(`divw_p1${i}`)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`));
+        // ② 일의 자리 몫 구하기: D × □ = □  |  (13단계) 몫 : □0 + □ = □ / 나머지 : 남은 수 − (②의 곱) = □
+        h += step('② 일의 자리 몫 구하기',
+            row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_u${i}"` : '')} = ${R(lv === 13 ? `data-mirror="divw_p3${i}"` : '')}`, `data-op="mul" data-a="${D}" data-scale="1"`),
+            lv === 13
+                ? row(`몫 : ${M(`divw_t${i}`)} + ${M(`divw_u${i}`)} = ${R()}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`)
+                  + row(`나머지 : ${M(`divw_m${i}`)} − ${M(`divw_p3${i}`)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}" data-bfrom="divw_p3${i}"`)
+                : '');   // 12단계는 나누어떨어지므로 몫·나머지 줄 없음
     } else {
-        const M = (id) => `<span class="divw-mirror" id="${id}">&nbsp;</span>`;
-        h += `<div class="divw-h">① 몫 찾기</div>`;
-        h += row(`${D} × ${B(true)} = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="1"`);
-        h += `<div class="divw-h">② 나머지</div>`;
-        h += row(`${N} − ${M(`divw_p1${i}`)} = ${R()}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`);
+        // ① 몫 구하기: D × □ = □  |  나머지 : N − (곱) = □
+        h += step('① 몫 구하기',
+            row(`${D} × ${B(true)} = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="1"`),
+            row(`나머지 : ${N} − ${M(`divw_p1${i}`)} = ${R()}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`));
     }
     return h + `</div>`;
 }
@@ -5524,8 +5524,9 @@ setTimeout(() => {
     #memoFab { position: fixed; bottom: 24px; right: 24px; z-index: 9998; width: 56px; height: 56px; border-radius: 50%;
       background: #0ea5e9; color: #fff; border: none; box-shadow: 0 4px 14px rgba(14,165,233,0.45); font-size: 24px; cursor: pointer; }
     #memoFab .memo-txt { display: none; }
-    #memoFab.memo-inline { position: static; width: auto; height: auto; border-radius: 8px; padding: 5px 12px; font-size: 14px; font-weight: bold; box-shadow: none; }
-    #memoFab.memo-inline .memo-txt { display: inline; margin-left: 4px; }
+    #memoFab.memo-inline { position: static; width: 54px; height: 54px; border-radius: 8px; padding: 0; font-size: 20px; line-height: 1.1; box-shadow: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #memoFab.memo-inline .memo-txt { display: block; font-size: 11px; font-weight: bold; margin-top: 2px; }
     .memo-slot { flex-basis: 100%; display: flex; justify-content: flex-end; }
     .timer-group.show { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
     body.memo-pen #memoFab { box-shadow: 0 0 0 4px #fde68a, 0 4px 14px rgba(14,165,233,0.45); }
