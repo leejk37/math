@@ -72,7 +72,14 @@
     .divw { width: 100%; border-top: 1px dashed #cbd5e1; margin-top: 2px; padding-top: 4px; font-size: 13px; color: #0f172a; }
     .divw-tip { font-size: 11px; color: #94a3b8; margin-bottom: 2px; }
     .divw-hint { font-weight: normal; color: #64748b; }
-    .divw-pair { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 18px; }
+    .divw-line { display: flex; align-items: center; flex-wrap: wrap; column-gap: 6px; row-gap: 2px; margin: 5px 0; }
+    .divw-line .divw-row { display: inline-flex; margin: 0; }
+    .divw-lab { font-size: 12px; font-weight: bold; color: #be185d; white-space: nowrap; }
+    .divw-sep { margin: 0 2px 0 -2px; font-weight: bold; }
+    .divw-unit { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .divw-line .divw-row { gap: 2px; }
+    .divw-line .divw-mirror { min-width: 24px; }
+    .divw-line .divw-in:not(.d1) { width: 32px; }
     .divw-h { font-size: 11px; font-weight: bold; color: #be185d; margin: 3px 0 0; }
     .divw-row { display: flex; align-items: center; gap: 3px; white-space: nowrap; margin: 1px 0; font-weight: bold; }
     .math-card .divw-in { height: 22px; }
@@ -2353,30 +2360,37 @@ function buildDivWork(i, p, lv) {
     const box = (d1, extra = '') => `<input type="text" inputmode="numeric" autocomplete="off" class="divw-in${d1 ? ' d1' : ''}" id="divw_q${i}_${k++}" data-max="${d1 ? 1 : 3}" ${extra} oninput="onDivwInput(this)" onkeydown="onDivwKeydown(this, event)">`;
     // 줄마다 계산 종류를 적어 둠 → 학생이 쓴 수로 다시 계산해 결과 칸 테두리를 녹색/빨강으로 (divwCheck)
     //   mul: a × b(×scale) = r · sub: a − b = r · add: a + b = r  (afrom·bfrom: 앞 칸 값을 자동으로 가져온 수)
-    const row = (inner, meta = '') => `<div class="divw-row" ${meta}>${inner}</div>`;
+    const row = (inner, meta = '') => `<span class="divw-row" ${meta}>${inner}</span>`;
     const B = (d1, more = '') => box(d1, `data-role="b" ${more}`), R = (more = '') => box(false, `data-role="r" ${more}`);
     const M = (id) => `<span class="divw-mirror" id="${id}">&nbsp;</span>`;
-    // 한 단계 = 왼쪽(몫 구하기 곱셈) + 오른쪽(이어지는 뺄셈·합치기)을 같은 줄에
-    const step = (title, left, right) => `<div class="divw-h">${title}</div><div class="divw-pair"><div>${left}</div><div>${right}</div></div>`;
+    // 한 줄 = '번호. 이름 :' + 식 (13단계 4번 줄은 몫, 나머지 두 식)
+    const line = (label, ...rows) => `<div class="divw-line"><span class="divw-lab">${label} :</span>${rows.join('<span class="divw-sep">,</span>')}</div>`;
     const D = p.divisor, N = p.dividend;
     let h = `<div class="divw">`;
     if (lv >= 12) {
-        // ① 십의 자리 몫 구하기: D × □0 = □  |  N − (①의 곱) = □
-        h += step('① 십의 자리 몫 구하기',
-            row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_t${i}" data-msuf="0"` : '')}0 = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="10"`),
+        // 1. 십의 자리 몫 구하기 : D × □0 = □
+        h += line('1. 십의 자리 몫 구하기',
+            row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_t${i}" data-msuf="0"` : '')}0 = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="10"`));
+        // 2. 빼기 : N − (1의 곱) = □
+        h += line('2. 빼기',
             row(`${N} − ${M(`divw_p1${i}`)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`));
-        // ② 일의 자리 몫 구하기: D × □ = □  |  (13단계) 몫 : □0 + □ = □ / 나머지 : 남은 수 − (②의 곱) = □
-        h += step('② 일의 자리 몫 구하기',
-            row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_u${i}"` : '')} = ${R(lv === 13 ? `data-mirror="divw_p3${i}"` : '')}`, `data-op="mul" data-a="${D}" data-scale="1"`),
-            lv === 13
-                ? row(`몫 : ${M(`divw_t${i}`)} + ${M(`divw_u${i}`)} = ${R()}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`)
-                  + row(`나머지 : ${M(`divw_m${i}`)} − ${M(`divw_p3${i}`)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}" data-bfrom="divw_p3${i}"`)
-                : '');   // 12단계는 나누어떨어지므로 몫·나머지 줄 없음
+        // 3. 일의 자리 몫 구하기 : D × □ = □
+        h += line('3. 일의 자리 몫 구하기',
+            row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_u${i}"` : '')} = ${R(lv === 13 ? `data-mirror="divw_p3${i}"` : '')}`, `data-op="mul" data-a="${D}" data-scale="1"`));
+        // 4. 몫 : □0 + □ = □, 나머지 : 남은 수 − (3의 곱) = □   (12단계는 나누어떨어지므로 없음)
+        if (lv === 13) {
+            // 이름과 식을 한 묶음(divw-unit)으로: 좁아서 줄이 바뀌어도 '나머지 :'와 식이 떨어지지 않음
+            h += `<div class="divw-line">`
+              + `<span class="divw-unit"><span class="divw-lab">4. 몫 :</span>` + row(`${M(`divw_t${i}`)} + ${M(`divw_u${i}`)} = ${R()}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`) + `<span class="divw-sep">,</span></span>`
+              + `<span class="divw-unit"><span class="divw-lab">나머지 :</span>` + row(`${M(`divw_m${i}`)} − ${M(`divw_p3${i}`)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}" data-bfrom="divw_p3${i}"`) + `</span>`
+              + `</div>`;
+        }
     } else {
-        // ① 몫 구하기: D × □ = □  |  나머지 : N − (곱) = □
-        h += step('① 몫 구하기',
-            row(`${D} × ${B(true)} = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="1"`),
-            row(`나머지 : ${N} − ${M(`divw_p1${i}`)} = ${R()}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`));
+        // 10·11단계: 1. 몫 구하기 : D × □ = □ / 2. 나머지 : N − (곱) = □
+        h += line('1. 몫 구하기',
+            row(`${D} × ${B(true)} = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="1"`));
+        h += line('2. 나머지',
+            row(`${N} − ${M(`divw_p1${i}`)} = ${R()}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`));
     }
     return h + `</div>`;
 }
