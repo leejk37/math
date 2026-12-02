@@ -1514,6 +1514,10 @@ function createMulProblem(levelText, forcedParam) {
     } else if (lv === 4) {
       c1 = Math.floor((u * (n2 % 10)) / 10);
       if (c1 > 0) continue;
+    } else if (lv === 12) {
+      // 12단계 '올림 여러번': 두 곱(× 일의 자리, × 십의 자리)에 올림이 각각 한 번 이상 (예: 312×21처럼 올림 없는 문제 제외)
+      const carries = (dd) => { let cin = 0, cnt = 0; [u, t, h].forEach(x => { cin = Math.floor((x * dd + cin) / 10); if (cin > 0) cnt++; }); return cnt; };
+      if (carries(n2 % 10) < 1 || carries(Math.floor(n2 / 10)) < 1) continue;
     } else if (lv === 11) {
       // 11단계 '올림 여러번': 세 자리 수 × 몇의 각 자리 계산에서 올림이 두 번 이상 (예: 232×30처럼 올림 없는 문제 제외)
       const dd = n2 / 10; let cin = 0, cnt = 0;
