@@ -2351,16 +2351,13 @@ function buildDivWork(i, p, lv) {
     const row = (inner, meta = '') => `<div class="divw-row" ${meta}>${inner}</div>`;
     const B = (d1, more = '') => box(d1, `data-role="b" ${more}`), R = (more = '') => box(false, `data-role="r" ${more}`);
     const D = p.divisor, N = p.dividend;
-    // 어림 단서(13단계만): 나누는 수를 몇십으로 반올림해 제목에 붙임 (49 → 50, 43 → 40)
-    const R10 = Math.round(D / 10) * 10;
-    const hint = (lv !== 13 || D % 10 === 0) ? '' : ` <span class="divw-hint">(${D} → ${R10}으로 생각해요)</span>`;   // 13단계만
     let h = `<div class="divw">`;
     if (lv >= 12) {
-        h += `<div class="divw-h">① 몫의 십의 자리 어림${hint}</div>`;
+        h += `<div class="divw-h">① 몫의 십의 자리 어림</div>`;
         h += row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_t${i}" data-msuf="0"` : '')}0 = ${R()}`, `data-op="mul" data-a="${D}" data-scale="10"`);
         h += `<div class="divw-h">② 덜어내기</div>`;
         h += row(`${N} − ${B(false)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}"`);
-        h += `<div class="divw-h">③ 몫의 일의 자리 찾기${hint}</div>`;
+        h += `<div class="divw-h">③ 몫의 일의 자리 찾기</div>`;
         h += row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_u${i}"` : '')} = ${R()}`, `data-op="mul" data-a="${D}" data-scale="1"`);
         if (lv === 13) {   // 12단계는 나누어떨어지므로 ④ 나머지와 몫은 생략
             h += `<div class="divw-h">④ 나머지와 몫</div>`;
@@ -2369,7 +2366,7 @@ function buildDivWork(i, p, lv) {
             h += row(`몫 <span class="divw-mirror" id="divw_t${i}">&nbsp;</span> + <span class="divw-mirror" id="divw_u${i}">&nbsp;</span> = ${R()}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`);
         }
     } else {
-        h += `<div class="divw-h">① 몫 찾기${hint}</div>`;
+        h += `<div class="divw-h">① 몫 찾기</div>`;
         h += row(`${D} × ${B(true)} = ${R()}`, `data-op="mul" data-a="${D}" data-scale="1"`);
         h += `<div class="divw-h">② 나머지</div>`;
         h += row(`${N} − ${B(false)} = ${R()}`, `data-op="sub" data-a="${N}"`);
