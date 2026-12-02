@@ -1397,7 +1397,8 @@ function startMulQuiz() {
           : `<td class="carry-cell"></td>`).join('')}</tr>`;
         // 12단계(세 자리 × 두 자리)는 곱을 두 번 하므로 보조칸도 곱마다 한 줄: 위 파랑 = 십의 자리 곱(× 몇십), 아래 분홍 = 일의 자리 곱(× 몇)
         if (lv === 12) html += carryRow('carry2', 'carry-input carry-b', `mul_q${i}_auxrow2`, 1);
-        html += carryRow('carry', 'carry-input', `mul_q${i}_auxrow`);
+        // 11단계(세 자리 × 몇십)도 답이 한 자리 왼쪽으로 밀리므로 받아올림칸을 한 칸 왼쪽(더해질 자리 위)에 — 12단계 파랑 줄과 같은 규칙
+        html += carryRow('carry', 'carry-input', `mul_q${i}_auxrow`, lv === 11 ? 1 : 0);
         html += `<tr>${[...strN1].map(c => `<td style="${c === ' ' ? 'border: none;' : ''}">${c.trim()}</td>`).join('')}</tr>`;
         html += `<tr>${arrN2.map((c, idx) => { let style = c === ' ' ? 'border: none;' : ''; if (idx >= startCol) style += ' border-bottom: 2px solid #000;'; return `<td style="${style}">${c.trim()}</td>`; }).join('')}</tr>`;
 
@@ -1581,7 +1582,9 @@ function createMulProblem(levelText, forcedParam) {
         // 몇십을 곱하는 단계(7·11단계: 47×30, 556×70)는 답이 한 자리 왼쪽으로 밀림(일의 자리는 0) →
         //   일의 자리 곱(6×7=42)의 2는 답의 십의 칸, 받아올림 4는 같은 열(십의 자리 숫자 위) 칸 → 받아올림칸 = 그 정답칸과 같은 열
         const P = mulProblems[q];
-        const shift = (P && P.n1 >= 10 && P.n2 >= 10 && P.n2 % 10 === 0) ? 1 : 0;
+        const lvSel = parseInt(document.getElementById('mul-subLevel').value, 10);
+        // 7단계는 받아올림을 '다음에 곱할 숫자 위'(같은 열)에, 11단계는 '더해질 자리 위'(한 열 왼쪽, 12단계와 같음)에
+        const shift = (P && P.n1 >= 10 && P.n2 >= 10 && P.n2 % 10 === 0 && lvSel !== 11) ? 1 : 0;
         totalCells.forEach(totalEl => {
           const tc = parseInt(totalEl.dataset.col);
           const carryCol = tc - 1 + shift; // 받아올림칸은 그 정답칸보다 한 자리 왼쪽(윗자리) — 몇십을 곱하면 같은 열
