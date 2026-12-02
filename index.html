@@ -1444,7 +1444,11 @@ function createMulProblem(levelText, forcedParam) {
     } else if (lv === 11) {
       n1 = getRandomDigit(2, 9) * 100 + getRandomDigit(2, 9) * 10 + getRandomDigit(2, 9);
       n2 = getRandomDigit(3, 9) * 10;
-    } else if (lv >= 9) {
+    } else if (lv === 9) {
+      // 9단계 '올림 한번': 자리 숫자를 2~9로만 뽑으면 올림이 한 번인 문제가 18개뿐이라, 1도 쓰도록 넓힘(약 430개, 예: 13×24)
+      n1 = getRandomDigit(1, 9) * 10 + getRandomDigit(1, 9);
+      n2 = getRandomDigit(1, 9) * 10 + getRandomDigit(1, 9);
+    } else if (lv >= 10) {
       n1 = getRandomDigit(2, 9) * 10 + getRandomDigit(2, 9);
       n2 = getRandomDigit(2, 9) * 10 + getRandomDigit(2, 9);
     } else if (lv === 1) {
@@ -1524,6 +1528,17 @@ function createMulProblem(levelText, forcedParam) {
       const dd = n2 / 10; let cin = 0, cnt = 0;
       [u, t, h].forEach(x => { cin = Math.floor((x * dd + cin) / 10); if (cin > 0) cnt++; });
       if (cnt < 2) continue;
+    } else if (lv >= 5 && lv <= 10) {
+      // 5~10단계: 단계 이름의 올림 횟수를 지키도록 검사 (전에는 검사가 없어 올림이 2~4번인 문제가 대부분이었음)
+      // 올림 횟수 = 각 자리 곱에서 윗자리로 올린 횟수의 합 (1~3단계와 같은 규칙, 마지막 자리에서 새 자리로 올리는 것도 한 번). 부분곱을 더할 때의 받아올림은 세지 않음
+      const chainCarries = (num, dd) => { let cin = 0, cnt = 0; String(num).split('').reverse().forEach(x => { cin = Math.floor((Number(x) * dd + cin) / 10); if (cin > 0) cnt++; }); return cnt; };
+      let k;
+      if (lv <= 6) k = chainCarries(n1, n2);                         // (세 자리 수) × (몇)
+      else if (lv === 7) k = chainCarries(n1, n2 / 10);              // (두 자리 수) × (몇십)
+      else if (lv === 8) k = chainCarries(n2, n1);                   // (몇) × (몇십몇): 몇십몇의 각 자리에 몇을 곱함
+      else k = chainCarries(n1, n2 % 10) + chainCarries(n1, Math.floor(n2 / 10)); // 9·10단계: 두 번의 곱을 합침
+      const range = { 5: [1, 1], 6: [2, 9], 7: [1, 1], 8: [1, 1], 9: [1, 1], 10: [2, 2] }[lv];
+      if (k < range[0] || k > range[1]) continue;
     }
 
     // 💡 핵심 추가: 이번 세트(5문제) 내에서 동일한 (n1, n2) 조합이 이미 나왔으면 재추첨
