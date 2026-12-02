@@ -120,6 +120,9 @@
     .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 
 
+    /* 나눗셈 10~13단계: 세로셈 카드(1~4)는 좁게, 풀이 칸이 있는 문제 5는 넓게 */
+    .grid.div-wide5 { grid-template-columns: repeat(4, minmax(0, 0.8fr)) minmax(0, 1.8fr); }
+
     /* 7단계 전용: 1열 그리드로 전환 (문제가 위→아래로 쌓임) */
     .grid.div-step7-grid {
     grid-template-columns: 1fr;
@@ -1799,6 +1802,7 @@ function generateDivProblems() {
 
   if (lv === 7) grid.classList.add('div-step7-grid');
   else grid.classList.remove('div-step7-grid');
+  grid.classList.toggle('div-wide5', lv >= 10 && lv <= 13);
 
   grid.innerHTML = '';
   divProblems = [];
@@ -2352,22 +2356,24 @@ function buildDivWork(i, p, lv) {
     let h = `<div class="divw">`;
     if (lv >= 12) {
         h += `<div class="divw-h">① 몫의 십의 자리 어림</div>`;
-        h += row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_t${i}" data-msuf="0"` : '')}0 = ${R()}`, `data-op="mul" data-a="${D}" data-scale="10"`);
+        // 빼는 수(①의 곱, ③의 곱)와 남은 수, ④의 몫은 앞 칸에 쓴 값을 자동으로 가져옴 (span.divw-mirror)
+        const M = (id) => `<span class="divw-mirror" id="${id}">&nbsp;</span>`;
+        h += row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_t${i}" data-msuf="0"` : '')}0 = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="10"`);
         h += `<div class="divw-h">② 덜어내기</div>`;
-        h += row(`${N} − ${B(false)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}"`);
+        h += row(`${N} − ${M(`divw_p1${i}`)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`);
         h += `<div class="divw-h">③ 몫의 일의 자리 찾기</div>`;
-        h += row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_u${i}"` : '')} = ${R()}`, `data-op="mul" data-a="${D}" data-scale="1"`);
-        if (lv === 13) {   // 12단계는 나누어떨어지므로 ④ 나머지와 몫은 생략
-            h += `<div class="divw-h">④ 나머지와 몫</div>`;
-            h += row(`<span class="divw-mirror" id="divw_m${i}">&nbsp;</span> − ${B(false)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}"`);
-            // 몫 합치기: ①에서 쓴 몫(□0)과 ③에서 쓴 몫(□)을 자동으로 가져오고 학생은 합만 씀
-            h += row(`몫 <span class="divw-mirror" id="divw_t${i}">&nbsp;</span> + <span class="divw-mirror" id="divw_u${i}">&nbsp;</span> = ${R()}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`);
+        h += row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_u${i}"` : '')} = ${R(lv === 13 ? `data-mirror="divw_p3${i}"` : '')}`, `data-op="mul" data-a="${D}" data-scale="1"`);
+        if (lv === 13) {   // 12단계는 나누어떨어지므로 ④는 생략
+            h += `<div class="divw-h">④ 몫과 나머지</div>`;
+            h += row(`몫 : ${M(`divw_t${i}`)} + ${M(`divw_u${i}`)} = ${R()}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`);
+            h += row(`나머지 : ${M(`divw_m${i}`)} − ${M(`divw_p3${i}`)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}" data-bfrom="divw_p3${i}"`);
         }
     } else {
+        const M = (id) => `<span class="divw-mirror" id="${id}">&nbsp;</span>`;
         h += `<div class="divw-h">① 몫 찾기</div>`;
-        h += row(`${D} × ${B(true)} = ${R()}`, `data-op="mul" data-a="${D}" data-scale="1"`);
+        h += row(`${D} × ${B(true)} = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="1"`);
         h += `<div class="divw-h">② 나머지</div>`;
-        h += row(`${N} − ${B(false)} = ${R()}`, `data-op="sub" data-a="${N}"`);
+        h += row(`${N} − ${M(`divw_p1${i}`)} = ${R()}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`);
     }
     return h + `</div>`;
 }
