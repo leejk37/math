@@ -1391,11 +1391,12 @@ function startMulQuiz() {
         const auxBtn = showCarryRow ? `<button type="button" class="div-aux-btn" id="mul-auxbtn-${i}" title="받아올림을 적어 두고 싶으면 눌러요" onmousedown="event.preventDefault()" onclick="toggleMulAux(${i})">✏️ 보조칸</button>` : '';
         let html = `<div class="math-card" id="mul-card-${i}"><div class="question-num">문제 ${i + 1}${auxBtn}</div><table class="math-grid-table">`;
         const hasCarry = (c) => showCarryRow && c < 4 && (strN1[c] !== ' ' || (strN2[c] !== ' ' && strN2[c] !== '×') || (lv === 3 && c === 2));
-        const carryRow = (rowName, cls, rowId) => `<tr class="mul-aux${showCarryRow ? ' div-aux-off' : ''}" id="${rowId}">${[0, 1, 2, 3, 4].map(c => hasCarry(c)
+        // off: 칸을 왼쪽으로 옮기는 칸 수 — 십의 자리 곱(× 몇십)은 답이 한 자리 왼쪽으로 밀리므로 받아올림칸도 한 칸 왼쪽(더해질 자리 위)
+        const carryRow = (rowName, cls, rowId, off = 0) => `<tr class="mul-aux${showCarryRow ? ' div-aux-off' : ''}" id="${rowId}">${[0, 1, 2, 3, 4].map(c => hasCarry(c + off)
           ? `<td class="carry-cell"><input type="text" maxlength="1" id="mul_q${i}_${rowName}_${c}" class="${cls}" data-q="${i}" data-row="${rowName}" data-col="${c}" onfocus="this.select()" oninput="onMulCellInput(this)" onkeydown="onMulCellKeydown(this, event)"></td>`
           : `<td class="carry-cell"></td>`).join('')}</tr>`;
         // 12단계(세 자리 × 두 자리)는 곱을 두 번 하므로 보조칸도 곱마다 한 줄: 위 파랑 = 십의 자리 곱(× 몇십), 아래 분홍 = 일의 자리 곱(× 몇)
-        if (lv === 12) html += carryRow('carry2', 'carry-input carry-b', `mul_q${i}_auxrow2`);
+        if (lv === 12) html += carryRow('carry2', 'carry-input carry-b', `mul_q${i}_auxrow2`, 1);
         html += carryRow('carry', 'carry-input', `mul_q${i}_auxrow`);
         html += `<tr>${[...strN1].map(c => `<td style="${c === ' ' ? 'border: none;' : ''}">${c.trim()}</td>`).join('')}</tr>`;
         html += `<tr>${arrN2.map((c, idx) => { let style = c === ' ' ? 'border: none;' : ''; if (idx >= startCol) style += ' border-bottom: 2px solid #000;'; return `<td style="${style}">${c.trim()}</td>`; }).join('')}</tr>`;
@@ -1563,9 +1564,9 @@ function createMulProblem(levelText, forcedParam) {
       const lvNow = parseInt(document.getElementById('mul-subLevel').value, 10);
       if (lvNow === 12 && (p1Cells.length > 0 || p2Cells.length > 0)) {
         // 12단계: 일의 자리 곱(분홍 보조칸과 함께) → 십의 자리 곱(파랑 보조칸과 함께, 일의 자리 0 먼저) → 두 곱 더하기
-        //   예) 642×23 (보조칸을 켰을 때): [분홍·없음] 6 → [분홍 1] 2 → 9 → 1 / 0 → [파랑·없음] 4 → [파랑·없음] 8 → 2 → 1 / 합
+        //   예) 758×73 (보조칸을 켰을 때): [분홍 2] 4 → [분홍 1] 7 → 2 → 2 / 0 → [파랑 5, 7 위] 6 → [파랑 4, 7 왼쪽] 0 → 3 → 5 / 합
         //   (보조칸을 끄면 답 칸만: 6 2 9 1 / 0 4 8 2 1 / 합)
-        seq.push(...withCarry(p1Cells, carryCells, 0), ...withCarry(p2Cells, carry2Cells, 1), ...totalCells);
+        seq.push(...withCarry(p1Cells, carryCells, 0), ...withCarry(p2Cells, carry2Cells, 0), ...totalCells);   // 두 줄 모두 '받아올림칸 = 답 칸의 한 열 왼쪽(더해질 자리)'
       } else if (p1Cells.length > 0 || p2Cells.length > 0) {
         // 부분곱(p1,p2) 형식: 받아올림 → 일의자리곱 → 십의자리곱 → 합계 순서
         seq.push(...carryCells, ...p1Cells, ...p2Cells, ...totalCells);
