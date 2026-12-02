@@ -77,6 +77,9 @@
     .divw-in { width: 36px; height: 22px; border: 1px solid #94a3b8; border-radius: 4px; text-align: center; font-size: 13px; font-weight: bold; padding: 0; background: #fff; color: #1d4ed8; }
     .divw-in.d1 { width: 20px; }
     .divw-in:focus { outline: none; border: 2px solid #be185d; background: #fdf2f8; }
+    /* 풀이 칸 계산 확인: 학생이 쓴 수로 다시 계산해서 맞으면 녹색, 틀리면 빨강 (채점과는 무관) */
+    .divw-in.ok, .divw-in.ok:focus { border: 2px solid #16a34a; background: #f0fdf4; }
+    .divw-in.bad, .divw-in.bad:focus { border: 2px solid #dc2626; background: #fef2f2; }
     .divw-mirror { display: inline-block; min-width: 30px; text-align: center; color: #1d4ed8; border-bottom: 1px dotted #94a3b8; }
     .div-aux-btn { font: inherit; font-size: 11px; font-weight: normal; margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1px dashed #fda4af; background: #fff; color: #e11d48; cursor: pointer; }
     .div-aux-btn.on { border-style: solid; background: #fff1f2; font-weight: bold; }
@@ -2342,24 +2345,27 @@ function getNextElHorizontal(info, action) {
 function buildDivWork(i, p, lv) {
     let k = 0;
     const box = (d1, extra = '') => `<input type="text" inputmode="numeric" autocomplete="off" class="divw-in${d1 ? ' d1' : ''}" id="divw_q${i}_${k++}" data-max="${d1 ? 1 : 3}" ${extra} oninput="onDivwInput(this)" onkeydown="onDivwKeydown(this, event)">`;
-    const row = (inner) => `<div class="divw-row">${inner}</div>`;
+    // 줄마다 계산 종류를 적어 둠 → 학생이 쓴 수로 다시 계산해 결과 칸 테두리를 녹색/빨강으로 (divwCheck)
+    //   mul: a × b(×scale) = r · sub: a − b = r (a는 고정 수 또는 다른 칸 값 afrom) · add: a + b = r
+    const row = (inner, meta = '') => `<div class="divw-row" ${meta}>${inner}</div>`;
+    const B = (d1, more = '') => box(d1, `data-role="b" ${more}`), R = (more = '') => box(false, `data-role="r" ${more}`);
     const D = p.divisor, N = p.dividend;
     let h = `<div class="divw">`;
     if (lv >= 12) {
         h += `<div class="divw-h">① 몫의 십의 자리 어림</div>`;
-        for (let t = 0; t < 1; t++) h += row(`${D} × ${box(true)}0 = ${box(false)}`);
+        h += row(`${D} × ${B(true)}0 = ${R()}`, `data-op="mul" data-a="${D}" data-scale="10"`);
         h += `<div class="divw-h">② 덜어내기</div>`;
-        h += row(`${N} − ${box(false)} = ${box(false, `data-mirror="divw_m${i}"`)}`);
+        h += row(`${N} − ${B(false)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}"`);
         h += `<div class="divw-h">③ 몫의 일의 자리 찾기</div>`;
-        for (let t = 0; t < 1; t++) h += row(`${D} × ${box(true)} = ${box(false)}`);
+        h += row(`${D} × ${B(true)} = ${R()}`, `data-op="mul" data-a="${D}" data-scale="1"`);
         h += `<div class="divw-h">④ 나머지와 몫</div>`;
-        h += row(`<span class="divw-mirror" id="divw_m${i}">&nbsp;</span> − ${box(false)} = ${box(false)}`);
-        h += row(`몫 ${box(false)} + ${box(true)} = ${box(false)}`);
+        h += row(`<span class="divw-mirror" id="divw_m${i}">&nbsp;</span> − ${B(false)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}"`);
+        h += row(`몫 ${box(false, 'data-role="a"')} + ${B(true)} = ${R()}`, `data-op="add"`);
     } else {
         h += `<div class="divw-h">① 몫 찾기</div>`;
-        for (let t = 0; t < 1; t++) h += row(`${D} × ${box(true)} = ${box(false)}`);
+        h += row(`${D} × ${B(true)} = ${R()}`, `data-op="mul" data-a="${D}" data-scale="1"`);
         h += `<div class="divw-h">② 나머지</div>`;
-        h += row(`${N} − ${box(false)} = ${box(false)}`);
+        h += row(`${N} − ${B(false)} = ${R()}`, `data-op="sub" data-a="${N}"`);
     }
     return h + `</div>`;
 }
@@ -2367,8 +2373,30 @@ function divwCells(el) { return [...el.closest('.divw').querySelectorAll('.divw-
 function onDivwInput(el) {
     el.value = el.value.replace(/[^0-9]/g, '').slice(0, Number(el.dataset.max) || 3);
     if (!divTimerStarted && el.value.length > 0) { startDivTimer(); divTimerStarted = true; }
-    if (el.dataset.mirror) { const m = document.getElementById(el.dataset.mirror); if (m) m.innerHTML = el.value || '&nbsp;'; }
+    if (el.dataset.mirror) {
+        const m = document.getElementById(el.dataset.mirror); if (m) m.innerHTML = el.value || '&nbsp;';
+        document.querySelectorAll(`.divw-row[data-afrom="${el.dataset.mirror}"]`).forEach(divwCheck);   // ④ 줄도 다시 확인
+    }
+    divwCheck(el.closest('.divw-row'));
     if (el.dataset.max === '1' && el.value.length === 1) divwMove(el, 1);   // 한 자리 칸은 쓰면 바로 다음 칸
+}
+// 풀이 칸 한 줄 확인: 학생이 쓴 수로 계산한 값과 결과 칸을 비교 (몫이 맞는지가 아니라 계산이 맞는지)
+//   맞으면 녹색, 결과 칸 자릿수가 다 찼는데 다르면 빨강, 아직 쓰는 중이거나 빈칸이 있으면 색 없음
+function divwCheck(row) {
+    if (!row || !row.dataset.op) return;
+    const get = (role) => { const e = row.querySelector(`[data-role="${role}"]`); return e && e.value !== '' ? Number(e.value) : null; };
+    const rEl = row.querySelector('[data-role="r"]');
+    if (!rEl) return;
+    rEl.classList.remove('ok', 'bad');
+    let a = row.dataset.afrom ? Number((document.getElementById(row.dataset.afrom) || {}).textContent) : (row.dataset.op === 'add' ? get('a') : Number(row.dataset.a));
+    if (row.dataset.afrom && !(document.getElementById(row.dataset.afrom) || {}).textContent.trim()) a = null;
+    const b = get('b');
+    if (a === null || b === null || isNaN(a) || rEl.value === '') return;
+    const op = row.dataset.op;
+    const exp = op === 'mul' ? a * b * Number(row.dataset.scale || 1) : op === 'sub' ? a - b : a + b;
+    const r = Number(rEl.value);
+    if (r === exp) rEl.classList.add('ok');
+    else if (exp < 0 || rEl.value.length >= String(exp).length) rEl.classList.add('bad');
 }
 function onDivwKeydown(el, e) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); divwMove(el, 1); }
