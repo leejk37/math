@@ -179,6 +179,24 @@
   .wki .ln .in, .wki .ln .tile { min-width: 15px; padding: 0 3px; }
   .wki .tile { min-width: 17px; padding: 1px 4px; border: 1px solid #d0d5dd; border-radius: 5px; background: #fff; color: var(--ink); text-align: center; }
   .wkh small { font-weight: 500; color: var(--sub); margin-left: 6px; }
+  .wkback { font-size: 12px; padding: 2px 8px; margin-left: 6px; }
+  /* 기록 창 표: 줄을 누르면 그때의 풀이 과정 */
+  .feed tr[data-aid] { cursor: pointer; }
+  .feed tr[data-aid]:hover td { background: #f5faff; }
+  .feed tr[data-aid]:not(.haswk) { cursor: default; }
+  .feed tr[data-aid]:not(.haswk):hover td { background: transparent; }
+  .feed tr.sel td { background: #eff8ff !important; box-shadow: inset 0 1px 0 #84caff, inset 0 -1px 0 #84caff; }
+  .feed tr.sel td:first-child { box-shadow: inset 3px 0 0 #2e90fa, inset 0 1px 0 #84caff, inset 0 -1px 0 #84caff; }
+  .feed .wkic { font-size: 11px; opacity: .7; }
+  /* 🔎 원인 오류 집계 */
+  .errsum { border: 1px solid var(--line); border-radius: 8px; background: #fcfcfd; padding: 6px 10px; margin-bottom: 10px; }
+  .es-h { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+  .es-h small { font-weight: 500; color: var(--sub); margin-left: 4px; }
+  .es-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; padding: 2px 0; }
+  .es-row small { color: var(--sub); }
+  .es-t { background: #f2f4f7; border-radius: 10px; padding: 0 8px; font-weight: 600; }
+  .es-t.top { background: #fee4e2; color: #b42318; }
+  .es-ok { color: #067647; font-weight: 600; }
   .wkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 6px; }
   .wkc { border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px 6px; background: #fbfcfe; }
   .wkc.bad { border-color: #fda29b; background: #fffbfa; }
@@ -362,6 +380,7 @@ let watch = [];         // 📌 나란히 보기 중인 학생 번호 (최대 WA
 const WATCH_MAX = 6;
 let watchFull = false;   // 나란히 보기를 화면 가득 (3×2)
 let openNum = null;       // 학생 기록 창을 연 학생 번호 (풀이 과정 실시간 갱신용)
+let openSel = null;       // 기록 창 표에서 고른 제출(id). null이면 가장 최근 풀이를 보여 줌
 let helpData = {};        // { 번호: { pushId: 도움요청 } }
 let helpSeen = null;      // 알림음용: 이미 본 요청 id
 let data = {};            // { 번호: { pushId: 기록 } }
@@ -485,7 +504,7 @@ function subscribe() {
     workData = snap.val() || {};
     render();
     const box = $('wkBox');
-    if (box && openNum && $('dim').classList.contains('show')) box.innerHTML = workHtml(openNum);
+    if (box && openNum && $('dim').classList.contains('show')) renderWkBox();
     renderWatch();
   }, () => { workData = {}; });
   unsub = dbm.onValue(dbm.ref(db, path), (snap) => {
@@ -1007,8 +1026,8 @@ function drawSnap(g, errs, rk) {
   }
   return '';
 }
-function workHtml(num, compact) {
-  const w = latestWork(num);
+function workHtml(num, compact, picked) {
+  const w = picked || latestWork(num);
   if (!w) return compact ? '<div class="wcol-none">아직 풀이가 없습니다.</div>' : '';
   const ps = Object.entries(w.p || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
   const cards = ps.map(([q, pr]) => {
@@ -1019,28 +1038,92 @@ function workHtml(num, compact) {
     const showX = !(g && g.t === 2);
     return `<div class="wkc${pr.r ? ' bad' : ''}"><div class="wkt">문제 ${Number(q) + 1} ${showX ? `<span>${esc(pr.x || '')}</span>` : ''}${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
   }).join('');
-  const after = laterAttempt(num, w);
+  const after = picked ? null : laterAttempt(num, w);
   const state = w.done ? '제출함' : after ? '제출 안 하고 그만둠' : '풀이 중';
   const afterNote = after ? `<p class="wknote" style="color:#b54708">이 풀이는 제출하지 않았고, 그 뒤 ${clock(after.at)}에 ${esc(after.op)} ${esc(shortLevel(after.level))}을(를) 제출했습니다.
     그 제출의 풀이 과정이 오지 않았다면 학생 화면이 새 버전으로 바뀌기 전의 화면입니다(학생 화면 새로고침).</p>` : '';
-  return `<div class="wkh">✏️ 풀이 과정<small>${esc(w.op)} · ${esc(shortLevel(w.level))} · ${state} · ${ago(w.at)}</small></div>${afterNote}
+  const when = picked ? clock(w.at) : ago(w.at);
+  const back = picked ? ' <button class="wkback" onclick="pickAttempt(null)" title="가장 최근 풀이(실시간)로 돌아갑니다">↩ 지금 풀이</button>' : '';
+  return `<div class="wkh">✏️ 풀이 과정<small>${esc(w.op)} · ${esc(shortLevel(w.level))} · ${state} · ${when}</small>${back}</div>${afterNote}
     <div class="wkgrid">${cards}</div>${compact ? '' : `
     <p class="wknote">파란 글자 = 학생이 쓴 칸 · 연한 빨강 = 틀린 칸 · 진한 빨강 = 처음 틀린 곳(원인 오류). 쓰고 있는 줄은 다 쓸 때까지 판정하지 않습니다.</p>`}`;
 }
 
+// 제출 기록(live/) 한 줄과 짝이 되는 풀이(work/) 찾기: 같은 영역·단계, 제출을 마친 풀이 중 시각이 가장 가까운 것 (3분 안)
+function workOfAttempt(num, r) {
+  let best = null, gap = 3 * 60000;
+  Object.values(workData[num] || {}).forEach((w) => {
+    if (!w || !w.done || typeof w.at !== 'number' || w.op !== r.op || w.level !== r.level) return;
+    const d = Math.abs(w.at - r.at);
+    if (d <= gap) { gap = d; best = w; }
+  });
+  return best;
+}
+// 🔎 원인 오류 집계: 그날 제출을 마친 풀이에서 문항마다 '처음 틀린 곳(원인 오류)'을 영역·단계별로 셈
+function errSummaryHtml(num) {
+  const groups = {};
+  Object.values(workData[num] || {}).forEach((w) => {
+    if (!w || !w.done || typeof w.at !== 'number' || w.at < resetAt) return;
+    const key = `${w.op} ${shortLevel(w.level)}`;
+    const g = groups[key] || (groups[key] = { key, n: 0, bad: 0, total: 0, cnt: {}, at: 0 });
+    g.n++; g.at = Math.max(g.at, w.at);
+    Object.values(w.p || {}).forEach((pr) => {
+      if (!pr) return;
+      g.total++;
+      if (pr.r) { g.bad++; g.cnt[pr.r] = (g.cnt[pr.r] || 0) + 1; }
+    });
+  });
+  const list = Object.values(groups).sort((a, b) => b.at - a.at);
+  if (!list.length) return '';
+  const rows = list.map((g) => {
+    const c = Object.entries(g.cnt).sort((a, b) => b[1] - a[1]);
+    const top = c.length ? c[0][1] : 0;
+    const parts = c.length
+      ? c.map(([t, k]) => `<span class="es-t${k === top && k >= 2 ? ' top' : ''}">${esc(t)} ${k}</span>`).join('')
+      : '<span class="es-ok">원인 오류 없음</span>';
+    return `<div class="es-row"><b>${esc(g.key)}</b><small>${g.n}회 · 원인 오류가 있는 문항 ${g.bad}개</small>${parts}</div>`;
+  }).join('');
+  return `<div class="errsum"><div class="es-h">🔎 원인 오류 집계 <small>오늘 제출한 풀이 · 문항마다 처음 틀린 곳만 셈 · 2번 이상 가장 많은 유형은 빨강</small></div>${rows}</div>`;
+}
+function renderWkBox() {
+  const box = $('wkBox'), sum = $('errSum');
+  if (sum) sum.innerHTML = errSummaryHtml(openNum);
+  if (!box) return;
+  const r = openSel ? attemptsOf(openNum).find((x) => x.id === openSel) : null;
+  if (openSel && !r) openSel = null;
+  if (r) {
+    const w = workOfAttempt(openNum, r);
+    box.innerHTML = w ? workHtml(openNum, false, w)
+      : `<div class="wkh">✏️ 풀이 과정<small>${esc(r.op)} · ${esc(shortLevel(r.level))} · ${clock(r.at)}</small> <button class="wkback" onclick="pickAttempt(null)">↩ 지금 풀이</button></div>
+        <p class="wknote">이 제출은 풀이 기록이 없습니다. (풀이 기록은 나눗셈·곱셈·덧셈·뺄셈 세로셈만 남고, 학생 화면을 새로고침하기 전 화면으로 푼 것도 남지 않습니다.)</p>`;
+  } else {
+    box.innerHTML = workHtml(openNum);
+  }
+  document.querySelectorAll('#modal tr[data-aid]').forEach((tr) => tr.classList.toggle('sel', tr.dataset.aid === openSel));
+}
+function pickAttempt(id) {
+  openSel = (id && id !== openSel) ? id : null;   // 같은 줄을 다시 누르면 가장 최근 풀이로
+  renderWkBox();
+  if (openSel) $('wkBox').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+window.pickAttempt = pickAttempt;   // 창 안 [↩ 지금 풀이] 단추(onclick)에서 부름 (module 스크립트라 전역에 걸어 둠)
+
 function openStudent(num, name) {
   const list = attemptsOf(num).slice().reverse();
   const avgs = classAvgSec();
-  openNum = num;
+  openNum = num; openSel = null;
   const pinned = watch.includes(num);
   $('modal').innerHTML = `<h3>${esc(num)}번 ${esc(name)} <small style="color:var(--sub);font-weight:500">${esc($('day').value)} · ${list.length}회</small>
     <button id="pinBtn" style="float:right;font-size:13px" title="이 학생의 풀이를 화면 아래에 띄워 두고 다른 학생과 나란히 봅니다 (최대 ${WATCH_MAX}명). 카드를 Shift·Ctrl과 함께 눌러도 됩니다.">${pinned ? '📌 나란히 보기에서 빼기' : '📌 나란히 보기'}</button></h3>
-    <div id="wkBox">${workHtml(num)}</div>
+    <div id="errSum"></div>
+    <div id="wkBox"></div>
     <table class="feed"><thead><tr><th>시각</th><th>영역·단계</th><th>정답/문항</th><th>걸린 시간 <small style="font-weight:500">· 반평균 · 격차</small></th></tr></thead><tbody>
-    ${list.map((r) => `<tr><td>${clock(r.at)}</td><td title="${esc(r.level)}"><div class="two">${esc(r.op)}<small>${esc(shortLevel(r.level))}</small></div></td>
+    ${list.map((r) => `<tr data-aid="${esc(r.id)}" class="${workOfAttempt(num, r) ? 'haswk' : ''}" title="${workOfAttempt(num, r) ? '누르면 이때의 풀이 과정을 위에 보여 줍니다' : '이 제출은 풀이 기록이 없습니다'}"><td>${clock(r.at)}${workOfAttempt(num, r) ? ' <span class="wkic">✏️</span>' : ''}</td><td title="${esc(r.level)}"><div class="two">${esc(r.op)}<small>${esc(shortLevel(r.level))}</small></div></td>
       <td title="점수 ${r.score}">${marksTwo(r)}</td><td>${timeVsAvg(r, avgs)}</td></tr>`).join('')}
     </tbody></table><div class="foot"><button onclick="document.getElementById('dim').classList.remove('show')">닫기</button></div>`;
   $('pinBtn').onclick = () => { toggleWatch(num); $('dim').classList.remove('show'); };
+  $('modal').querySelectorAll('tr[data-aid]').forEach((tr) => { tr.onclick = () => pickAttempt(tr.dataset.aid); });
+  renderWkBox();
   $('dim').classList.add('show');
 }
 
