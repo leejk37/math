@@ -94,6 +94,13 @@
   /* 구구단·100칸 카드의 반 평균 / 내 평균 줄 */
   .card .avg { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--sub); margin-top: 4px; }
   .card .avg b { color: var(--ink); }
+  /* 단계 진단 카드 오른쪽 위: 그 단계 반평균 (점수 / 시간 두 줄) */
+  .card .hd { display: flex; align-items: flex-start; gap: 6px; }
+  .card .hd > .hdl { flex: 1 1 auto; min-width: 0; }
+  .card .cavg { flex: 0 0 auto; text-align: right; font-size: 11px; line-height: 1.3; color: var(--sub); white-space: nowrap; }
+  .card .cavg b { color: var(--ink); font-size: 13px; }
+  body.fs .card .cavg { font-size: .85em; }
+  body.fs .card .cavg b { font-size: 1.15em; }
   .rankline { font-size: 13px; padding: 6px 0 4px; border-top: 1px dashed var(--line); }
   .m.O { background: var(--o); } .m.X { background: var(--x); } .m.S { background: #d99a12; }
   /* 구구단: 표시 아래에 문항별 걸린 시간 */
@@ -572,6 +579,26 @@ function renderNowStats(nums, nameOf, all) {
     notYet.map((n) => n + '번' + (nameOf(n) ? ' ' + nameOf(n) : '')).join(', '));
 }
 
+// 단계 진단(100칸·구구단 밖) 카드의 반평균: 같은 영역·단계를 푼 학생마다 가장 최근 기록 1개씩의 점수·시간 평균
+function stageClassAvg(nums) {
+  const latest = {};   // 영역|단계 -> { 번호: 기록 }
+  nums.forEach((n) => attemptsOf(n).forEach((r) => {
+    if (r.op === '100칸 계산' || r.op === '구구단') return;
+    const k = r.op + '|' + shortLevel(r.level);
+    (latest[k] || (latest[k] = {}))[n] = r;   // 시간 순이라 마지막(최근) 기록이 남음
+  }));
+  const out = {};
+  Object.entries(latest).forEach(([k, m]) => {
+    const v = Object.values(m);
+    out[k] = { n: v.length, score: v.reduce((a, r) => a + (Number(r.score) || 0), 0) / v.length, sec: v.reduce((a, r) => a + (Number(r.sec) || 0), 0) / v.length };
+  });
+  return out;
+}
+function stageAvgTag(r, stAvgs) {
+  const a = stAvgs[r.op + '|' + shortLevel(r.level)];
+  if (!a) return '';
+  return `<div class="cavg" title="${esc(r.op + ' ' + shortLevel(r.level))}을(를) 푼 반 ${a.n}명(학생마다 최근 기록)의 평균">반평균 <b>${Math.round(a.score)}</b>점<br>⏱ <b>${mmss(Math.round(a.sec))}</b></div>`;
+}
 function guClassAvg(nums) {
   const xs = nums.map((n) => attemptsOf(n)).filter((l) => l.some((r) => r.op === '구구단')).map(guSummary);
   return xs.length ? { n: xs.length, score: xs.reduce((a, x) => a + x.score, 0) / xs.length, sec: xs.reduce((a, x) => a + x.sec, 0) / xs.length } : null;
@@ -650,6 +677,7 @@ function render() {
   const all = [];
   const ranks = hundredRanks(nums);
   const guClass = guClassAvg(nums);
+  const stAvgs = stageClassAvg(nums);
   const html = nums.map((n) => {
     const list = attemptsOf(n);
     attempts += list.length;
@@ -672,8 +700,8 @@ function render() {
       ${r.op === '100칸 계산' || r.gu
         // 100칸·구구단: 계산 이름을 첫째 줄 번호 왼쪽에 작게 (아래 정보가 카드 안에 다 들어가도록)
         ? `<div class="top"><span class="lvs" title="${esc(r.op + ' ' + r.level)}">${esc(shortLevel(r.level))}</span><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>`
-        : `<div class="top"><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>
-           <div class="lv" title="${esc(r.op + ' ' + r.level)}">${esc(r.op)} · ${esc(shortLevel(r.level))}</div>`}
+        : `<div class="hd"><div class="hdl"><div class="top"><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>
+           <div class="lv" title="${esc(r.op + ' ' + r.level)}">${esc(r.op)} · ${esc(shortLevel(r.level))}</div></div>${stageAvgTag(r, stAvgs)}</div>`}
       <div class="score" style="color:${colorOf(r.score)}">${r.score}${rankBadge(ranks, r, n)}</div>
       <div class="marks">${r.gu ? r.gu : marks(r.results, r)}</div>
       ${avgLine(r, list, ranks, guClass)}
