@@ -58,6 +58,8 @@
   }
 
   function listen() {
+    // 진단시스템 화면(index.html) 안의 iframe(분수·소수 페이지)이면 바깥 화면이 이미 듣고 있으므로 말풍선을 두 번 띄우지 않음
+    try { if (window.parent !== window && window.parent.__msgJs) return; } catch (e) { /* 다른 주소의 부모 → 직접 들음 */ }
     var c = window.liveConnect && window.liveConnect();
     if (!c) return;   // Firebase 설정 없음
     c.then(function (fb) {
