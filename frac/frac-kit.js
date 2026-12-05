@@ -64,14 +64,21 @@
     work.cards.forEach(function (c) { els.push(c); Array.prototype.push.apply(els, c.querySelectorAll('*')); });
     var saved = els.map(function (e) { return e.getAttribute('style'); });
     var ins = els.filter(isText);
+    var col = function (str) {   // 칠한 색 → 맞음 true / 틀림 false / 칠하지 않음 null
+      var b = String(str || '').toLowerCase().replace(/\s/g, '');
+      return /rgb\(34,197,94\)|#22c55e/.test(b) ? true : /rgb\(239,68,68\)|#ef4444/.test(b) ? false : null;
+    };
+    var one = els.filter(function (e) { return e.classList && e.classList.contains('choice-group'); });
+    var many = els.filter(function (e) { return e.classList && e.classList.contains('multi-group'); });
     try {
       ins.forEach(function (e) { e.style.borderColor = ''; });
+      one.forEach(function (g) { var b = g.querySelector('.choice-btn.selected'); if (b) b.style.borderColor = ''; });
+      many.forEach(function (g) { g.style.outline = ''; });
       gradeFn();
-      ins.forEach(function (e) {
-        var b = (e.style.borderColor || '').toLowerCase().replace(/\s/g, '');
-        if (b === 'rgb(34,197,94)' || b === '#22c55e') res.set(e, true);
-        else if (b === 'rgb(239,68,68)' || b === '#ef4444') res.set(e, false);
-      });
+      ins.forEach(function (e) { var v = col(e.style.borderColor); if (v != null) res.set(e, v); });
+      // 고르기(하나): 고른 단추의 테두리 색 · 여러 개 고르기: 묶음 테두리 색 (고르지 않은 묶음은 판정하지 않음)
+      one.forEach(function (g) { var b = g.querySelector('.choice-btn.selected'), v = b && col(b.style.borderColor); if (b && v != null) res.set(g, v); });
+      many.forEach(function (g) { var v = col(g.style.outline); if (g.querySelector('.choice-btn.selected') && v != null) res.set(g, v); });
     } catch (x) { if (window.console) console.warn('풀이 진단 실패:', x && x.message); }
     finally { els.forEach(function (e, i) { if (saved[i] == null) e.removeAttribute('style'); else e.setAttribute('style', saved[i]); }); }
     return res;
@@ -88,6 +95,7 @@
       return '분자';   // 분모가 아니면 분자 (분자 칸에 따로 이름이 없는 4215·4216 포함)
     }
     if (el.closest('.mixed-frac, .mixed, .whole') || /whole/.test(cn)) return '자연수';   // 대분수의 자연수 부분
+    if (el.classList.contains('choice-group') || el.classList.contains('multi-group')) return '고르기';
     if (/dec/.test(cn) || el.dataset.kind === 'dec' || el.dataset.kind === 'exact') return '소수';
     return '답';
   }
@@ -106,7 +114,7 @@
     var cards = workCards();
     if (!cards.length) return false;
     work = { cards: cards, ids: {}, cnt: {} };
-    cards.forEach(function (c) { c.querySelectorAll('input').forEach(workKey); });
+    cards.forEach(function (c) { c.querySelectorAll('input, .choice-btn').forEach(workKey); });
     var s = session;
     window.MathWork.start({
       op: String(s.operation || '분수'), level: String(s.level || ''), n: Math.min(cards.length, 20), frac: true,
@@ -128,14 +136,22 @@
       },
       // 실시간 채점: 쓴 칸을 계산 순서(화면 순서)대로 판정, 처음 틀린 칸이 원인 오류
       prepare: function () { marks = dryMarks(); },
+      // 글자 칸과 고르기 묶음을 화면 순서대로. 고르기 묶음은 '고른 단추'를 칸처럼 다룸(안 골랐으면 빈 칸)
       cells: function (q) {
         var c = work.cards[q];
-        return c ? Array.prototype.filter.call(c.querySelectorAll('input'), function (el) { return isText(el) && workKey(el); }) : [];
+        if (!c) return [];
+        return Array.prototype.map.call(c.querySelectorAll('input, .choice-group, .multi-group'), function (el) {
+          if (el.tagName === 'INPUT') return isText(el) && workKey(el) ? el : null;
+          var sel = el.querySelector('.choice-btn.selected');
+          if (sel) workKey(sel);
+          return { id: sel ? sel.id : '', value: sel ? '✔' : '', maxLength: 0, grp: el };
+        }).filter(Boolean);
       },
       judge: function (el) {
-        if (!marks.has(el)) return null;
-        var ok = marks.get(el);
-        return { ok: ok, type: ok ? '' : cellType(el) };
+        var g = el.grp || el;
+        if (!marks.has(g)) return null;
+        var ok = marks.get(g);
+        return { ok: ok, type: ok ? '' : cellType(g) };
       }
     });
     return true;

@@ -75,7 +75,7 @@
         if (n.nodeType !== 1) return;
         if (fr) {
           if (n.matches('.quiz-number, .hint-btn, .hint-box, .fk-hidden')) return;
-          if (n.matches('.choice-btn')) { if (n.classList.contains('selected')) toks.push([n.textContent.trim(), 4, '']); return; }
+          if (n.matches('.choice-btn')) { if (n.classList.contains('selected')) toks.push([n.textContent.trim(), 4, keyOf(n.id) || '']); return; }
           if (n.tagName === 'svg' || n.tagName === 'SVG' || n.tagName === 'CANVAS') { toks.push(['🖼']); return; }
           if (n.tagName === 'INPUT' && (n.type === 'radio' || n.type === 'checkbox')) { if (n.checked) toks.push(['✔', 64]); return; }
           if (n.getClientRects && !n.getClientRects().length && n.tagName !== 'INPUT') return;   // 숨긴 것
