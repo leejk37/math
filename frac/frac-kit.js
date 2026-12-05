@@ -43,7 +43,8 @@
 
   // ✏️ 풀이 과정 실시간 보기(../mathwork.js)를 진단 모드에서만 불러옴 (2026-12-05)
   //  학생이 칸에 쓰거나 고르기 단추를 누를 때마다 그 문제 카드 모양을 현황판(live.html)으로 보냄.
-  //  원인 오류 진단은 아직 없음(칸 모양만). 실패해도 문제 풀이·채점·저장에는 영향이 없음.
+  //  칸마다 맞음/틀림도 실시간으로 판정함(2026-12-05): 페이지의 채점 함수를 '연습 삼아' 돌려
+  //  칸에 칠해지는 초록/빨강을 읽고 화면 색은 곧바로 되돌림. 실패해도 문제 풀이·채점·저장에는 영향이 없음.
   if (session) (function () {
     if (window.MathWork) return;
     var me = document.currentScript;
@@ -52,6 +53,44 @@
     document.head.appendChild(sc);
   })();
   var work = null;   // { cards, ids: { 칸 id: [문항, 칸 이름] } }
+  var gradeFn = null, marks = new Map();   // 페이지 채점 함수, 칸마다 맞음(true)/틀림(false)
+  function isText(el) { return el.tagName === 'INPUT' && el.type !== 'radio' && el.type !== 'checkbox'; }
+  // 채점 함수를 돌려 칸 테두리가 초록(#22c55e)인지 빨강(#ef4444)인지 읽은 뒤, 카드 안 모든 요소의 style을 원래대로 되돌림
+  // (칠하지 않는 칸 — 숨긴 칸, 비워 둔 받아올림 칸 — 은 판정하지 않음)
+  function dryMarks() {
+    var res = new Map();
+    if (!gradeFn || !work) return res;
+    var els = [];
+    work.cards.forEach(function (c) { els.push(c); Array.prototype.push.apply(els, c.querySelectorAll('*')); });
+    var saved = els.map(function (e) { return e.getAttribute('style'); });
+    var ins = els.filter(isText);
+    try {
+      ins.forEach(function (e) { e.style.borderColor = ''; });
+      gradeFn();
+      ins.forEach(function (e) {
+        var b = (e.style.borderColor || '').toLowerCase().replace(/\s/g, '');
+        if (b === 'rgb(34,197,94)' || b === '#22c55e') res.set(e, true);
+        else if (b === 'rgb(239,68,68)' || b === '#ef4444') res.set(e, false);
+      });
+    } catch (x) { if (window.console) console.warn('풀이 진단 실패:', x && x.message); }
+    finally { els.forEach(function (e, i) { if (saved[i] == null) e.removeAttribute('style'); else e.setAttribute('style', saved[i]); }); }
+    return res;
+  }
+  // 틀린 칸의 오류 이름 (원인 오류 집계에 쓰임)
+  function cellType(el) {
+    var cn = String(el.className || '');
+    if (el.dataset.kind === 'carry' || /carry/.test(cn)) return '받아올림';
+    if (/borrow/.test(cn)) return '받아내림';
+    var f = el.closest('.fraction, .fi, .frac-part');
+    if (f && window.MathWork) {
+      var pr = window.MathWork.fracParts(f);
+      if (pr[1] && pr[1].contains(el)) return '분모';
+      return '분자';   // 분모가 아니면 분자 (분자 칸에 따로 이름이 없는 4215·4216 포함)
+    }
+    if (el.closest('.mixed-frac, .mixed, .whole') || /whole/.test(cn)) return '자연수';   // 대분수의 자연수 부분
+    if (/dec/.test(cn) || el.dataset.kind === 'dec' || el.dataset.kind === 'exact') return '소수';
+    return '답';
+  }
   function workCards() { return Array.prototype.slice.call(document.querySelectorAll('.quiz-card')); }
   function workKey(el) {   // 칸마다 문항 번호와 이름(i0, i1 …)을 붙임. id가 없으면 fk_q문항_i번호로 붙임
     if (!work) return null;
@@ -86,6 +125,17 @@
           f.replaceWith(' ' + (pr[0] ? pr[0].textContent.trim() : '') + '/' + (pr[1] ? pr[1].textContent.trim() : '') + ' ');
         });
         return cl.textContent.replace(/\s+/g, ' ').trim().slice(0, 40);
+      },
+      // 실시간 채점: 쓴 칸을 계산 순서(화면 순서)대로 판정, 처음 틀린 칸이 원인 오류
+      prepare: function () { marks = dryMarks(); },
+      cells: function (q) {
+        var c = work.cards[q];
+        return c ? Array.prototype.filter.call(c.querySelectorAll('input'), function (el) { return isText(el) && workKey(el); }) : [];
+      },
+      judge: function (el) {
+        if (!marks.has(el)) return null;
+        var ok = marks.get(el);
+        return { ok: ok, type: ok ? '' : cellType(el) };
       }
     });
     return true;
@@ -215,6 +265,7 @@
   // ---------- 초기화 ----------
   K.init = function (opts) {
     opts = opts || {};
+    if (!opts.activity && typeof opts.grade === 'function') gradeFn = opts.grade;
     var s = K.session;
 
     // 상단 막대
