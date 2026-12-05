@@ -212,6 +212,9 @@
   table.wkg td.err, .wki .in.err { background: #fee4e2; color: #b42318; }
   table.wkg td.root, .wki .in.root { background: #f04438; color: #fff; }
   .wki { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; min-height: 30px; }
+  .wki .fr { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; }
+  .wki .fr > span { display: flex; gap: 2px; justify-content: center; align-items: center; padding: 1px 2px; }
+  .wki .fr .fn { border-bottom: 2px solid #344054; }
   .wki .in { min-width: 17px; padding: 1px 4px; border: 1.5px solid #84caff; border-radius: 5px; color: #0e7ad1; background: #f5faff; text-align: center; }
   /* 📌 나란히 보기: 여러 학생의 풀이를 화면 아래에 함께 띄움 (최대 4명) */
   /* 가로 2칸 × 세로 3줄: 한 줄에 2명, 6명이면 3줄. '화면 가득'이면 모니터 전체를 가로 2 × 세로 3으로 나눔 */
@@ -1056,7 +1059,8 @@ function drawSnap(g, errs, rk) {
     // 줄 바꿈(128) 사이를 한 줄로 묶어, 식 한 줄이 중간에서 꺾이지 않게 함
     const lines = [[]];
     (g.toks || []).forEach((t) => { if (t[1] & 128) lines.push([]); else lines[lines.length - 1].push(t); });
-    const tok = (t) => (t[1] & 32) ? table(t[2])
+    const tok = (t) => (t[1] & 256) ? `<span class="fr"><span class="fn">${((t[2] || [])[0] || []).map(tok).join('') || '&nbsp;'}</span><span class="fd">${((t[2] || [])[1] || []).map(tok).join('') || '&nbsp;'}</span></span>`   // 분수 (분수·소수 페이지)
+      : (t[1] & 32) ? table(t[2])
       : (t[1] & 64) ? `<span class="tile">${esc(t[0])}</span>`
       : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
       : `<span>${esc(t[0])}</span>`;
@@ -1133,7 +1137,7 @@ function renderWkBox() {
     const w = workOfAttempt(openNum, r);
     box.innerHTML = w ? workHtml(openNum, false, w)
       : `<div class="wkh">✏️ 풀이 과정<small>${esc(r.op)} · ${esc(shortLevel(r.level))} · ${clock(r.at)}</small> <button class="wkback" onclick="pickAttempt(null)">↩ 지금 풀이</button></div>
-        <p class="wknote">이 제출은 풀이 기록이 없습니다. (풀이 기록은 나눗셈·곱셈·덧셈·뺄셈 세로셈만 남고, 학생 화면을 새로고침하기 전 화면으로 푼 것도 남지 않습니다.)</p>`;
+        <p class="wknote">이 제출은 풀이 기록이 없습니다. (풀이 기록은 사칙연산과 분수·소수(2026-12-05부터, 원인 오류 진단 없이 칸 모양만)에서 남고, 학생 화면을 새로고침하기 전 화면으로 푼 것은 남지 않습니다.)</p>`;
   } else {
     box.innerHTML = workHtml(openNum);
   }

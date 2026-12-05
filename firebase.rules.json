@@ -106,7 +106,7 @@
               "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
               "p": {
                 "$q": {
-                  ".validate": "$q.matches(/^[0-9]$/)",
+                  ".validate": "$q.matches(/^([0-9]|1[0-9])$/)",
                   "g": { ".validate": "newData.isString() && newData.val().length <= 6000" },
                   "x": { ".validate": "newData.isString() && newData.val().length <= 40" },
                   "e": { ".validate": "newData.isString() && newData.val().length <= 1000" },

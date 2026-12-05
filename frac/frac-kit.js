@@ -41,6 +41,67 @@
   var embedded = window.parent && window.parent !== window;
   var K = window.FracKit = { isDiagnostic: !!session, session: session, embedded: embedded };
 
+  // ✏️ 풀이 과정 실시간 보기(../mathwork.js)를 진단 모드에서만 불러옴 (2026-12-05)
+  //  학생이 칸에 쓰거나 고르기 단추를 누를 때마다 그 문제 카드 모양을 현황판(live.html)으로 보냄.
+  //  원인 오류 진단은 아직 없음(칸 모양만). 실패해도 문제 풀이·채점·저장에는 영향이 없음.
+  if (session) (function () {
+    if (window.MathWork) return;
+    var me = document.currentScript;
+    var sc = document.createElement('script');
+    sc.src = new URL('../mathwork.js', me ? me.src : location.href).href;
+    document.head.appendChild(sc);
+  })();
+  var work = null;   // { cards, ids: { 칸 id: [문항, 칸 이름] } }
+  function workCards() { return Array.prototype.slice.call(document.querySelectorAll('.quiz-card')); }
+  function workKey(el) {   // 칸마다 문항 번호와 이름(i0, i1 …)을 붙임. id가 없으면 fk_q문항_i번호로 붙임
+    if (!work) return null;
+    if (el.id && work.ids[el.id]) return work.ids[el.id];
+    var card = el.closest && el.closest('.quiz-card'), q = work.cards.indexOf(card);
+    if (q < 0) return null;
+    var n = (work.cnt[q] = (work.cnt[q] || 0) + 1) - 1;
+    if (!el.id) el.id = 'fk_q' + q + '_i' + n;
+    return (work.ids[el.id] = [q, 'i' + n]);
+  }
+  function workStart() {
+    if (work || !K.isDiagnostic || !window.MathWork || !window.liveConnect) return !!work;
+    var cards = workCards();
+    if (!cards.length) return false;
+    work = { cards: cards, ids: {}, cnt: {} };
+    cards.forEach(function (c) { c.querySelectorAll('input').forEach(workKey); });
+    var s = session;
+    window.MathWork.start({
+      op: String(s.operation || '분수'), level: String(s.level || ''), n: Math.min(cards.length, 20), frac: true,
+      stu: { grade: s.grade, classNum: s.classNum, num: s.studentNum },
+      cardId: function (q) { var c = work.cards[q]; if (c && !c.id) c.id = 'fk-card-' + q; return c ? c.id : ''; },
+      qOf: function (id) { var k = work.ids[id]; return k ? k[0] : null; },
+      keyOf: function (id) { var k = work.ids[id]; return k ? k[1] : ''; },
+      problemText: function (q) {
+        var c = work.cards[q];
+        if (!c) return '';
+        var cl = c.cloneNode(true);
+        cl.querySelectorAll('.quiz-number, .hint-btn, .hint-box, .help-bar, button, svg, script, style').forEach(function (x) { x.remove(); });
+        cl.querySelectorAll('input').forEach(function (x) { x.replaceWith(' □ '); });
+        Array.prototype.slice.call(cl.querySelectorAll('.fraction, .fi, .frac-part')).reverse().forEach(function (f) {   // 안쪽 분수부터
+          var pr = window.MathWork.fracParts(f);
+          f.replaceWith(' ' + (pr[0] ? pr[0].textContent.trim() : '') + '/' + (pr[1] ? pr[1].textContent.trim() : '') + ' ');
+        });
+        return cl.textContent.replace(/\s+/g, ' ').trim().slice(0, 40);
+      }
+    });
+    return true;
+  }
+  function workInput(e) {   // 칸 입력·고르기·그림 누르기 → 그 문항을 다시 보냄
+    if (submitted || !e.target || !e.target.closest || !workStart()) return;
+    var t = e.target;
+    if (t.tagName === 'INPUT' && t.type !== 'radio' && t.type !== 'checkbox') {   // 글자 칸은 input 때만
+      if (e.type === 'input' && workKey(t)) window.MathWork.input(t);
+      return;
+    }
+    if (e.type === 'input') return;
+    var card = t.closest('.quiz-card'), q = work.cards.indexOf(card);
+    if (q >= 0) setTimeout(function () { window.MathWork.touch(q); }, 0);   // 단추가 'selected'를 바꾼 뒤에 찍음
+  }
+
   // ---------- 공통 스타일 ----------
   var css = '' +
     '#fk-bar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:10px;' +
@@ -225,6 +286,12 @@
         }, true);
       });
 
+      if (K.isDiagnostic) {
+        document.addEventListener('input', workInput, true);
+        document.addEventListener('change', workInput, true);
+        document.addEventListener('click', workInput, true);
+      }
+
       checkBtn.onclick = function () {
         if (!K.isDiagnostic) {
           var r = opts.grade();
@@ -242,6 +309,8 @@
         submitted = true;
         clearInterval(timerId);
         var results = opts.grade();
+        // ✏️ 실시간 풀이를 '제출함'으로 닫음 (현황판 기록 창에서 이 제출의 풀이 과정을 볼 수 있게)
+        try { if (work && window.MathWork) window.MathWork.finish(results.map(function (r) { return r ? 'O' : 'X'; })); } catch (e) { /* 무시 */ }
         var methods = null;
         if (typeof opts.methods === 'function') { try { methods = opts.methods(); } catch (e) { methods = null; } }
         lockPage();

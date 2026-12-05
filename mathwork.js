@@ -41,32 +41,64 @@
     if (sl && sl.style.display === 'block') f |= 16;                                  // 빌려준 자리 사선
     return f;
   }
-  function tableRows(tbl, keyOf) {
+  function tableRows(tbl, keyOf, fr) {
     return Array.prototype.map.call(tbl.rows, function (tr) {
       return Array.prototype.map.call(tr.cells, function (td) {
         var f = cellFlags(td), inp = td.querySelector('input');
+        if (fr) {   // 분수·소수 세로셈(m423-common.js의 .vt): 가로 실선 = td.ln, 받아올림·받아내림 칸 = input.carry/.borrow
+          if (/\bln\b/.test(td.className || '')) f |= 1;
+          if (inp && /\b(carry|borrow)\b/.test(inp.className || '')) f |= 8;
+        }
         if (inp) return [inp.value, f | 4, keyOf(inp.id) || ''];
         return [td.textContent.replace(/\s+/g, ' ').trim(), f];
       });
     });
   }
-  function snapshot(card, keyOf) {
+  // fr: 분수·소수 페이지(frac-kit.js)에서 부를 때 true —
+  //   분수(.fraction)는 [ '', 256, [분자 toks, 분모 toks] ]로, 고른 단추(.choice-btn.selected)는 입력칸처럼,
+  //   고른 라디오는 ✔ 상자로, 그림(svg)은 🖼로, 화면에 안 보이는 것(힌트 상자 등)은 뺌, 식·문장 줄마다 줄 바꿈
+  var FR_BREAK = '.eq, .q-text, .q-small, .row, .cmp-row, .line1, .pick-v, .place-wrap, .big-num, p, li, h3, h4';
+  var FR_SEL = '.fraction, .fi, .frac-part';
+  function fracParts(f) {
+    var kid = function (sel) { return Array.prototype.filter.call(f.children, function (c) { return c.matches(sel); })[0]; };
+    var nu = kid('.num, .frac-num'), de = kid('.den, .frac-den');
+    if (nu || de) return [nu, de];
+    var ks = Array.prototype.filter.call(f.children, function (c) { return !c.matches('i, .frac-line, .line, hr'); });
+    return [ks[0], ks.length > 1 ? ks[ks.length - 1] : null];
+  }
+    function snapshot(card, keyOf, fr) {
     if (!card) return null;
-    var toks = [], tables = 0;
-    (function walk(node) {
+    var tables = 0;
+    function walk(node, toks) {
       Array.prototype.forEach.call(node.childNodes, function (n) {
-        if (n.nodeType === 3) { var s = n.nodeValue.replace(/ /g, ' ').replace(/\s+/g, ' ').trim(); if (s) toks.push([s]); return; }
+        if (n.nodeType === 3) { var s = n.nodeValue.replace(/ /g, ' ').replace(/\s+/g, ' ').trim(); if (s) toks.push([s]); return; }
         if (n.nodeType !== 1) return;
+        if (fr) {
+          if (n.matches('.quiz-number, .hint-btn, .hint-box, .fk-hidden')) return;
+          if (n.matches('.choice-btn')) { if (n.classList.contains('selected')) toks.push([n.textContent.trim(), 4, '']); return; }
+          if (n.tagName === 'svg' || n.tagName === 'SVG' || n.tagName === 'CANVAS') { toks.push(['🖼']); return; }
+          if (n.tagName === 'INPUT' && (n.type === 'radio' || n.type === 'checkbox')) { if (n.checked) toks.push(['✔', 64]); return; }
+          if (n.getClientRects && !n.getClientRects().length && n.tagName !== 'INPUT') return;   // 숨긴 것
+          if (n.matches(FR_SEL)) {   // 분수: .fraction(.num/.den) · .fi(span, i, span) · .frac-part(.frac-num/.frac-den)
+            var pr = fracParts(n), a = [], b = [];
+            if (pr[0]) walk({ childNodes: [pr[0]] }, a);
+            if (pr[1]) walk({ childNodes: [pr[1]] }, b);
+            toks.push(['', 256, [a, b]]);
+            return;
+          }
+        }
         if (n.matches('.question-num, .help-bar, button, script, style, svg')) return;
-        if (n.tagName === 'TABLE') { tables++; toks.push(['', 32, tableRows(n, keyOf)]); return; }
+        if (n.tagName === 'TABLE') { tables++; toks.push(['', 32, tableRows(n, keyOf, fr)]); return; }
         if (n.tagName === 'INPUT') { toks.push([n.value, 4, keyOf(n.id) || '']); return; }
         if (n.matches('.number-tile, .static-box')) { toks.push([n.textContent.trim(), 64]); return; }   // 주어진 수 (한 칸씩 상자로)
         if (/check-badge/.test(n.className)) { toks.push(['|']); }
-        walk(n);
+        walk(n, toks);
         // 문제 줄·식 줄·모으기 가르기 줄은 줄을 바꿔 그림 (카드에 보이는 모양대로)
-        if (n.matches('.problem-display, .formula-row, .tree-row') && toks.length && toks[toks.length - 1][1] !== 128) toks.push(['', 128]);
+        if (n.matches(fr ? FR_BREAK : '.problem-display, .formula-row, .tree-row') && toks.length && toks[toks.length - 1][1] !== 128) toks.push(['', 128]);
       });
-    })(card);
+    }
+    var toks = [];
+    walk(card, toks);
     while (toks.length && toks[toks.length - 1][1] === 128) toks.pop();
     if (tables === 1 && toks.length === 1) return { t: 1, rows: toks[0][2] };   // 표만 있는 카드 (나눗셈·세로셈)
     return { t: 2, toks: toks };
@@ -102,7 +134,7 @@
       var d = fb.d, up = { at: d.serverTimestamp() };
       if (done) up.done = true;
       qs.forEach(function (q) {
-        var g = snapshot(document.getElementById(a.o.cardId(q)), a.o.keyOf);
+        var g = snapshot(document.getElementById(a.o.cardId(q)), a.o.keyOf, a.o.frac);
         var dg = diag(a, q, !done);
         up['p/' + q + '/g'] = JSON.stringify(g || {}).slice(0, 6000);
         up['p/' + q + '/x'] = String(a.o.problemText ? a.o.problemText(q) : '').slice(0, 40);
@@ -152,7 +184,7 @@
   function start(o) {
     LAST = null;
     A = { o: o, t0: Date.now(), logs: [], dirty: new Set(), timer: null, conn: null,
-      stu: { grade: val('grade'), classNum: val('classNum'), num: val('studentNum') } };
+      stu: o.stu || { grade: val('grade'), classNum: val('classNum'), num: val('studentNum') } };
     for (var i = 0; i < o.n; i++) { A.logs.push([]); A.dirty.add(i); }
     if (o.grid && !o.grid._mwListen) {
       o.grid._mwListen = true;
@@ -277,6 +309,15 @@
     if (q == null || q < 0 || q >= a.o.n || !k) return;
     var log = a.logs[q];
     if (log.length < LOG_MAX) log.push([Math.round((Date.now() - a.t0) / 100) / 10, k, el.value]);
+    a.dirty.add(q);
+    clearTimeout(a.timer);
+    a.timer = setTimeout(function () { flush(false); }, WAIT);
+  }
+
+  // 입력칸이 아닌 것(고르기 단추·그림 칸 누르기)이 바뀐 문항: 칸 모양만 다시 보냄 (분수·소수 페이지)
+  function touch(q) {
+    var a = A;
+    if (!a || q == null || q < 0 || q >= a.o.n) return;
     a.dirty.add(q);
     clearTimeout(a.timer);
     a.timer = setTimeout(function () { flush(false); }, WAIT);
@@ -479,7 +520,7 @@
       root: root, errs: errs, rk: rootKs };
   }
 
-  window.MathWork = { start: start, input: input, finish: finish, snapshot: snapshot, divDiagnose: divDiagnose,
+  window.MathWork = { start: start, input: input, touch: touch, fracParts: fracParts, finish: finish, snapshot: snapshot, divDiagnose: divDiagnose,
     order: order, addSub: addSub, mul: mul, dryGrade: dryGrade, mulPlan: mulPlan,
     diagnose: function (q, live) { return A ? diag(A, q, !!live) : null; } };   // 확인용: 지금 문항 진단
 })();
