@@ -273,7 +273,7 @@
   .helpbox .hd b { font-size: 17px; }
   .helpbox .hd .cnt { font-size: 15px; color: var(--sub); }
   .helpbox .hd .right { margin-left: auto; display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--sub); }
-  .hrow { display: grid; grid-template-columns: 64px 1fr auto auto; gap: 12px; align-items: center; background: #fff;
+  .hrow { display: grid; grid-template-columns: 64px 1fr auto auto auto; gap: 12px; align-items: center; background: #fff;
     border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-top: 8px; }
   .hrow .hn { font-size: 20px; font-weight: 800; }
   .hrow .what { font-size: 15px; } .hrow .what small { color: var(--sub); }
@@ -291,6 +291,27 @@
     .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
     .items { grid-template-columns: 1fr; }
   }
+  /* 💬 선생님 메시지 (학생 화면 말풍선은 msg.js) */
+  .card .msline { margin-top: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msline.wait, .mstate.wait { color: #b54708; } .msline.seen, .mstate.seen { color: #067647; }
+  .mstate { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .hrow button.mbtn, .wcol-h button.mbtn { background: #fff; border-color: #f5b400; color: #92400e; font-weight: 700; }
+  #msgDim { z-index: 25; }
+  #msgModal { width: min(560px, 100%); }
+  .mq { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 10px; font-size: 13px; color: var(--sub); }
+  .mq button { padding: 2px 10px; font-size: 13px; border-radius: 999px; }
+  .mq button.on { background: #2e90fa; border-color: #2e90fa; color: #fff; }
+  .mpre { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .mpre button { font-size: 14px; padding: 6px 12px; border-radius: 12px; background: #fffbea; border-color: #f5c26b; }
+  .mpre button:hover { background: #fff1c2; }
+  .mrow { display: flex; gap: 6px; }
+  .mrow input { flex: 1; font: inherit; font-size: 15px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; }
+  .mlist { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
+  .mlist div { display: flex; gap: 8px; padding: 3px 0; align-items: baseline; }
+  .mlist .t { color: var(--sub); font-variant-numeric: tabular-nums; flex: none; }
+  .mlist .x { flex: 1; min-width: 0; }
+  .medit textarea { width: 100%; height: 150px; font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; line-height: 1.5; }
+  .mhint { font-size: 12px; color: var(--sub); margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -360,6 +381,7 @@
 <button id="fsExit" title="전체화면 끄기 (Esc)">✕ 전체화면 끄기</button>
 <div class="watch" id="watch"></div>
 <div class="dim" id="dim"><div class="modal" id="modal"></div></div>
+<div class="dim" id="msgDim"><div class="modal" id="msgModal"></div></div>
 
 <script type="module">
 const VER = '10.12.2';
@@ -382,6 +404,9 @@ let watchFull = false;   // 나란히 보기를 화면 가득 (3×2)
 let openNum = null;       // 학생 기록 창을 연 학생 번호 (풀이 과정 실시간 갱신용)
 let openSel = null;       // 기록 창 표에서 고른 제출(id). null이면 가장 최근 풀이를 보여 줌
 let helpData = {};        // { 번호: { pushId: 도움요청 } }
+let msgData = {};         // 💬 { 번호: [ { id, uid, text, q, at, seenAt } ] } — 이 반에 보낸 오늘 메시지 (msg/날짜/학생uid/)
+let unsubMsg = null;
+let msgNum = null;        // 메시지 창을 연 학생 번호
 let helpSeen = null;      // 알림음용: 이미 본 요청 id
 let data = {};            // { 번호: { pushId: 기록 } }
 let seenCount = {};       // 깜빡임 표시용: 번호별 지난번 기록 수
@@ -482,6 +507,7 @@ function stop() {
   if (unsub) { unsub(); unsub = null; }
   if (unsubHelp) { unsubHelp(); unsubHelp = null; }
   if (unsubWork) { unsubWork(); unsubWork = null; }
+  if (unsubMsg) { unsubMsg(); unsubMsg = null; }
 }
 function subscribe() {
   stop();
@@ -489,7 +515,7 @@ function subscribe() {
   if (!user) return;
   const g = $('grade').value, c = $('classNum').value, day = $('day').value;
   if (!g || !c || !day) { msg('학년과 반을 선택해 주세요. (학생명부에 학생이 있어야 목록이 나옵니다)'); return; }
-  data = {}; seenCount = {}; firstLoad = true; helpData = {}; helpSeen = null; workData = {};
+  data = {}; seenCount = {}; firstLoad = true; helpData = {}; helpSeen = null; workData = {}; msgData = {};
   msg('현황을 불러오는 중…');
   const cls = `${window.liveKey(g)}_${window.liveKey(c)}`;
   loadReset(cls, day);
@@ -507,6 +533,18 @@ function subscribe() {
     if (box && openNum && $('dim').classList.contains('show')) renderWkBox();
     renderWatch();
   }, () => { workData = {}; });
+  // 💬 보낸 메시지와 학생 확인 (규칙에 msg 노드가 아직 없으면 권한 오류 → 조용히 넘어감)
+  unsubMsg = dbm.onValue(dbm.ref(db, `msg/${day}`), (snap) => {
+    const all = snap.val() || {}, by = {};
+    Object.entries(all).forEach(([uid, ms]) => Object.entries(ms || {}).forEach(([id, m]) => {
+      if (!m || m.cls !== cls || typeof m.at !== 'number') return;
+      (by[m.num] = by[m.num] || []).push({ id, uid, ...m });
+    }));
+    Object.values(by).forEach((l) => l.sort((a, b) => a.at - b.at));
+    msgData = by;
+    render();
+    if (msgNum !== null && $('msgDim').classList.contains('show')) renderMsgList();
+  }, () => { msgData = {}; });
   unsub = dbm.onValue(dbm.ref(db, path), (snap) => {
     data = snap.val() || {};
     showBoard(); render(); firstLoad = false;
@@ -705,10 +743,10 @@ function render() {
     seenCount[n] = list.length;
     const asks = pendingOf(n);
     const hb = asks.length ? `<div class="hb">${asks.map((h) => `<span class="tag ${h.type}">${HELP[h.type].icon} 문제${h.q}</span>`).join('')}</div>` : '';
-    const wk = activeWork(n), wl = wk ? workLine(wk) : '';
+    const wk = activeWork(n), wl = wk ? workLine(wk) : '', ml = msgLine(n);
     if (!list.length) {
       if (wk) return `<div class="card none working${asks.length ? ' asking' : ''}" data-num="${esc(n)}"><div class="top"><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>
-              <div class="lv" style="margin-top:14px">아직 제출 없음</div>${wl}${hb}</div>`;
+              <div class="lv" style="margin-top:14px">아직 제출 없음</div>${wl}${ml}${hb}</div>`;
       return `<div class="card none${asks.length ? ' asking' : ''}"><div class="top"><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>
               <div class="lv" style="margin-top:14px">아직 제출 없음</div>${hb}</div>`;
     }
@@ -724,7 +762,7 @@ function render() {
       <div class="score" style="color:${colorOf(r.score)}">${r.score}${rankBadge(ranks, r, n)}</div>
       <div class="marks">${r.gu ? r.gu : marks(r.results, r)}</div>
       ${avgLine(r, list, ranks, guClass)}
-      <div class="meta"><span>${r.gu ? r.tries : list.length}회째</span><span title="걸린 시간">⏱ ${mmss(r.sec)}</span><span>${ago(r.at)}</span></div>${wl}${hb}</div>`;
+      <div class="meta"><span>${r.gu ? r.tries : list.length}회째</span><span title="걸린 시간">⏱ ${mmss(r.sec)}</span><span>${ago(r.at)}</span></div>${wl}${ml}${hb}</div>`;
   }).join('');
   $('grid').innerHTML = html || '<div class="notice">이 반의 학생명부가 비어 있습니다.</div>';
   renderHelp(nameOf);
@@ -1114,7 +1152,8 @@ function openStudent(num, name) {
   openNum = num; openSel = null;
   const pinned = watch.includes(num);
   $('modal').innerHTML = `<h3>${esc(num)}번 ${esc(name)} <small style="color:var(--sub);font-weight:500">${esc($('day').value)} · ${list.length}회</small>
-    <button id="pinBtn" style="float:right;font-size:13px" title="이 학생의 풀이를 화면 아래에 띄워 두고 다른 학생과 나란히 봅니다 (최대 ${WATCH_MAX}명). 카드를 Shift·Ctrl과 함께 눌러도 됩니다.">${pinned ? '📌 나란히 보기에서 빼기' : '📌 나란히 보기'}</button></h3>
+    <button id="pinBtn" style="float:right;font-size:13px" title="이 학생의 풀이를 화면 아래에 띄워 두고 다른 학생과 나란히 봅니다 (최대 ${WATCH_MAX}명). 카드를 Shift·Ctrl과 함께 눌러도 됩니다.">${pinned ? '📌 나란히 보기에서 빼기' : '📌 나란히 보기'}</button>
+    <button id="msgBtn" class="mbtn" style="float:right;font-size:13px;margin-right:6px" title="이 학생 화면에 메시지를 띄웁니다. 학생은 [확인]만 누릅니다.">💬 메시지</button></h3>
     <div id="errSum"></div>
     <div id="wkBox"></div>
     <table class="feed"><thead><tr><th>시각</th><th>영역·단계</th><th>정답/문항</th><th>걸린 시간 <small style="font-weight:500">· 반평균 · 격차</small></th></tr></thead><tbody>
@@ -1122,10 +1161,122 @@ function openStudent(num, name) {
       <td title="점수 ${r.score}">${marksTwo(r)}</td><td>${timeVsAvg(r, avgs)}</td></tr>`).join('')}
     </tbody></table><div class="foot"><button onclick="document.getElementById('dim').classList.remove('show')">닫기</button></div>`;
   $('pinBtn').onclick = () => { toggleWatch(num); $('dim').classList.remove('show'); };
+  $('msgBtn').onclick = () => openMsg(num);
   $('modal').querySelectorAll('tr[data-aid]').forEach((tr) => { tr.onclick = () => pickAttempt(tr.dataset.aid); });
   renderWkBox();
   $('dim').classList.add('show');
 }
+
+/* ---------- 💬 선생님 메시지 (2026-12-05) ----------
+   학생 화면(msg.js)에 말풍선으로 뜨고, 학생은 [확인]만 누름 → seenAt → 카드·나란히 보기에 ✓ 확인함
+   받는 곳은 학생 기기의 익명 uid: 그 학생의 풀이 과정(work/)이나 도움 요청(help/)에 남은 uid를 씀
+   → 오늘 풀이를 시작했거나 도움을 요청한 학생에게만 보낼 수 있음 */
+const MSG_PRESET_DEF = ['자릿수를 맞춰서 다시 써 보세요.', '받아올림·받아내림을 확인해 보세요.', '틀린 칸을 다시 계산해 보세요.',
+  '천천히, 정확하게 해 봐요.', '잘하고 있어요! 👍', '선생님에게 와 보세요.'];
+const MSG_FRESH = 30 * 60000;   // 학생 화면은 30분이 지난 메시지를 띄우지 않음 (msg.js와 같게)
+let msgQ = 0;                   // 메시지 창에서 고른 문제 번호 (0 = 고르지 않음)
+function msgPresets() {
+  const s = store.get('msgPresets', '');
+  const l = s ? s.split('\n').map((x) => x.trim()).filter(Boolean) : [];
+  return l.length ? l : MSG_PRESET_DEF;
+}
+function uidOf(num) {            // 이 학생 기기의 가장 최근 익명 uid
+  const c = [];
+  Object.entries(workData[num] || {}).forEach(([, w]) => { if (w && w.uid) c.push([w.at || 0, w.uid]); });
+  Object.values(helpData[num] || {}).forEach((h) => { if (h && h.uid) c.push([h.at || 0, h.uid]); });
+  c.sort((a, b) => a[0] - b[0]);
+  return c.length ? c[c.length - 1][1] : '';
+}
+function msgsOf(num) { return (msgData[num] || []).filter((m) => m.at >= resetAt); }
+function lastMsg(num) { const l = msgsOf(num); return l.length ? l[l.length - 1] : null; }
+function msgStatus(m) {
+  if (!m) return null;
+  if (m.seenAt) return { cls: 'seen', text: '✓ 확인함' };
+  if (Date.now() - m.at > MSG_FRESH) return { cls: '', text: '확인 안 함(지남)' };
+  return { cls: 'wait', text: '확인 전' };
+}
+function msgLine(num) {
+  const m = lastMsg(num), st = msgStatus(m);
+  return st ? `<div class="msline ${st.cls}" title="${esc(clock(m.at) + ' ' + m.text)}">💬 ${esc(st.text)}</div>` : '';
+}
+function msgState(num) {
+  const m = lastMsg(num), st = msgStatus(m);
+  return st ? `<span class="mstate ${st.cls}" title="${esc(clock(m.at) + ' ' + m.text)}">💬 ${esc(st.text)}</span>` : '';
+}
+function workQs(num) {           // 문제 번호 고르기용: 가장 최근 풀이에 있는 문항 (없으면 1~5)
+  const w = latestWork(num);
+  const qs = w && w.p ? Object.keys(w.p).map((q) => Number(q) + 1).filter((q) => q >= 1 && q <= 20).sort((a, b) => a - b) : [];
+  return qs.length ? qs : [1, 2, 3, 4, 5];
+}
+function openMsg(num, q) {
+  num = String(num); msgNum = num; msgQ = q || 0;
+  const uid = uidOf(num);
+  const name = nameOfNum(num);
+  if ($('day').value !== window.liveToday()) {
+    $('msgModal').innerHTML = `<h3>💬 ${esc(num)}번 ${esc(name)}</h3><p>메시지는 오늘 현황에서만 보낼 수 있습니다.</p>
+      <div class="foot"><button onclick="document.getElementById('msgDim').classList.remove('show')">닫기</button></div>`;
+    $('msgDim').classList.add('show');
+    return;
+  }
+  if (!uid) {
+    $('msgModal').innerHTML = `<h3>💬 ${esc(num)}번 ${esc(name)}</h3>
+      <p>아직 이 학생에게 보낼 수 없습니다. 오늘 풀이를 시작했거나 🤔 도움을 요청한 학생에게만 보낼 수 있어요.<br>
+      <small style="color:var(--sub)">메시지는 학생이 쓰고 있는 기기로 가는데, 그 기기를 풀이 기록으로 알아내기 때문입니다.</small></p>
+      <div class="foot"><button onclick="document.getElementById('msgDim').classList.remove('show')">닫기</button></div>`;
+    $('msgDim').classList.add('show');
+    return;
+  }
+  const qs = workQs(num);
+  $('msgModal').innerHTML = `<h3>💬 ${esc(num)}번 ${esc(name)}에게 <small style="color:var(--sub);font-weight:500">학생 화면에 뜨고, 학생은 [확인]만 누릅니다</small></h3>
+    <div class="mq">문제 <button data-q="0">고르지 않음</button>${qs.map((x) => `<button data-q="${x}">${x}</button>`).join('')}</div>
+    <div class="mpre" id="mPre"></div>
+    <div class="mrow"><input id="mText" maxlength="200" placeholder="직접 쓰기 (Enter로 보내기)" autocomplete="off"><button id="mSend" class="primary">보내기</button></div>
+    <div class="mhint">자주 쓰는 말 단추는 누르면 바로 보냅니다. <a href="#" id="mEdit">자주 쓰는 말 고치기</a></div>
+    <div class="medit hidden" id="mEditBox"><textarea id="mPresetText"></textarea>
+      <div class="mhint">한 줄에 하나씩. 비우고 저장하면 처음 문구로 돌아갑니다. <button id="mPresetSave">저장</button></div></div>
+    <div class="mlist" id="mList"></div>
+    <div class="foot"><button onclick="document.getElementById('msgDim').classList.remove('show')">닫기</button></div>`;
+  const drawPre = () => {
+    $('mPre').innerHTML = msgPresets().map((t, i) => `<button data-i="${i}">${esc(t)}</button>`).join('');
+    $('mPre').querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => sendMsg(num, uid, msgPresets()[Number(b.dataset.i)]); });
+  };
+  const drawQ = () => $('msgModal').querySelectorAll('.mq button').forEach((b) => b.classList.toggle('on', Number(b.dataset.q) === msgQ));
+  $('msgModal').querySelectorAll('.mq button').forEach((b) => { b.onclick = () => { msgQ = Number(b.dataset.q); drawQ(); }; });
+  drawPre(); drawQ();
+  $('mSend').onclick = () => sendMsg(num, uid, $('mText').value);
+  $('mText').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); sendMsg(num, uid, $('mText').value); } };
+  $('mEdit').onclick = (ev) => { ev.preventDefault(); $('mPresetText').value = msgPresets().join('\n'); $('mEditBox').classList.toggle('hidden'); };
+  $('mPresetSave').onclick = () => { store.set('msgPresets', $('mPresetText').value.trim()); $('mEditBox').classList.add('hidden'); drawPre(); };
+  renderMsgList();
+  $('msgDim').classList.add('show');
+  setTimeout(() => $('mText') && $('mText').focus(), 50);
+}
+function renderMsgList() {
+  const el = $('mList');
+  if (!el || msgNum === null) return;
+  const l = msgsOf(msgNum).slice().reverse();
+  el.innerHTML = l.length ? `<b>오늘 보낸 메시지</b>` + l.map((m) => {
+    const st = msgStatus(m);
+    return `<div><span class="t">${clock(m.at)}</span><span class="x">${m.q ? `<small>[문제 ${m.q}]</small> ` : ''}${esc(m.text)}</span><span class="mstate ${st.cls}">${esc(st.text)}${m.seenAt ? ' ' + clock(m.seenAt) : ''}</span></div>`;
+  }).join('') : '<span style="color:var(--sub)">오늘 이 학생에게 보낸 메시지가 없습니다.</span>';
+}
+function sendMsg(num, uid, text) {
+  text = String(text || '').trim().slice(0, 200);
+  if (!text) { $('mText').focus(); return; }
+  const cls = `${window.liveKey($('grade').value)}_${window.liveKey($('classNum').value)}`;
+  const m = { cls, num: String(num), text, at: dbm.serverTimestamp() };
+  if (msgQ) m.q = msgQ;
+  $('msgModal').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  dbm.set(dbm.push(dbm.ref(db, `msg/${$('day').value}/${uid}`)), m)
+    .then(() => { $('msgDim').classList.remove('show'); msgNum = null; })
+    .catch((e) => {
+      $('msgModal').querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      alert(String(e && e.message).includes('permission')
+        ? '보내지 못했습니다: Firebase 규칙에 msg 항목이 아직 없습니다. firebase.rules.json을 Firebase 콘솔에 다시 올려 주세요.'
+        : '보내지 못했습니다: ' + (e && e.message));
+    });
+}
+$('msgDim').addEventListener('click', (ev) => { if (ev.target === $('msgDim')) { $('msgDim').classList.remove('show'); msgNum = null; } });
 
 /* ---------- 📌 나란히 보기 ---------- */
 function nameOfNum(n) {
@@ -1154,13 +1305,14 @@ function renderWatch() {
   box.classList.toggle('full', watchFull);
   box.innerHTML = `<div class="wbar">📌 나란히 보기 ${watch.length} / ${WATCH_MAX}명<span class="sp"></span>
     <button id="wFull">${watchFull ? '⤡ 아래로 줄이기' : '⤢ 화면 가득'}</button><button id="wClear">모두 빼기</button></div>` + watch.map((n) => `<div class="wcol" data-num="${esc(n)}"><div class="wcol-h"><span class="wn">${esc(n)}번 ${esc(nameOfNum(n))}</span>
-    <button data-open="${esc(n)}" title="기록 창 열기">기록</button><button data-unpin="${esc(n)}" title="나란히 보기에서 빼기">✕</button></div>${workHtml(n, true)}</div>`).join('')
+    ${msgState(n)}<button class="mbtn" data-msg="${esc(n)}" title="이 학생에게 메시지 보내기">💬</button><button data-open="${esc(n)}" title="기록 창 열기">기록</button><button data-unpin="${esc(n)}" title="나란히 보기에서 빼기">✕</button></div>${workHtml(n, true)}</div>`).join('')
     + (watch.length > 1 ? '' : '<div class="wcol-none" style="grid-column:1/-1">다른 학생 카드를 Shift·Ctrl과 함께 누르거나 기록 창의 📌 단추로 더 넣을 수 있어요.</div>');
   box.querySelectorAll('.wcol[data-num]').forEach((c) => { if (keep[c.dataset.num]) c.scrollTop = keep[c.dataset.num]; });
   $('wFull').onclick = () => { watchFull = !watchFull; renderWatch(); };
   $('wClear').onclick = () => { watch = []; syncPinned(); renderWatch(); };
   box.querySelectorAll('[data-unpin]').forEach((b) => { b.onclick = () => toggleWatch(b.dataset.unpin); });
   box.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => openStudent(b.dataset.open, nameOfNum(b.dataset.open)); });
+  box.querySelectorAll('[data-msg]').forEach((b) => { b.onclick = () => openMsg(b.dataset.msg); });
   box.classList.add('show');
   document.body.style.paddingBottom = watchFull ? '' : box.offsetHeight + 'px';
 }
@@ -1407,8 +1559,10 @@ function renderHelp(nameOf) {
       <span class="what"><span class="tag ${h.type}">${HELP[h.type].icon} ${HELP[h.type].label}</span>${esc(nameOf(h.num))}
         <small>· ${esc(h.op)} · ${esc(shortLevel(h.level))} · <b>문제 ${h.q}</b></small></span>
       <span class="wait${Date.now() - h.at > 120000 ? ' long' : ''}" data-at="${h.at}">${waitText(h.at)}</span>
+      <button class="mbtn" data-msg="${esc(h.num)}" data-q="${h.q}" title="이 학생에게 메시지 보내기">💬</button>
       <button data-num="${esc(h.num)}" data-id="${esc(h.id)}">해결</button></div>`).join('');
   $('helpList').querySelectorAll('button[data-id]').forEach((b) => { b.onclick = () => resolveHelp(b.dataset.num, b.dataset.id, b); });
+  $('helpList').querySelectorAll('button[data-msg]').forEach((b) => { b.onclick = () => openMsg(b.dataset.msg, Number(b.dataset.q) || 0); });
 }
 function resolveHelp(num, id, btn) {
   const cls = `${window.liveKey($('grade').value)}_${window.liveKey($('classNum').value)}`;
@@ -1478,13 +1632,14 @@ async function cleanOld() {
   if (!user) return;
   const today = window.liveToday();
   try {
-    const [snap, snapH, snapW] = await Promise.all(['live', 'help', 'work'].map((k) => dbm.get(dbm.query(dbm.ref(db, k), dbm.orderByKey(), dbm.endBefore(today))).catch(() => null)));
-    const days = Array.from(new Set([snap, snapH, snapW].flatMap((x) => Object.keys((x && x.val()) || {})))).sort();
+    const [snap, snapH, snapW, snapM] = await Promise.all(['live', 'help', 'work', 'msg'].map((k) => dbm.get(dbm.query(dbm.ref(db, k), dbm.orderByKey(), dbm.endBefore(today))).catch(() => null)));
+    const days = Array.from(new Set([snap, snapH, snapW, snapM].flatMap((x) => Object.keys((x && x.val()) || {})))).sort();
     if (!days.length) { alert('지울 지난 기록이 없습니다.'); return; }
     if (!confirm(`현황판의 지난 기록 ${days.length}일치(${days[0]} ~ ${days[days.length - 1]})를 지웁니다.\n평가데이터 시트의 기록은 그대로 남습니다. 계속할까요?`)) return;
     const updates = {}; days.forEach((d) => { updates[d] = null; });
     await Promise.all([dbm.update(dbm.ref(db, 'live'), updates), dbm.update(dbm.ref(db, 'help'), updates),
-      snapW ? dbm.update(dbm.ref(db, 'work'), updates) : Promise.resolve()]);
+      snapW ? dbm.update(dbm.ref(db, 'work'), updates) : Promise.resolve(),
+      snapM ? dbm.update(dbm.ref(db, 'msg'), updates) : Promise.resolve()]);
     alert('지웠습니다.');
   } catch (e) { alert('지우지 못했습니다: ' + e.message); }
 }

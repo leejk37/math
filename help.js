@@ -9,6 +9,7 @@
  *    진단 모드(진단시스템에서 열었을 때)에서만 각 문제 카드(.quiz-card)의 '문제 N' 옆에 버튼이 붙습니다.
  */
 (function () {
+  var MY_SRC = (document.currentScript && document.currentScript.src) || '';
   var GRIDS = {
     'add-quizGrid': { op: '덧셈', prefix: 'add' },
     'sub-quizGrid': { op: '뺄셈', prefix: 'sub' },
@@ -236,4 +237,11 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+
+  // 💬 선생님 메시지 받기(msg.js)를 help.js와 같은 폴더에서 함께 불러옴 — 페이지마다 <script>를 넣지 않으려고
+  if (MY_SRC && !window.__msgJs) {
+    var ms = document.createElement('script');
+    ms.src = MY_SRC.replace(/help\.js(\?.*)?$/, 'msg.js$1');
+    (document.head || document.documentElement).appendChild(ms);
+  }
 })();

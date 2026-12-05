@@ -61,6 +61,32 @@
       }
     },
 
+    "msg": {
+      ".read": "auth != null && auth.token.email != null && auth.token.email_verified == true && root.child('teachers').child(auth.token.email.replace('.', ',')).val() == true",
+
+      "$day": {
+        ".write": "auth != null && auth.token.email != null && auth.token.email_verified == true && root.child('teachers').child(auth.token.email.replace('.', ',')).val() == true",
+        ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          "$id": {
+            ".validate": "newData.hasChildren(['cls', 'num', 'text', 'at'])",
+            "cls": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "num": { ".validate": "newData.isString() && newData.val().length <= 10" },
+            "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200" },
+            "q": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
+            "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "seenAt": {
+              ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists() && data.parent().child('text').exists()",
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    },
+
     "work": {
       ".read": "auth != null && auth.token.email != null && auth.token.email_verified == true && root.child('teachers').child(auth.token.email.replace('.', ',')).val() == true",
 
