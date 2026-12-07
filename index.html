@@ -2806,6 +2806,19 @@ async function gradeAndSubmitDiv() {
             else if (lv >= 10 && lv <= 13) isCorrect = gradeLv10to13(i, p);
             else isCorrect = gradeVerticalDefault(i, p);
 
+            // 세로셈: 몫·나머지가 맞아도 풀이(곱·뺄셈·내림·몫 칸)에 틀린 숫자를 썼으면 틀림 (2026-12-08)
+            //  - 비워 둔 풀이 줄은 예전처럼 봐줌 (머릿속으로 푼 경우) — 틀린 숫자를 쓴 경우만
+            //  - 가로셈(1단계·문제 5)은 몫·나머지로만 채점
+            if (isCorrect && window.MathWork && !(lv === 1 || i === 4)) {
+                const dg = MathWork.divDiagnose(i, p, lv, false);
+                const bad = Object.keys(dg.errs || {}).filter(k => dg.errs[k] !== '빈칸');
+                if (bad.length) {
+                    isCorrect = false;
+                    bad.forEach(k => markDivCell(document.getElementById(`div_q${i}_${k}`), false));
+                    markDivCard(i, false);
+                }
+            }
+
             totalScore += isCorrect ? 20 : 0;
             results.push(isCorrect ? 'O' : 'X');
             

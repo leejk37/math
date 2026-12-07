@@ -141,6 +141,10 @@
       qs.forEach(function (q) {
         var g = snapshot(document.getElementById(a.o.cardId(q)), a.o.keyOf, a.o.frac);
         var dg = diag(a, q, !done);
+        if (dg && done && a.results && String(a.results[q] || '').toUpperCase() === 'O') {   // 맞은 문항의 비워 둔 풀이 줄은 빨강으로 안 보이게
+          var ke = {}; Object.keys(dg.errs || {}).forEach(function (k) { if (dg.errs[k] !== '빈칸') ke[k] = dg.errs[k]; });
+          dg = { ok: dg.ok, root: '', errs: ke, rk: [] };
+        }
         up['p/' + q + '/g'] = JSON.stringify(g || {}).slice(0, 6000);
         up['p/' + q + '/x'] = String(a.o.problemText ? a.o.problemText(q) : '').slice(0, 40);
         up['p/' + q + '/e'] = JSON.stringify(dg ? { e: dg.errs, k: dg.rk } : {}).slice(0, 1000);
@@ -332,6 +336,7 @@
   function finish(results) {
     var a = A;
     if (!a) return LAST;
+    a.results = results;
     var out = [];
     for (var q = 0; q < a.o.n; q++) {
       var dg = diag(a, q, false);
@@ -341,8 +346,12 @@
       var final = {};
       var card = document.getElementById(a.o.cardId(q));
       if (card) Array.prototype.forEach.call(card.querySelectorAll('input'), function (el) { var k = a.o.keyOf(el.id); if (k) final[k] = el.value; });
+      var errs = dg ? dg.errs : {};
+      if (ok) {   // 맞은 문항: 비워 둔 풀이 줄('빈칸')은 오류로 남기지 않음
+        var keep = {}; Object.keys(errs).forEach(function (k) { if (errs[k] !== '빈칸') keep[k] = errs[k]; }); errs = keep;
+      }
       out.push({ q: q + 1, x: a.o.problemText ? a.o.problemText(q) : '', ok: ok, root: ok ? '' : root,
-        errs: dg ? dg.errs : {}, final: final, log: a.logs[q] });
+        errs: errs, final: final, log: a.logs[q] });
       a.dirty.add(q);
     }
     flush(true);
