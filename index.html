@@ -1997,12 +1997,12 @@ function generateDivProblems() {
   grid.innerHTML = '';
   divProblems = [];
 
-  // 단계 아래 안내: 보조칸·풀이 칸은 채점하지 않음
+  // 단계 아래 안내 (2026-12-08부터 세로셈은 풀이 칸도 채점 — 보조칸만 채점하지 않음)
   const workNote = document.getElementById('div-workNote');
   if (workNote) {
-    const aux = (lv >= 11 && lv <= 13) ? '보조칸·' : '';
-    workNote.innerHTML = (lv >= 10 && lv <= 13) ? `✏️ ${aux}풀이 칸은 채점하지 않아요.` : '';
-    workNote.style.display = (lv >= 10 && lv <= 13) ? 'inline-block' : 'none';
+    const aux = (lv >= 11 && lv <= 13) ? ' 보조칸은 채점하지 않아요.' : '';
+    workNote.innerHTML = lv >= 2 ? `✏️ 세로셈은 풀이 칸까지 다 바르게 써야 맞아요.${aux}` : '';
+    workNote.style.display = lv >= 2 ? 'inline-block' : 'none';
   }
 
   const buildCell = (id, extraStyle = "") => `<input type="text" maxlength="1" id="${id}" class="cell-input" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)" style="${extraStyle}">`;
@@ -2068,7 +2068,9 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                 //   11단계: 곱 한 번(step1, 세 칸) → carry_1(십의 자리 열 위)
                 //   12·13단계: 곱 두 번 → 몫 십의 자리 곱(step1, 백·십 두 칸)은 carry_0(백의 자리 열 위),
                 //              몫 일의 자리 곱(step3, 세 칸)은 carry_1(십의 자리 열 위) — 열이 달라 서로 섞이지 않음
-                const carryCols = (lv === 11 && qLen === 1) ? [1] : ((lv === 12 || lv === 13) && qLen === 2) ? [0, 1] : [];
+                //   12단계는 둘째 곱(step3) 보조칸만 둠 (2026-12-08) — 첫 곱은 언제나 두 자리이고 몫 십의 자리가 1인 문제가 많아
+                //   (나누는 수 그대로) 보조칸이 거의 쓸모없고, 몫 백의 자리 위 빈 곳에 떠 있어 헷갈림. 13단계는 그대로
+                const carryCols = (lv === 11 && qLen === 1) ? [1] : (lv === 12 && qLen === 2) ? [1] : (lv === 13 && qLen === 2) ? [0, 1] : [];
                 if (carryCols.length) {
                     // 11~13단계 모두 [✏️ 보조칸]을 눌러야 보임 (학생이 고름)
                     html += `<tr class="div-aux-row div-aux-off" id="div_q${i}_auxrow">`;
