@@ -516,10 +516,15 @@
     items.forEach(function (it, n) { if (it.ok !== null) lastAns = n; });
     var errs = {}, root = '', rootKs = [];
     items.forEach(function (it, n) {
-      if (it.ok !== false) return;
+      var type = it.type;
+      if (it.ok === null) {
+        // 비워 둔 줄(예: 나머지를 안 씀): 푸는 중에는 '아직 안 씀'이라 판정하지 않지만, 제출한 뒤에는 틀림 (2026-12-08)
+        if (live) return;
+        type = '빈칸';
+      } else if (it.ok !== false) return;
       if (live && n === lastAns && !full(it.ks)) return;   // 쓰는 중인 마지막 줄은 아직 판정하지 않음
-      if (!root) { root = it.type; rootKs = it.ks; }
-      it.ks.forEach(function (k) { if (!errs[k]) errs[k] = it.type; });
+      if (!root) { root = type; rootKs = it.ks; }
+      it.ks.forEach(function (k) { if (!errs[k]) errs[k] = type; });
     });
     return { ok: items.length > 0 && items.every(function (it) { return it.ok === true; }),
       root: root, errs: errs, rk: rootKs };
