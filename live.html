@@ -177,7 +177,8 @@
   .wki { flex-direction: column; gap: 4px; }
   .wki .ln { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; justify-content: center; }
   .wki .ln .in, .wki .ln .tile { min-width: 15px; padding: 0 3px; }
-  .wki .ln.lab { align-self: stretch; justify-content: flex-start; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #e4e7ec; font-size: .85em; font-weight: 600; color: var(--sub); }
+  .wki .ln.lab { align-self: stretch; justify-content: flex-start; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #e4e7ec; }
+  .wki .ln.lab .lb { font-size: .8em; font-weight: 600; color: var(--sub); margin-right: 4px; white-space: nowrap; }
   .wki .tile { min-width: 17px; padding: 1px 4px; border: 1px solid #d0d5dd; border-radius: 5px; background: #fff; color: var(--ink); text-align: center; }
   .wkh small { font-weight: 500; color: var(--sub); margin-left: 6px; }
   .wkback { font-size: 12px; padding: 2px 8px; margin-left: 6px; }
@@ -1081,8 +1082,18 @@ function drawSnap(g, errs, rk) {
       : (t[1] & 64) ? `<span class="tile">${esc(t[0])}</span>`
       : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
       : `<span>${esc(t[0])}</span>`;
-    // 풀이 줄 이름(512, 예: '1. 몫 구하기')만 있는 줄은 작은 회색 글씨로 왼쪽에 — 그 아래 줄이 식
-    return `<div class="wki">${lines.filter((l) => l.length).map((l) => `<div class="ln${l.length === 1 && (l[0][1] & 512) ? ' lab' : ''}">${l.map(tok).join('')}</div>`).join('')}</div>`;
+    // 풀이 줄 이름(512, 예: '1. 십의 자리 몫')은 바로 다음 식과 한 줄로: '1. 십의 자리 몫 : 47 × 1 0 = 470' (2026-12-08)
+    //   예전 화면이 보낸 '… 몫 구하기'는 '… 몫'으로 줄여 보여 줌
+    const ls = lines.filter((l) => l.length), html = [];
+    for (let n = 0; n < ls.length; n++) {
+      const l = ls[n];
+      if (l.length === 1 && (l[0][1] & 512)) {
+        const name = String(l[0][0]).replace(/\s*구하기\s*$/, '');
+        const next = (ls[n + 1] && !(ls[n + 1].length === 1 && (ls[n + 1][0][1] & 512))) ? ls[++n] : [];
+        html.push(`<div class="ln lab"><span class="lb">${esc(name)} :</span>${next.map(tok).join('')}</div>`);
+      } else html.push(`<div class="ln">${l.map(tok).join('')}</div>`);
+    }
+    return `<div class="wki">${html.join('')}</div>`;
   }
   return '';
 }

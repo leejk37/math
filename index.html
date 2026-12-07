@@ -2554,13 +2554,13 @@ function buildDivWork(i, p, lv) {
     let h = `<div class="divw">`;
     if (lv >= 12) {
         // 1. 십의 자리 몫 구하기 : D × □0 = □
-        h += line('1. 십의 자리 몫 구하기',
+        h += line('1. 십의 자리 몫',
             row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_t${i}" data-msuf="0"` : '')}0 = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="10"`));
         // 2. 빼기 : N − (1의 곱) = □
         h += line('2. 빼기',
             row(`${N} − ${M(`divw_p1${i}`)} = ${R(`data-mirror="divw_m${i}"`)}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`));
         // 3. 일의 자리 몫 구하기 : D × □ = □
-        h += line('3. 일의 자리 몫 구하기',
+        h += line('3. 일의 자리 몫',
             row(`${D} × ${B(true, lv === 13 ? `data-mirror="divw_u${i}"` : '')} = ${R(lv === 13 ? `data-mirror="divw_p3${i}"` : '')}`, `data-op="mul" data-a="${D}" data-scale="1"`));
         // 4. 몫 : □0 + □ = □, 나머지 : 남은 수 − (3의 곱) = □   (12단계는 나누어떨어지므로 없음)
         if (lv === 13) {
