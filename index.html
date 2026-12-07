@@ -2566,8 +2566,8 @@ function buildDivWork(i, p, lv) {
         if (lv === 13) {
             // 이름과 식을 한 묶음(divw-unit)으로: 좁아서 줄이 바뀌어도 '나머지 :'와 식이 떨어지지 않음
             h += `<div class="divw-line">`
-              + `<span class="divw-unit"><span class="divw-lab">4. 몫 :</span>` + row(`${M(`divw_t${i}`)} + ${M(`divw_u${i}`)} = ${R()}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`) + `<span class="divw-sep">,</span></span>`
-              + `<span class="divw-unit"><span class="divw-lab">나머지 :</span>` + row(`${M(`divw_m${i}`)} − ${M(`divw_p3${i}`)} = ${R()}`, `data-op="sub" data-afrom="divw_m${i}" data-bfrom="divw_p3${i}"`) + `</span>`
+              + `<span class="divw-unit"><span class="divw-lab">4. 몫 :</span>` + row(`${M(`divw_t${i}`)} + ${M(`divw_u${i}`)} = ${R(`data-to="div_q${i}_q_0"`)}`, `data-op="add" data-afrom="divw_t${i}" data-bfrom="divw_u${i}"`) + `<span class="divw-sep">,</span></span>`
+              + `<span class="divw-unit"><span class="divw-lab">나머지 :</span>` + row(`${M(`divw_m${i}`)} − ${M(`divw_p3${i}`)} = ${R(`data-to="div_q${i}_r"`)}`, `data-op="sub" data-afrom="divw_m${i}" data-bfrom="divw_p3${i}"`) + `</span>`
               + `</div>`;
         }
     } else {
@@ -2589,6 +2589,14 @@ function onDivwInput(el) {
     }
     divwCheck(el.closest('.divw-row'));
     if (window.MathWork) MathWork.input(el);   // 풀이 과정 기록·실시간 전송 (현황판에 바로 보이게)
+    // 13단계 4번 줄: 몫·나머지 결과 칸에 쓰면 맨 위 가로셈의 몫·나머지 칸에 그대로 옮겨 씀 (2026-12-08)
+    if (el.dataset.to) {
+        const t = document.getElementById(el.dataset.to);
+        if (t && !t.readOnly && t.value !== el.value.slice(0, 2)) {
+            t.value = el.value.slice(0, 2);
+            if (window.MathWork) MathWork.input(t);
+        }
+    }
     if (el.dataset.max === '1' && el.value.length === 1) divwMove(el, 1);   // 한 자리 칸은 쓰면 바로 다음 칸
 }
 // 풀이 칸 한 줄 확인: 학생이 쓴 수로 계산한 값과 결과 칸을 비교 (몫이 맞는지가 아니라 계산이 맞는지)
