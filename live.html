@@ -177,6 +177,7 @@
   .wki { flex-direction: column; gap: 4px; }
   .wki .ln { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; justify-content: center; }
   .wki .ln .in, .wki .ln .tile { min-width: 15px; padding: 0 3px; }
+  .wki .ln.lab { align-self: stretch; justify-content: flex-start; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #e4e7ec; font-size: .85em; font-weight: 600; color: var(--sub); }
   .wki .tile { min-width: 17px; padding: 1px 4px; border: 1px solid #d0d5dd; border-radius: 5px; background: #fff; color: var(--ink); text-align: center; }
   .wkh small { font-weight: 500; color: var(--sub); margin-left: 6px; }
   .wkback { font-size: 12px; padding: 2px 8px; margin-left: 6px; }
@@ -199,6 +200,7 @@
   .es-ok { color: #067647; font-weight: 600; }
   .wkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-bottom: 6px; }
   .wkc { border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px 6px; background: #fbfcfe; }
+  .wkc.wide { grid-column: span 2; }
   .wkc.bad { border-color: #fda29b; background: #fffbfa; }
   .wkt { font-size: 11px; color: var(--sub); margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
   .wkt span { color: var(--ink); font-weight: 600; }
@@ -1064,7 +1066,8 @@ function drawSnap(g, errs, rk) {
       : (t[1] & 64) ? `<span class="tile">${esc(t[0])}</span>`
       : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
       : `<span>${esc(t[0])}</span>`;
-    return `<div class="wki">${lines.filter((l) => l.length).map((l) => `<div class="ln">${l.map(tok).join('')}</div>`).join('')}</div>`;
+    // 풀이 줄 이름(512, 예: '1. 몫 구하기')만 있는 줄은 작은 회색 글씨로 왼쪽에 — 그 아래 줄이 식
+    return `<div class="wki">${lines.filter((l) => l.length).map((l) => `<div class="ln${l.length === 1 && (l[0][1] & 512) ? ' lab' : ''}">${l.map(tok).join('')}</div>`).join('')}</div>`;
   }
   return '';
 }
@@ -1078,7 +1081,9 @@ function workHtml(num, compact, picked) {
     try { e = JSON.parse(pr.e || '{}'); } catch (x) { /* 빈 칸 */ }
     // 카드 안에 문제가 그대로 그려지는 경우(주어진 수·가로셈 식)는 윗줄에 문제를 다시 쓰지 않음
     const showX = !(g && g.t === 2);
-    return `<div class="wkc${pr.r ? ' bad' : ''}"><div class="wkt">문제 ${Number(q) + 1} ${showX ? `<span>${esc(pr.x || '')}</span>` : ''}${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
+    // 풀이 줄 이름(512)이 있는 카드(나눗셈 10~13단계 문제 5)는 두 칸 너비로 — 식이 중간에서 꺾이지 않게
+    const wide = g && g.t === 2 && (g.toks || []).some((t) => t[1] & 512);
+    return `<div class="wkc${pr.r ? ' bad' : ''}${wide ? ' wide' : ''}"><div class="wkt">문제 ${Number(q) + 1} ${showX ? `<span>${esc(pr.x || '')}</span>` : ''}${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
   }).join('');
   const after = picked ? null : laterAttempt(num, w);
   const state = w.done ? '제출함' : after ? '제출 안 하고 그만둠' : '풀이 중';

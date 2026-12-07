@@ -29,7 +29,7 @@
   /* ---------- 카드 모양 찍기 ----------
    * 카드에 표 하나뿐이면 { t:1, rows } (나눗셈·세로셈)
    * 그 밖에는 { t:2, toks } — 글자·입력칸·표를 나온 순서대로 (가로셈 "34 + 58 =" 뒤 답 칸, 모으기·가르기, 혼합 계산)
-   *   toks 한 개: [글자] · [값, 4, 칸 이름] · ['', 32, rows](표) · [수, 64](주어진 수 상자) · ['', 128](줄 바꿈)
+   *   toks 한 개: [글자] · [값, 4, 칸 이름] · ['', 32, rows](표) · [수, 64](주어진 수 상자) · ['', 128](줄 바꿈) · [이름, 512](풀이 줄 이름)
    * 칸 표시(f): 1 가로 실선 · 2 나눗셈 괄호 · 4 입력칸 · 8 받아올림·받아내림 칸(작게) · 16 사선(빌려준 자리)
    */
   function cellFlags(td) {
@@ -87,14 +87,19 @@
             return;
           }
         }
-        if (n.matches('.question-num, .help-bar, button, script, style, svg')) return;
+        if (n.matches('.question-num, .help-bar, button, script, style, svg, .divw-sep')) return;
+        if (n.matches('.divw-lab')) {   // 나눗셈 문제 5 풀이 칸의 줄 이름('1. 몫 구하기 :')은 따로 한 줄 (현황판에서 작은 글씨)
+          if (toks.length && toks[toks.length - 1][1] !== 128) toks.push(['', 128]);
+          toks.push([n.textContent.replace(/\s*:\s*$/, '').trim(), 512]); toks.push(['', 128]);
+          return;
+        }
         if (n.tagName === 'TABLE') { tables++; toks.push(['', 32, tableRows(n, keyOf, fr)]); return; }
         if (n.tagName === 'INPUT') { toks.push([n.value, 4, keyOf(n.id) || '']); return; }
         if (n.matches('.number-tile, .static-box')) { toks.push([n.textContent.trim(), 64]); return; }   // 주어진 수 (한 칸씩 상자로)
         if (/check-badge/.test(n.className)) { toks.push(['|']); }
         walk(n, toks);
         // 문제 줄·식 줄·모으기 가르기 줄은 줄을 바꿔 그림 (카드에 보이는 모양대로)
-        if (n.matches(fr ? FR_BREAK : '.problem-display, .formula-row, .tree-row') && toks.length && toks[toks.length - 1][1] !== 128) toks.push(['', 128]);
+        if (n.matches(fr ? FR_BREAK : '.problem-display, .formula-row, .tree-row, .div-hexpr, .divw-line, .divw-unit') && toks.length && toks[toks.length - 1][1] !== 128) toks.push(['', 128]);
       });
     }
     var toks = [];

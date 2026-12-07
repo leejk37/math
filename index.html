@@ -2030,7 +2030,7 @@ function generateDivProblems() {
     }
     else if (lv === 1 || i === 4) {
       const withWork = (i === 4 && lv >= 10 && lv <= 13);   // 10~13단계 문제 5: 가로셈 아래에 풀이 칸
-      html += `<div style="display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; white-space: nowrap; height: ${withWork ? 'auto' : '100%'}; font-size: 18px; font-weight: bold; color: #0f172a; padding: ${withWork ? '2px 0 4px' : '10px 0'};">`;
+      html += `<div class="div-hexpr" style="display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; white-space: nowrap; height: ${withWork ? 'auto' : '100%'}; font-size: 18px; font-weight: bold; color: #0f172a; padding: ${withWork ? '2px 0 4px' : '10px 0'};">`;
       html += `<span>${p.dividend} ÷ ${p.divisor} = </span>`;
       html += `<input type="text" id="div_q${i}_q_0" class="cell-input" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)" style="width: 34px; height: 32px; border: 2px solid #0ea5e9; border-radius: 6px; margin-left: 4px; font-size: 17px; background-color: #fff; text-align: center; padding: 0;">`;
       
