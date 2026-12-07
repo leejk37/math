@@ -1049,6 +1049,21 @@ function workLine(w) {
   const roots = workRoots(w);
   return `<div class="wkline" title="${esc(w.op + ' ' + w.level)} — 누르면 풀이 과정을 봅니다">✏️ 풀이 중</div>${roots.length ? `<div class="wkline"><span class="wkr" style="margin:0">⚠ ${esc(roots.join('·'))}</span></div>` : ''}`;
 }
+// 예전 학생 화면(새로고침 전)이 보낸 나눗셈 문제 5 풀이: 줄 이름('1. 몫 구하기 :')이 그냥 글자로 와서 줄이 안 나뉨
+//   → 그 글자를 줄 이름(512)으로 바꾸고 앞뒤로 줄을 바꿔, 새 화면이 보낸 것과 똑같이 보이게 (2026-12-08)
+const DIVW_LAB = /^\s*(\d\.\s*[^:]*?|나머지)\s*:\s*$/;
+function normSnap(g) {
+  if (!g || g.t !== 2 || !Array.isArray(g.toks)) return g;
+  if (g.toks.some((t) => t[1] & 512) || !g.toks.some((t) => !t[1] && DIVW_LAB.test(t[0] || ''))) return g;
+  const out = [];
+  const br = () => { if (out.length && !(out[out.length - 1][1] & 128)) out.push(['', 128]); };
+  g.toks.forEach((t) => {
+    if (!t[1] && String(t[0]).trim() === ',') return;                          // 13단계 4번 줄 몫·나머지 사이 쉼표
+    if (!t[1] && DIVW_LAB.test(t[0] || '')) { br(); out.push([String(t[0]).replace(/\s*:\s*$/, '').trim(), 512]); out.push(['', 128]); return; }
+    out.push(t);
+  });
+  return Object.assign({}, g, { toks: out });
+}
 function drawSnap(g, errs, rk) {
   const mark = (key) => (key && errs[key] ? (rk.has(key) ? ' root' : ' err') : '');
   // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선
@@ -1077,7 +1092,7 @@ function workHtml(num, compact, picked) {
   const ps = Object.entries(w.p || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
   const cards = ps.map(([q, pr]) => {
     let g = {}, e = {};
-    try { g = JSON.parse(pr.g || '{}'); } catch (x) { /* 빈 칸 */ }
+    try { g = normSnap(JSON.parse(pr.g || '{}')); } catch (x) { /* 빈 칸 */ }
     try { e = JSON.parse(pr.e || '{}'); } catch (x) { /* 빈 칸 */ }
     // 카드 안에 문제가 그대로 그려지는 경우(주어진 수·가로셈 식)는 윗줄에 문제를 다시 쓰지 않음
     const showX = !(g && g.t === 2);
