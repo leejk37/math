@@ -5983,6 +5983,35 @@ setTimeout(() => {
       memoCtx.save(); memoCtx.setTransform(1, 0, 0, 1, 0, 0); memoCtx.clearRect(0, 0, cv.width, cv.height); memoCtx.restore();
     }
 
+    // 문제 칸 덮어쓰기 (2026-12-08): 숫자가 있는 칸에 들어가면(클릭·이동) 그 숫자가 선택돼, 새 숫자를 누르면 바로 바뀜
+    //  - 고치려고 들어간 칸에서 지우고 다시 쓰지 않아도 됨
+    //  - 선택이 풀린 경우(휴대폰 등)에도, 꽉 찬 칸에 숫자를 누르면 원래 숫자를 지우고 새 숫자로
+    //  - 덧셈·뺄셈·곱셈·나눗셈 문제판(…-quizGrid) 안의 칸만
+    (function () {
+      function quizCell(el) {
+        return el && el.tagName === 'INPUT' && el.type === 'text' && !el.readOnly && !el.disabled && el.closest && el.closest('[id$="-quizGrid"]');
+      }
+      document.addEventListener('focusin', function (e) {
+        const el = e.target;
+        if (!quizCell(el) || el.value === '') return;
+        el._owSel = true;   // 클릭으로 들어온 경우 손을 뗄 때 선택이 풀리므로, 그때 한 번 더 선택
+        setTimeout(function () { if (document.activeElement === el) { try { el.select(); } catch (err) {} } }, 0);
+      }, true);
+      document.addEventListener('pointerup', function (e) {
+        const el = e.target;
+        if (!quizCell(el) || !el._owSel) return;
+        el._owSel = false;
+        setTimeout(function () { if (document.activeElement === el && el.value !== '') { try { el.select(); } catch (err) {} } }, 0);
+      }, true);
+      document.addEventListener('focusout', function (e) { if (e.target) e.target._owSel = false; }, true);
+      document.addEventListener('beforeinput', function (e) {
+        const el = e.target;
+        if (!quizCell(el) || !/^insert/.test(e.inputType || '') || e.inputType === 'insertLineBreak') return;
+        const max = el.maxLength > 0 ? el.maxLength : 0;
+        if (max && el.value.length >= max && el.selectionStart === el.selectionEnd) el.value = '';
+      }, true);
+    })();
+
     // 입력칸 아래에 브라우저가 예전에 쓴 숫자 목록(자동 완성)을 띄우지 않게 함 — 문제 칸은 그때그때 새로 만들어지므로 새 칸에도 적용
     (function () {
       function off(el) { if (el && el.tagName === 'INPUT' && !el.hasAttribute('autocomplete')) el.setAttribute('autocomplete', 'off'); }
