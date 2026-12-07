@@ -2598,6 +2598,23 @@ function onDivwInput(el) {
         }
     }
     if (el.dataset.max === '1' && el.value.length === 1) divwMove(el, 1);   // 한 자리 칸은 쓰면 바로 다음 칸
+    else if (el.dataset.role === 'r' && el.value !== '') {
+        // 결과 칸: 학생이 쓴 수로 계산한 값의 자릿수만큼 쓰면 다음 칸으로 (2026-12-08)
+        //   정답이 아니라 그 줄 계산값의 자릿수라 답을 알려 주지 않음. 계산값을 모르면(앞 칸이 빔) 넘어가지 않음 → Enter
+        const exp = divwExp(el.closest('.divw-row'));
+        if (exp !== null && exp >= 0 && el.value.length >= String(exp).length) divwMove(el, 1);
+    }
+}
+// 풀이 칸 한 줄의 계산값 (학생이 쓴 수로) — 모르면 null
+function divwExp(row) {
+    if (!row || !row.dataset.op) return null;
+    const get = (role) => { const e = row.querySelector(`[data-role="${role}"]`); return e && e.value !== '' ? Number(e.value) : null; };
+    const from = (id) => { const t = ((document.getElementById(id) || {}).textContent || '').trim(); return t === '' ? null : Number(t); };
+    const a = row.dataset.afrom ? from(row.dataset.afrom) : (row.dataset.op === 'add' ? get('a') : Number(row.dataset.a));
+    const b = row.dataset.bfrom ? from(row.dataset.bfrom) : get('b');
+    if (a === null || b === null || isNaN(a) || isNaN(b)) return null;
+    const op = row.dataset.op;
+    return op === 'mul' ? a * b * Number(row.dataset.scale || 1) : op === 'sub' ? a - b : a + b;
 }
 // 풀이 칸 한 줄 확인: 학생이 쓴 수로 계산한 값과 결과 칸을 비교 (몫이 맞는지가 아니라 계산이 맞는지)
 //   맞으면 녹색, 결과 칸 자릿수가 다 찼는데 다르면 빨강, 아직 쓰는 중이거나 빈칸이 있으면 색 없음
@@ -2624,9 +2641,11 @@ function onDivwKeydown(el, e) {
 function divwMove(el, dir) {
     const cells = divwCells(el), n = cells.indexOf(el) + dir;
     if (n >= 0 && n < cells.length) { cells[n].focus(); cells[n].select(); return; }
-    if (dir > 0) {                                   // 풀이를 다 쓰면 위의 몫 칸으로
-        const q = document.getElementById(el.id.replace(/^divw_q(\d+)_\d+$/, 'div_q$1_q_0'));
-        if (q) q.focus();
+    if (dir > 0) {                                   // 풀이를 다 쓰면 위의 몫 칸 → 나머지 칸 → (둘 다 썼으면) 제출 단추
+        const qi = el.id.replace(/^divw_q(\d+)_\d+$/, '$1');
+        const q = document.getElementById(`div_q${qi}_q_0`), r = document.getElementById(`div_q${qi}_r`);
+        const t = (q && q.value === '') ? q : (r && r.value === '') ? r : document.getElementById('div-submitBtn');
+        if (t) t.focus();
     }
 }
 
