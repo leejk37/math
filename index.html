@@ -2219,8 +2219,9 @@ let showRemainder = p.remainder > 0 || lv >= 3;
     MathWork.start({
       op: '나눗셈', level: levelText, n: divProblems.length,
       cardId: (q) => `div-card-${q}`,
-      qOf: (id) => { const m = /^div_q(\d+)_/.exec(id); return m ? Number(m[1]) : null; },
-      keyOf: (id) => { const m = /^div_q\d+_(.+)$/.exec(id); return m ? m[1] : ''; },
+      // 10~13단계 문제 5의 '묶어 덜어내기' 풀이 칸(divw_q4_0 …)도 실시간 전송·기록 (칸 이름 w0, w1 …, 진단·채점에는 넣지 않음)
+      qOf: (id) => { const m = /^divw?_q(\d+)_/.exec(id); return m ? Number(m[1]) : null; },
+      keyOf: (id) => { const w = /^divw_q\d+_(\d+)$/.exec(id); if (w) return 'w' + w[1]; const m = /^div_q\d+_(.+)$/.exec(id); return m ? m[1] : ''; },
       diagnose: (q, live) => divProblems[q] ? MathWork.divDiagnose(q, divProblems[q], lv, live) : null,
       problemText: (q) => divProblems[q] ? `${divProblems[q].dividend}÷${divProblems[q].divisor}` : ''
     });
@@ -2575,6 +2576,7 @@ function onDivwInput(el) {
         document.querySelectorAll(`.divw-row[data-afrom="${el.dataset.mirror}"], .divw-row[data-bfrom="${el.dataset.mirror}"]`).forEach(divwCheck);   // 가져다 쓰는 줄도 다시 확인
     }
     divwCheck(el.closest('.divw-row'));
+    if (window.MathWork) MathWork.input(el);   // 풀이 과정 기록·실시간 전송 (현황판에 바로 보이게)
     if (el.dataset.max === '1' && el.value.length === 1) divwMove(el, 1);   // 한 자리 칸은 쓰면 바로 다음 칸
 }
 // 풀이 칸 한 줄 확인: 학생이 쓴 수로 계산한 값과 결과 칸을 비교 (몫이 맞는지가 아니라 계산이 맞는지)
