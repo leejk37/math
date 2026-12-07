@@ -2781,7 +2781,21 @@ async function gradeAndSubmitDiv() {
             }
         }
 
-        if (hasEmpty) {
+        // 세로셈 풀이 칸을 비운 문제 찾기 (몫·나머지만 쓰면 틀림이 되므로 미리 알려 줌)
+        let workBlank = false;
+        if (window.MathWork) {
+            const lvNow = parseInt(document.getElementById('div-subLevel').value.split('단계')[0], 10);
+            for (let i = 0; i < 4 && !workBlank && lvNow !== 1; i++) {
+                if (!divProblems[i]) continue;
+                const dg = MathWork.divDiagnose(i, divProblems[i], lvNow, false);
+                const k = Object.keys(dg.errs || {}).find(k => dg.errs[k] === '빈칸');
+                if (k) { workBlank = true; const el = document.getElementById(`div_q${i}_${k}`); if (el && !hasEmpty) el.focus(); }
+            }
+        }
+
+        if (workBlank) {
+            if (!(await confirmNear("풀이 칸을 비워 둔 문제가 있어요.\n세로셈은 풀이까지 다 써야 맞아요. (몫·나머지만 쓰면 틀림)\n그래도 이대로 제출할까요?"))) return;
+        } else if (hasEmpty) {
             if (!(await confirmNear("아직 풀지 않은 빈칸이 있습니다.\n그래도 이대로 제출하고 채점하시겠습니까?"))) return;
         } else {
             if (!(await confirmNear("모든 빈칸을 다 채웠습니다! 제출할까요?"))) return;
@@ -2806,12 +2820,12 @@ async function gradeAndSubmitDiv() {
             else if (lv >= 10 && lv <= 13) isCorrect = gradeLv10to13(i, p);
             else isCorrect = gradeVerticalDefault(i, p);
 
-            // 세로셈: 몫·나머지가 맞아도 풀이(곱·뺄셈·내림·몫 칸)에 틀린 숫자를 썼으면 틀림 (2026-12-08)
-            //  - 비워 둔 풀이 줄은 예전처럼 봐줌 (머릿속으로 푼 경우) — 틀린 숫자를 쓴 경우만
+            // 세로셈: 몫·나머지가 맞아도 풀이(곱·뺄셈·내림·몫 칸)를 틀리게 쓰거나 비워 두면 틀림 (2026-12-08)
+            //  - 이 앱은 풀이 절차를 익히는 것이 목적 — 연습장에 풀고 몫·나머지만 적는 것은 맞음으로 치지 않음
             //  - 가로셈(1단계·문제 5)은 몫·나머지로만 채점
             if (isCorrect && window.MathWork && !(lv === 1 || i === 4)) {
                 const dg = MathWork.divDiagnose(i, p, lv, false);
-                const bad = Object.keys(dg.errs || {}).filter(k => dg.errs[k] !== '빈칸');
+                const bad = Object.keys(dg.errs || {});
                 if (bad.length) {
                     isCorrect = false;
                     bad.forEach(k => markDivCell(document.getElementById(`div_q${i}_${k}`), false));
