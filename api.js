@@ -114,13 +114,31 @@
     return loginConn;
   };
   // 로그인 증표(없으면 '') — 서버가 이것으로 누구인지 확인하고 본인 기록만 저장합니다
+  //  - 증표는 1시간마다 새로 받아야 해서, 오래 풀다가 제출하면 그 순간 새로 받습니다. 인터넷이 잠깐 끊겨 못 받으면
+  //    예전에는 빈 증표를 보내 '로그인을 해야 저장돼요'가 떴음(로그인했는데도) → 두 번 더 받아 보고,
+  //    그래도 안 되면 '잠깐 안 됐어요, 다시 시도'로 알림 (진단 결과 저장은 자동으로 다시 시도함) (2026-12-07)
   function loginToken() {
-    return window.loginAuth().then(function (a) {
+    var conn;
+    try { conn = window.loginAuth(); } catch (e) { return Promise.resolve(''); }
+    return conn.catch(function () { return null; }).then(function (a) {
+      if (!a) return '';
       return a.auth.authStateReady().then(function () {
         var u = a.auth.currentUser;
-        return u && !u.isAnonymous ? u.getIdToken() : '';
+        if (!u || u.isAnonymous) return '';            // 정말 로그인하지 않음 → 서버가 '로그인해야 저장돼요'
+        var tries = 0;
+        function get(force) {
+          return u.getIdToken(force).catch(function (err) {
+            if (tries++ >= 2) {
+              var e = new Error('로그인 확인이 잠깐 안 됐어요(인터넷 연결). 푼 것은 그대로 있으니 잠시 후 다시 제출해 주세요.');
+              e.retryable = true;
+              throw e;
+            }
+            return new Promise(function (ok) { setTimeout(ok, 1500 * tries); }).then(function () { return get(true); });
+          });
+        }
+        return get(false);
       });
-    }).catch(function () { return ''; });
+    });
   }
   // 서버(계정.gs LEARN_GUARDED)가 로그인을 확인하는 저장
   var NEED_TOKEN = { submitDiagnostic: 1, submitHundred: 1, submitGugudan: 1, submitUnitTest: 1, submitHelpRequest: 1 };
@@ -142,6 +160,7 @@
         if (!r.ok) { var e = new Error('서버 연결에 실패했습니다 (' + r.status + ')'); e.retryable = (r.status === 429 || r.status >= 500); throw e; }
         return r.json();
       }, function (netErr) {
+        if (netErr && netErr.retryable) throw netErr;   // 로그인 증표를 못 받은 경우: 그 안내를 그대로
         var e = new Error('인터넷 연결이 잠깐 끊겼습니다.'); e.retryable = true; throw e; // 네트워크 오류
       })
       .then(function (res) {
