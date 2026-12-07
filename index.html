@@ -1659,7 +1659,10 @@ function createMulProblem(levelText, forcedParam) {
           }
         }
       } else if (action === 'prev') {
-        if (idx > 0) { const prevEl = seq[idx - 1]; prevEl.focus(); prevEl.value = ''; }
+        if (idx > 0) {
+          const prevEl = seq[idx - 1]; prevEl.focus();
+          if (prevEl.value !== '') { prevEl.value = ''; if (window.MathWork) MathWork.input(prevEl); }   // 지운 것도 현황판에 바로 (코드로 지우면 input 이벤트가 안 생김)
+        }
       } else if (action === 'left') {
         if (idx > 0) seq[idx - 1].focus();
       } else if (action === 'right') {
@@ -2469,7 +2472,10 @@ function divAutoMove(el, action) {
     }
 
     if (nextEl) {
-        if (action === 'prev') nextEl.value = '';
+        if (action === 'prev' && nextEl.value !== '') {
+            nextEl.value = '';
+            if (window.MathWork) MathWork.input(nextEl);   // 지운 것도 현황판에 바로 (코드로 지우면 input 이벤트가 안 생김)
+        }
         nextEl.focus();
     }
 }
