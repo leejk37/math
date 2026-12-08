@@ -2572,10 +2572,12 @@ function buildDivWork(i, p, lv) {
         }
     } else {
         // 10·11단계: 1. 몫 구하기 : D × □ = □ / 2. 나머지 : N − (곱) = □
+        //   11단계는 1번 줄의 □(몫)와 2번 줄의 결과(나머지)를 맨 위 가로셈의 몫·나머지 칸에 자동으로 옮겨 씀 (2026-12-08)
+        const toQ = lv === 11 ? `data-to="div_q${i}_q_0"` : '', toR = lv === 11 ? `data-to="div_q${i}_r"` : '';
         h += line('1. 몫 구하기',
-            row(`${D} × ${B(true)} = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="1"`));
+            row(`${D} × ${B(true, toQ)} = ${R(`data-mirror="divw_p1${i}"`)}`, `data-op="mul" data-a="${D}" data-scale="1"`));
         h += line('2. 나머지',
-            row(`${N} − ${M(`divw_p1${i}`)} = ${R()}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`));
+            row(`${N} − ${M(`divw_p1${i}`)} = ${R(toR)}`, `data-op="sub" data-a="${N}" data-bfrom="divw_p1${i}"`));
     }
     return h + `</div>`;
 }
@@ -2589,7 +2591,7 @@ function onDivwInput(el) {
     }
     divwCheck(el.closest('.divw-row'));
     if (window.MathWork) MathWork.input(el);   // 풀이 과정 기록·실시간 전송 (현황판에 바로 보이게)
-    // 13단계 4번 줄: 몫·나머지 결과 칸에 쓰면 맨 위 가로셈의 몫·나머지 칸에 그대로 옮겨 씀 (2026-12-08)
+    // 11단계 1·2번 줄, 13단계 4번 줄: 몫·나머지 칸에 쓰면 맨 위 가로셈의 몫·나머지 칸에 그대로 옮겨 씀 (2026-12-08)
     if (el.dataset.to) {
         const t = document.getElementById(el.dataset.to);
         if (t && !t.readOnly && t.value !== el.value.slice(0, 2)) {
