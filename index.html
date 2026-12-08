@@ -2005,7 +2005,9 @@ function generateDivProblems() {
   if (workNote) {
     // 11~13단계: 보조칸을 켜고 끄는 버튼은 단계에 하나 — 누르면 세로셈 네 문제 모두 한꺼번에 (2026-12-08, 그전에는 문제마다)
     const aux = (lv >= 11 && lv <= 13) ? ' 보조칸은 채점하지 않아요. <button type="button" class="div-aux-btn" id="div-auxbtn" title="곱셈이 어려우면 눌러요 — 모든 문제에 보조칸이 나와요" onmousedown="event.preventDefault()" onclick="toggleDivAux()">✏️ 보조칸 켜기</button>' : '';
-    workNote.innerHTML = lv >= 2 ? `✏️ 세로셈은 풀이 칸까지 다 바르게 써야 맞아요.${aux}` : '';
+    // 7단계는 세로셈이 아니라 검산식 문제라 안내 문구를 따로 (2026-12-09)
+    workNote.innerHTML = lv === 7 ? '✏️ 검산식은 모든 칸을 바르게 써야 맞아요.'
+      : lv >= 2 ? `✏️ 세로셈은 풀이 칸까지 다 바르게 써야 맞아요.${aux}` : '';
     workNote.style.display = lv >= 2 ? 'inline-block' : 'none';
   }
 
