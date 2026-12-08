@@ -70,6 +70,8 @@ function submitDiagnostic(data) {
     }
     // 풀이 과정(mathwork.js): 문항마다 한 줄 → '풀이과정' 탭 (나눗셈·곱셈·덧셈·뺄셈)
     if (Array.isArray(data.work) && data.work.length) writeWork_(ss, data);
+    // 곱셈·나눗셈 과제 기준(과제.gs): 기준에 못 미치면 저절로 과제, 과제 중이면 통과 횟수 세기 — 오류가 나도 저장은 그대로
+    if (typeof taskAfterSubmit_ === 'function') taskAfterSubmit_(data);
     return '제출이 완료되었습니다!';
   });
 }

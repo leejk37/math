@@ -6,7 +6,7 @@
  */
 
 // 코드를 고칠 때마다 날짜를 바꿔 두면, 웹앱 주소를 브라우저에서 열어 배포 버전을 확인할 수 있습니다.
-var API_VERSION = '2026-12-02 포인트: 80점 이상마다 1포인트(포인트.gs)';
+var API_VERSION = '2026-12-08 곱셈·나눗셈 과제 기준·저절로 과제(과제.gs)';
 
 // 화면에서 부를 수 있는 함수 목록 (여기 없는 이름은 거절)
 var PUBLIC_ACTIONS = {
@@ -47,7 +47,9 @@ var OPTIONAL_ACTIONS = [
   // 과제메일.gs — 실시간 현황판(live.html)의 '📧 과제 보내기' (선생님 로그인, 2026-11-27)
   'sendSlowTasks',
   // 기능개선.gs — 첫 화면 🔧 개선요청: 전교 선생님용 목록·확인 (2026-12-02)
-  'getFeatureRequests', 'markFeatureRequest'
+  'getFeatureRequests', 'markFeatureRequest',
+  // 과제.gs — 곱셈·나눗셈 기준 미달 학생에게 앱 안에서 저절로 과제 (현황판 '📝 과제 기준', 첫 화면 '📌 오늘의 과제', 2026-12-08)
+  'getMyTasks', 'getTaskSetup', 'saveTaskRule', 'cancelAppTask'
 ];
 // 요청이 들어올 때 한 번 채움 (이때는 모든 .gs 파일이 다 읽힌 뒤라 파일 순서와 상관없음)
 function addOptionalActions_() {

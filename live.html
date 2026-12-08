@@ -167,6 +167,15 @@
   .taskmsg { font-size: 14px; color: var(--sub); padding: 10px 0; }
   .taskmsg.err { color: var(--x); }
   .modal h3 { margin: 0 0 10px; }
+  /* 📝 과제 기준 (과제.gs) */
+  .rform { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 6px 0 10px; }
+  .rform select, .rform input[type=number] { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .rform input[type=number] { width: 60px; }
+  .rform .rline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+  .rform label { white-space: nowrap; }
+  .rstate { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .rstate.go { background: #fef3c7; color: #92400e; } .rstate.done { background: #dcfce7; color: #166534; } .rstate.cancel { background: #f1f5f9; color: #64748b; }
+  .rsec { font-weight: 700; margin: 14px 0 4px; }
   /* ✏️ 풀이 과정 (mathwork.js가 work/ 에 보내는 칸 모양) */
   .card.none.working { background: #fffaf0; color: var(--ink); cursor: pointer; border-left-color: #f79009; }
   .card .wkline { margin-top: 6px; font-size: 12px; font-weight: 700; color: #b54708; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -337,6 +346,7 @@
     <span id="who"></span>
     <button id="resetBtn" title="지금 이 시각부터 새로 보이게 화면을 비웁니다. 기록은 지워지지 않습니다.">↺ 화면 초기화</button>
     <button id="taskBtn" title="통과 기준(100칸 등: 반평균+30초, 구구단: 정확도 100%)에 못 미친 학생을 찾아, 확인한 뒤 과제 메일을 보냅니다">📧 과제 보내기</button>
+    <button id="ruleBtn" title="곱셈·나눗셈 단계마다 기준(평균 점수·시간·통과 횟수)을 정하면, 못 미친 학생에게 앱 안에서 저절로 과제가 생깁니다">📝 과제 기준</button>
     <button id="fsBtn" title="큰 화면용: 학생 카드를 가로 5 × 세로 4로 크게 보여 줍니다">⛶ 전체화면</button>
     <button id="loginBtn" class="primary">선생님 로그인</button>
     <button id="logoutBtn" class="hidden">로그아웃</button>
@@ -486,6 +496,7 @@ async function init() {
   $('guImportBtn').onclick = importGuToSheet;
   $('resetBtn').onclick = resetScreen;
   $('taskBtn').onclick = openTasks;
+  $('ruleBtn').onclick = openRules;
   $('resetUndo').onclick = undoReset;
   $('dim').onclick = (e) => { if (e.target.id === 'dim') $('dim').classList.remove('show'); };
   setInterval(render, 30000); // '몇 분 전' 표시 갱신
@@ -1447,6 +1458,111 @@ function taskReq(dryRun, picked) {
     items: (picked || taskState.items).map((x) => ({ num: x.num, name: x.name, op: x.op, stage: x.stage, sec: x.sec, avg: x.avg, n: x.n,
       redo: x.redo || [], faster: x.faster || [], right: x.right || '', score: x.score, kind: x.kind, pass: x.pass, dans: x.dans || [] })) };
 }
+/* ---------- 📝 과제 기준 (과제.gs) ----------
+   곱셈·나눗셈 단계마다 기준을 정하면, 학생이 그 단계를 제출할 때 서버가 그날 평균을 보고 저절로 과제를 냅니다.
+   - 기준: 그날 그 단계 모든 기록의 평균 점수 ≥ 점수 기준, 평균 시간 ≤ 기준 시간 (둘 중 하나라도 못 미치면 과제)
+   - 기준 시간: 정한 시간(예: 3분) 또는 반평균 + 몇 초
+   - 과제는 '점수 기준 이상 + 기준 시간 안' 풀이가 통과 횟수만큼 쌓이면 끝남 (학생 첫 화면 '📌 오늘의 과제')
+   단계 목록은 index.html의 curriculumData와 같아야 함 */
+const TASK_STAGES = {
+  '곱셈': ['1단계(3143)', '2단계(3144)', '3단계(3145)', '4단계(3211)', '5단계(3212)', '6단계(3213)', '7단계(3214)', '8단계(3215)',
+    '9단계(3216)', '10단계(3217)', '11단계(4131)', '12단계(4132)'],
+  '나눗셈': ['1단계(3221)', '2단계(3222)', '3단계(3223)', '4단계(3224)', '5단계(3225)', '6단계(3226)', '7단계(3227)', '8단계(3228)',
+    '9단계(3229)', '10단계(4133)', '11단계(4134)', '12단계(4135)', '13단계(4136)']
+};
+let ruleState = null;
+async function openRules() {
+  if (!user || $('board').classList.contains('hidden')) return;
+  ruleState = { rules: [], tasks: [], msg: '불러오는 중…', err: false, edit: ruleState && ruleState.edit || null };
+  renderRules();
+  $('dim').classList.add('show');
+  try {
+    const r = await callApi('getTaskSetup', [{ idToken: await user.getIdToken() }, $('grade').value, $('classNum').value]);
+    if (r && r.status === 'error') throw new Error(r.message);
+    ruleState.rules = r.rules || []; ruleState.tasks = r.tasks || []; ruleState.avgMin = r.avgMin || 3; ruleState.msg = '';
+  } catch (e) {
+    ruleState.msg = String(e.message).includes('설치되지') ? '서버에 과제 기능이 아직 올라가지 않았습니다. 몇 분 뒤 다시 열어 주세요.' : '불러오지 못했습니다: ' + e.message;
+    ruleState.err = true;
+  }
+  if (ruleState) renderRules();
+}
+function ruleTimeText(r) { return r.mode === '반평균' ? `반평균 + ${r.sec}초` : `${mmss(r.sec)} 안`; }
+function renderRules() {
+  const s = ruleState, showNames = $('showNames').checked;
+  const e = s.edit || { op: '나눗셈', code: '', score: 80, mode: '정한시간', sec: 180, need: 2, on: true };
+  const stageOpts = (op) => TASK_STAGES[op].map((t) => { const c = (t.match(/\((\d+)\)/) || [])[1]; return `<option value="${c}" ${c === e.code ? 'selected' : ''}>${t}</option>`; }).join('');
+  const rulesHtml = s.rules.length ? `<table class="tasklist"><thead><tr><th>영역 · 단계</th><th>평균 점수</th><th>평균 시간</th><th>과제 끝내기</th><th>상태</th><th></th></tr></thead><tbody>
+    ${s.rules.map((r, i) => `<tr><td>${esc(r.op)} · ${esc(r.stage || r.code)}</td><td>${r.score}점 이상</td><td>${esc(ruleTimeText(r))}</td>
+      <td>통과 ${r.need}번</td><td>${r.on ? '<span class="rstate go">켬</span>' : '<span class="rstate cancel">끔</span>'}</td>
+      <td><button data-redit="${i}">고치기</button> <button data-rtoggle="${i}">${r.on ? '끄기' : '켜기'}</button></td></tr>`).join('')}</tbody></table>`
+    : '<div class="taskmsg">아직 정한 기준이 없습니다. 아래에서 단계를 골라 기준을 정해 주세요.</div>';
+  const open = s.tasks.filter((t) => t.state === '진행중'), other = s.tasks.filter((t) => t.state !== '진행중').slice(0, 40);
+  const taskRow = (t) => `<tr><td><b>${esc(t.num)}번</b> ${showNames ? esc(t.name) : ''}</td><td>${esc(t.op)} · ${esc(t.stage || t.code)}</td>
+    <td>${t.state === '진행중' ? `<b>${t.done}</b> / ${t.need}번` : t.state === '완료' ? '<span class="rstate done">완료</span>' : '<span class="rstate cancel">취소</span>'}</td>
+    <td><small>${new Date(t.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small><div class="tdet">${esc(t.why)}</div></td>
+    <td>${t.state === '진행중' ? `<button data-tcancel="${esc(t.id)}">취소</button>` : ''}</td></tr>`;
+  $('modal').innerHTML = `<h3>📝 과제 기준 <small style="color:var(--sub);font-weight:500">${esc($('grade').value)}학년 ${esc($('classNum').value)} · 곱셈·나눗셈</small></h3>
+    <div class="taskmsg" style="padding:0 0 6px">학생이 그 단계를 제출할 때마다 그날 평균을 봅니다. <b>평균 점수가 기준보다 낮거나 평균 시간이 기준보다 길면</b> 저절로 과제가 생기고,
+      학생 첫 화면에 「📌 오늘의 과제」로 뜹니다. 기준을 넘긴 풀이(한 번에 점수 기준 이상 + 시간 안)가 정한 횟수만큼 쌓이면 과제가 끝납니다.</div>
+    ${rulesHtml}
+    <div class="rform">
+      <div class="rline"><b>${s.edit && s.edit.code ? '기준 고치기' : '새 기준'}</b>
+        <select id="rOp"><option ${e.op === '곱셈' ? 'selected' : ''}>곱셈</option><option ${e.op === '나눗셈' ? 'selected' : ''}>나눗셈</option></select>
+        <select id="rCode">${stageOpts(e.op)}</select></div>
+      <label>평균 점수 <input type="number" id="rScore" min="0" max="100" step="10" value="${e.score}">점 이상</label>
+      <label><input type="radio" name="rMode" value="정한시간" ${e.mode !== '반평균' ? 'checked' : ''}> 평균 시간 <input type="number" id="rMin" min="0" max="60" value="${e.mode !== '반평균' ? Math.floor(e.sec / 60) : 3}">분
+        <input type="number" id="rSec" min="0" max="59" step="5" value="${e.mode !== '반평균' ? e.sec % 60 : 0}">초 안</label>
+      <label><input type="radio" name="rMode" value="반평균" ${e.mode === '반평균' ? 'checked' : ''}> 반평균 + <input type="number" id="rPlus" min="0" max="600" step="5" value="${e.mode === '반평균' ? e.sec : 30}">초 안
+        <small style="color:var(--sub)">(오늘 그 단계를 푼 학생이 ${s.avgMin || 3}명 이상일 때부터 판단)</small></label>
+      <label>과제 끝내기: 기준 넘은 풀이 <input type="number" id="rNeed" min="1" max="10" value="${e.need}">번</label>
+      <button class="primary" id="rSave">저장</button>${s.edit ? ' <button id="rNew">새로 쓰기</button>' : ''}
+    </div>
+    ${s.msg ? `<div class="taskmsg${s.err ? ' err' : ''}">${esc(s.msg)}</div>` : ''}
+    <div class="rsec">진행 중인 과제 (${open.length}명)</div>
+    ${open.length ? `<table class="tasklist"><thead><tr><th>학생</th><th>단계</th><th>통과</th><th>생긴 때 · 까닭</th><th></th></tr></thead><tbody>${open.map(taskRow).join('')}</tbody></table>` : '<div class="taskmsg">진행 중인 과제가 없습니다.</div>'}
+    ${other.length ? `<div class="rsec">끝난 과제 (최근 2주)</div><table class="tasklist"><tbody>${other.map(taskRow).join('')}</tbody></table>` : ''}
+    <div class="foot"><button id="rReload">새로 고침</button> <button id="rClose">닫기</button></div>`;
+  $('rClose').onclick = () => { ruleState = null; $('dim').classList.remove('show'); };
+  $('rReload').onclick = openRules;
+  $('rOp').onchange = () => { ruleState.edit = { ...ruleForm(), op: $('rOp').value, code: '' }; renderRules(); };
+  $('rSave').onclick = () => saveRule(ruleForm());
+  if ($('rNew')) $('rNew').onclick = () => { ruleState.edit = null; renderRules(); };
+  $('modal').querySelectorAll('[data-redit]').forEach((b) => { b.onclick = () => { ruleState.edit = { ...s.rules[Number(b.dataset.redit)] }; renderRules(); }; });
+  $('modal').querySelectorAll('[data-rtoggle]').forEach((b) => { b.onclick = () => {
+    const r = s.rules[Number(b.dataset.rtoggle)];
+    if (r.on && !confirm(`${r.op} ${r.stage} 기준을 끕니다. 이 단계의 진행 중인 과제도 모두 취소됩니다. 계속할까요?`)) return;
+    saveRule({ ...r, on: !r.on });
+  }; });
+  $('modal').querySelectorAll('[data-tcancel]').forEach((b) => { b.onclick = () => cancelTask(b.dataset.tcancel); });
+}
+function ruleForm() {
+  const mode = ($('modal').querySelector('input[name=rMode]:checked') || {}).value || '정한시간';
+  const code = $('rCode').value, label = ($('rCode').selectedOptions[0] || {}).textContent || '';
+  return { op: $('rOp').value, code, stage: label.replace(/\(.*$/, ''), score: Number($('rScore').value), mode,
+    sec: mode === '반평균' ? Number($('rPlus').value) : (Number($('rMin').value) || 0) * 60 + (Number($('rSec').value) || 0),
+    need: Number($('rNeed').value), on: true };
+}
+async function saveRule(rule) {
+  if (rule.mode !== '반평균' && !rule.sec) { alert('기준 시간을 적어 주세요.'); return; }
+  const ex = ruleState.rules.find((r) => r.op === rule.op && r.code === rule.code);
+  if (ex && !ruleState.edit && !confirm(`${rule.op} ${rule.stage} 기준이 이미 있습니다. 새 값으로 바꿀까요?`)) return;
+  $('modal').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try {
+    const r = await callApi('saveTaskRule', [{ idToken: await user.getIdToken() }, $('grade').value, $('classNum').value, rule]);
+    if (r && r.status === 'error') throw new Error(r.message);
+    ruleState.edit = null;
+    await openRules();
+  } catch (e) { alert('저장하지 못했습니다: ' + e.message); renderRules(); }
+}
+async function cancelTask(id) {
+  if (!confirm('이 과제를 취소할까요? 학생 화면에서 사라집니다.')) return;
+  try {
+    const r = await callApi('cancelAppTask', [{ idToken: await user.getIdToken() }, $('grade').value, $('classNum').value, id]);
+    if (r && r.status === 'error') throw new Error(r.message);
+    await openRules();
+  } catch (e) { alert('취소하지 못했습니다: ' + e.message); }
+}
+
 async function openTasks() {
   if (!user || $('board').classList.contains('hidden')) return;
   const gapSec = Number(store.get('taskGap', '30')) || 30, minN = Number(store.get('taskMinN', '5')) || 1;
