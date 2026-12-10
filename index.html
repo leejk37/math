@@ -3146,7 +3146,7 @@ setTimeout(() => {
       const subSelect = document.getElementById('div-subLevel');
       if (!subSelect || !curriculumData['나눗셈']) return;
       subSelect.innerHTML = '';
-      const importantLevels = [6, 9, 11, 12]; // 💡 중요 단계: 굵은 빨간 글씨, 배경은 흰색 (2026-12-11)
+      const importantLevels = [6, 9, 11, 13]; // 💡 중요 단계: 굵은 빨간 글씨, 배경은 흰색 (2026-12-11)
       const isImportant = (text) => importantLevels.includes(parseInt(String(text).split('단계')[0], 10));
       curriculumData['나눗셈'].forEach(levelText => {
         const opt = new Option(levelText, levelText);
