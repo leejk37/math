@@ -3146,17 +3146,26 @@ setTimeout(() => {
       const subSelect = document.getElementById('div-subLevel');
       if (!subSelect || !curriculumData['나눗셈']) return;
       subSelect.innerHTML = '';
-      const importantLevels = [6, 9, 11, 13]; // 💡 중요 단계(받아내림/나머지 등 핵심 개념이 강화되는 단계) 강조 표시
+      const importantLevels = [6, 9, 11, 12]; // 💡 중요 단계: 굵은 빨간 글씨, 배경은 흰색 (2026-12-11)
+      const isImportant = (text) => importantLevels.includes(parseInt(String(text).split('단계')[0], 10));
       curriculumData['나눗셈'].forEach(levelText => {
-        const lv = parseInt(levelText.split('단계')[0], 10);
         const opt = new Option(levelText, levelText);
-        if (importantLevels.includes(lv)) {
-          opt.style.color = '#dc2626';
-          opt.style.fontWeight = 'bold';
-          opt.style.backgroundColor = '#fef2f2';
-        }
+        // 모든 단계에 색·굵기·배경을 직접 정해 둠 (정하지 않으면 목록을 펼칠 때 선택 칸의 색을 물려받음)
+        const important = isImportant(levelText);
+        opt.style.color = important ? '#dc2626' : '#0f172a';
+        opt.style.fontWeight = important ? 'bold' : 'normal';
+        opt.style.backgroundColor = '#fff';
         subSelect.add(opt);
       });
+      // 닫힌 선택 칸도 고른 단계에 맞춰: 중요 단계면 빨간 글씨, 배경은 늘 흰색
+      const paint = () => {
+        const important = isImportant(subSelect.value);
+        subSelect.style.color = important ? '#dc2626' : '#0f172a';
+        subSelect.style.fontWeight = important ? 'bold' : 'normal';
+        subSelect.style.backgroundColor = '#fff';
+      };
+      if (!subSelect.dataset.paintBound) { subSelect.addEventListener('change', paint); subSelect.dataset.paintBound = '1'; }
+      paint();
     }
 // ==========================================
     // 5. 덧셈(Add) 자바스크립트 구현 (라우터 및 공통 제어)
