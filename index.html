@@ -1680,7 +1680,15 @@ function createMulProblem(levelText, forcedParam) {
     function getMulRowValue(qIndex, rowName) { let valStr = ''; for (let c = 0; c < 5; c++) { let el = document.getElementById(`mul_q${qIndex}_${rowName}_${c}`); if(el) valStr += el.value; } return valStr === '' ? null : parseInt(valStr, 10); }
     
     function gradeMulRow(qIndex, rowName, expectedVal) {
-      let actualVal = getMulRowValue(qIndex, rowName); let isCorrect = (actualVal === expectedVal); if (rowName === 'p2' && actualVal === expectedVal / 10) isCorrect = true; 
+      let actualVal = getMulRowValue(qIndex, rowName); let isCorrect = (actualVal === expectedVal);
+      // 십의 자리 곱(p2): 칸마다 자리를 맞대어 봄 — 일의 자리 0은 써도, 비워도 맞음. '0 2 0 1 0'처럼 0을 앞에 쓰고 밀지 않은 줄은 틀림 (2026-12-11)
+      if (rowName === 'p2') {
+        const es = String(expectedVal), cells = [];
+        for (let c = 0; c < 5; c++) { const el = document.getElementById(`mul_q${qIndex}_p2_${c}`); if (el) cells.push(el); }
+        isCorrect = cells.length === es.length && cells.some(el => el.value !== '') &&
+          cells.every((el, k) => el.value === es[k] || (k === cells.length - 1 && es[k] === '0' && el.value === ''));
+      }
+      
       for (let c = 0; c < 5; c++) { let el = document.getElementById(`mul_q${qIndex}_${rowName}_${c}`); if (el) { if (el.value !== '') el.classList.add(isCorrect ? 'correct' : 'incorrect'); el.readOnly = true; } }
       return isCorrect ? 1 : 0;
     }

@@ -406,7 +406,7 @@
       var v = Number(el.value);
       if (pl.row) {
         var rv = rowVal(pl.row);
-        if (rv !== null && (rv === pl.v || (pl.row === 'p2' && rv === pl.v / 10))) return { ok: true };   // 채점과 같게: 십의 자리 곱은 0을 빼고 써도 맞음
+        if (rv !== null && rv === pl.v) return { ok: true };   // 십의 자리 곱의 일의 자리 0을 비운 경우는 칸마다 판정(빈칸은 판정하지 않음). '02010'처럼 밀지 않은 줄은 틀림 (2026-12-11)
       }
       if (v === pl.e) return { ok: true, type: pl.t };
       if (pl.cin > 0 && pl.bare !== null && v === pl.bare) return { ok: false, type: '올림 안 더함' };
