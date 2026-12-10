@@ -221,6 +221,7 @@
   table.wkg td.lb { border-bottom: 2px solid #344054; }
   table.wkg td.lr { border-right: 2px solid #344054; }
   table.wkg td.cy { font-size: 9px; height: 11px; border: none; }
+  table.wkg td.gz { color: #98a2b3; font-weight: 400; outline: 1px dashed #98a2b3; outline-offset: -3px; }
   table.wkg td.err, .wki .in.err { background: #fee4e2; color: #b42318; }
   table.wkg td.root, .wki .in.root { background: #f04438; color: #fff; }
   .wki { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; min-height: 30px; }
@@ -1078,9 +1079,9 @@ function normSnap(g) {
 }
 function drawSnap(g, errs, rk) {
   const mark = (key) => (key && errs[key] ? (rk.has(key) ? ' root' : ' err') : '');
-  // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선
+  // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선 · 1024 점선 0(뺀 차가 0, 앱이 표시)
   const table = (rows) => `<table class="wkg">${(rows || []).map((tr) => `<tr>${tr.map((c) => {
-    const f = c[1] || 0, cls = (f & 1 ? ' lb' : '') + (f & 2 ? ' lr' : '') + (f & 4 ? ' in' : '') + (f & 8 ? ' cy' : '') + (f & 16 ? ' sl' : '') + mark(c[2]);
+    const f = c[1] || 0, cls = (f & 1 ? ' lb' : '') + (f & 2 ? ' lr' : '') + (f & 4 ? ' in' : '') + (f & 8 ? ' cy' : '') + (f & 16 ? ' sl' : '') + (f & 1024 ? ' gz' : '') + mark(c[2]);
     return `<td class="${cls.trim()}" title="${esc(c[2] && errs[c[2]] ? errs[c[2]] + ' 오류' : '')}">${esc(c[0])}</td>`;
   }).join('')}</tr>`).join('')}</table>`;
   if (g && g.t === 1) return table(g.rows);

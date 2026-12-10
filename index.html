@@ -58,6 +58,8 @@
     .math-grid-table.div-compact td { width: 24px; height: 28px; font-size: 18px; }
     .math-grid-table.div-compact .cell-input { font-size: 18px; }
     
+    /* 뺀 차가 0인 자리: 교과서처럼 점선 0 (앱이 표시, 학생은 쓰지 않음) — 2026-12-11 */
+    .cell-input.div-ghost0 { color: #94a3b8 !important; font-weight: normal !important; border: 2px dashed #94a3b8 !important; border-radius: 4px; }
     .cell-input { width: 100%; height: 100%; box-sizing: border-box; margin: 0; padding: 0; border: none; outline: none !important; text-align: center; font-size: 22px; font-family: 'Courier New', Courier, monospace; background: transparent; color: #0f172a; caret-color: #ea580c; }
     .cell-input:focus { background-color: #e0f2fe; }
     
@@ -2282,6 +2284,7 @@ function getDivLevelInfo(el) {
 // 1. 입력 감지 함수 (메인 라우터)
 // ==========================================
 function onDivCellInput(el) {
+    el.classList.remove('div-ghost0');   // 점선 0 칸에 학생이 직접 쓰면 보통 칸으로
     const val = el.value.replace(/[^0-9]/g, '');
     el.value = val;
 
@@ -2301,6 +2304,7 @@ function onDivCellInput(el) {
     } else {
         handleInputVertical(el, info, val);
     }
+    divRefreshGhosts(info.qIdx, info.lv);
     if (window.MathWork) MathWork.input(el);   // 풀이 과정 기록·실시간 전송
 }
 
@@ -2502,6 +2506,7 @@ function divAutoMove(el, action) {
     if (nextEl) {
         if (action === 'prev' && nextEl.value !== '') {
             nextEl.value = '';
+            divRefreshGhosts(info.qIdx, info.lv);
             if (window.MathWork) MathWork.input(nextEl);   // 지운 것도 현황판에 바로 (코드로 지우면 input 이벤트가 안 생김)
         }
         nextEl.focus();
@@ -2742,6 +2747,29 @@ function divSkipLeading(i, key, lv) {
     return false;
 }
 
+// 뺀 차가 0인 자리 (2026-12-11): 교과서처럼 점선 0을 앱이 표시 — 학생은 쓰지 않고 내려 쓰는 수로 넘어감
+//   2~6단계 84÷4(8−8=0)의 십의 칸 · 8·9단계 915÷9(9−9=0)의 뺀 차 줄 앞 칸 · 12·13단계 640÷32(64−64=0)의 뺀 차 일의 칸
+//   그 밖의 '앞자리 빈칸'(곱이 한 자리, 뺀 차·나머지가 한 자리)은 지금처럼 비워 둠 — 10~13단계와 같은 규칙
+//   채점·풀이 진단은 이 칸을 0으로 읽음(결과는 비워 둘 때와 같음). 현황판에도 점선 0으로 보임
+function divZeroDiffKeys(i, lv) {
+    const p = divProblems[i];
+    if (!p || i === 4 || lv < 2 || lv === 7 || lv > 13) return [];
+    if (lv <= 6) return (String(p.quotient).length === 2 && document.getElementById(`div_q${i}_step2_1`)) ? ['step2_0'] : [];
+    if (lv === 8 || lv === 9) return divPlan89(p).rows.filter(r => r.kind === 'diff' && r.k === 1 && r.width >= 2).map(r => r.key + '_0');
+    return String(p.quotient).length === 2 ? ['step2_1'] : [];
+}
+function divRefreshGhosts(i, lv) {
+    if (lv === undefined) lv = parseInt(document.getElementById('div-subLevel').value, 10);
+    divZeroDiffKeys(i, lv).forEach(k => {
+        const el = document.getElementById(`div_q${i}_${k}`);
+        if (!el || el.readOnly) return;
+        const ghost = el.classList.contains('div-ghost0');
+        if (ghost) el.value = '';                         // 다시 판정하기 전에 비움
+        if (el.value === '' && divSkipLeading(i, k, lv)) { el.value = '0'; el.classList.add('div-ghost0'); }
+        else if (ghost) el.classList.remove('div-ghost0');
+    });
+}
+
 // 커서가 갈 수 있는 칸인가: 없는 칸, 숨긴 보조칸(12·13단계에서 안 켠 경우)은 건너뜀
 function divCellUsable(el) {
     return !!el && !el.closest('tr.div-aux-off');
@@ -2805,7 +2833,8 @@ function getNextElVertical(info, action) {
         // 숨긴 보조칸·없는 칸은 건너뛰고 앞 칸으로
         for (let k = currentIdx - 1; k >= 0; k--) {
             const el = document.getElementById(`div_q${info.qIdx}_${flow[k]}`);
-            if (divCellUsable(el) && !(el.value === '' && divSkipLeading(info.qIdx, flow[k], info.lv))) return el;
+            const empty = !el || el.value === '' || el.classList.contains('div-ghost0');   // 점선 0은 빈칸처럼 건너뜀
+            if (divCellUsable(el) && !(empty && divSkipLeading(info.qIdx, flow[k], info.lv))) return el;
         }
         if (info.qIdx > 0) {
             const prevFlow = getDivFocusFlow(info.qIdx - 1, info.lv);
