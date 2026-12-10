@@ -30,7 +30,7 @@
    * 카드에 표 하나뿐이면 { t:1, rows } (나눗셈·세로셈)
    * 그 밖에는 { t:2, toks } — 글자·입력칸·표를 나온 순서대로 (가로셈 "34 + 58 =" 뒤 답 칸, 모으기·가르기, 혼합 계산)
    *   toks 한 개: [글자] · [값, 4, 칸 이름] · ['', 32, rows](표) · [수, 64](주어진 수 상자) · ['', 128](줄 바꿈) · [이름, 512](풀이 줄 이름)
-   * 칸 표시(f): 1 가로 실선 · 2 나눗셈 괄호 · 4 입력칸 · 8 받아올림·받아내림 칸(작게) · 16 사선(빌려준 자리) · 1024 점선 0(곱 줄의 자릿값 0)
+   * 칸 표시(f): 1 가로 실선 · 2 나눗셈 괄호 · 4 입력칸 · 8 받아올림·받아내림 칸(작게) · 16 사선(빌려준 자리) · 1024 곱 줄의 자릿값 0 칸(점선)
    */
   function cellFlags(td) {
     var st = td.getAttribute('style') || '', cn = td.className || '', f = 0;
@@ -49,7 +49,7 @@
           if (/\bln\b/.test(td.className || '')) f |= 1;
           if (inp && /\b(carry|borrow)\b/.test(inp.className || '')) f |= 8;
         }
-        if (!inp && td.querySelector('.div-dz')) f |= 1024;                              // 곱 줄의 자릿값 점선 0 (앱이 표시)
+        if (inp && /_z\d+$/.test(inp.id)) f |= 1024;                                       // 곱 줄의 자릿값 0 칸 (점선, 학생이 씀)
         if (inp) return [inp.value, f | 4, keyOf(inp.id) || ''];
         return [td.textContent.replace(/\s+/g, ' ').trim(), f];
       });
@@ -471,6 +471,7 @@
           qPush(row.end);
           var v = num(ks);
           push(ks, '곱', v === null ? null : v === row.exp);
+          for (var z = 0; z < (row.zeros || 0); z++) { var kz = row.key + '_z' + z; if (has(kz)) push([kz], '곱', raw(kz) === '' ? null : raw(kz) === '0'); }   // 자릿값 0 (2026-12-11)
         }
       });
       qPush(99);
@@ -506,6 +507,8 @@
             for (var z = 1; z <= extra && !ok; z++) if (v === prod * Math.pow(10, z)) ok = true;   // 자리 맞춘 0 허용
             push(pr, '곱', ok);
           }
+          var rowKey = pr[0].replace(/_\d+$/, '');   // 곱 줄의 자릿값 0 칸 (2·3·4·5·6단계 몫 두 자리, 12·13단계) — 2026-12-11
+          for (var z = 0; z < 3; z++) { var kz = rowKey + '_z' + z; if (has(kz)) push([kz], '곱', raw(kz) === '' ? null : raw(kz) === '0'); }
         }
         if (!last) {
           var dr = rows[ri++];

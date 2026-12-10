@@ -58,8 +58,6 @@
     .math-grid-table.div-compact td { width: 24px; height: 28px; font-size: 18px; }
     .math-grid-table.div-compact .cell-input { font-size: 18px; }
     
-    /* 곱 줄의 자릿값 0: 교과서처럼 점선 0 (앱이 표시, 학생은 쓰지 않음) — 2026-12-11. 예) 146÷2 → 14⁰(140), 146−140=6 */
-    .div-dz { display: inline-flex; align-items: center; justify-content: center; width: 78%; height: 78%; box-sizing: border-box; color: #94a3b8; font-family: 'Courier New', Courier, monospace; font-size: 20px; border: 2px dashed #94a3b8; border-radius: 4px; }
     .cell-input { width: 100%; height: 100%; box-sizing: border-box; margin: 0; padding: 0; border: none; outline: none !important; text-align: center; font-size: 22px; font-family: 'Courier New', Courier, monospace; background: transparent; color: #0f172a; caret-color: #ea580c; }
     .cell-input:focus { background-color: #e0f2fe; }
     
@@ -1976,10 +1974,10 @@ function createDivProblem(levelText, qIndex) {
 // flow: 입력 순서 (q_c · stepN_k · r)
 // ==========================================
 function divPlan89(p) {
-  // 2026-12-11 교과서식(B): 곱 줄은 자릿값 0을 점선으로 붙이고(856÷4 → 8⁰⁰ = 800), 뺀 차 줄에는 남은 수 전체를 씀(856−800=56)
-  //   예) 856÷4 → 8⁰⁰ / 56 / 4⁰ / 16 / 16 / 나머지 0 · 915÷9 → 9⁰⁰ / 15 / (몫 0) / 9 / 나머지 6 · 146÷2 → 14⁰ / 6 / 6 / 나머지 0
+  // 2026-12-11 교과서식(B): 곱 줄 끝에 자릿값 0을 학생이 씀(856÷4 → 8 + 00 = 800, 점선 칸), 뺀 차 줄에는 남은 수 전체를 씀(856−800=56)
+  //   예) 856÷4 → 800 / 56 / 40 / 16 / 16 / 나머지 0 · 915÷9 → 900 / 15 / (몫 0) / 9 / 나머지 6 · 146÷2 → 140 / 6 / 6 / 나머지 0
   //   남은 수가 나누는 수보다 작으면(뒤 몫이 모두 0) 뺀 차 줄 없이 그 수를 나머지 칸에 씀
-  // rows: { key, kind:'prod'|'diff', end(끝 열), width, exp, zeros(곱 줄 뒤 점선 0 개수), rem·k·start(뺀 차) }
+  // rows: { key, kind:'prod'|'diff', end(곱 숫자의 끝 열), width, exp(0을 뺀 곱), zeros(곱 뒤 자릿값 0 칸 수, stepN_z0…), rem·k·start(뺀 차) }
   const digits = String(p.dividend).split('').map(Number), d = p.divisor, L = digits.length;
   const rows = [], flow = [], qs = [];
   let cur = 0, started = false, n = 0;
@@ -1987,6 +1985,7 @@ function divPlan89(p) {
     n++;
     rows.push(Object.assign({ key: 'step' + n, kind, end, width, exp, line: kind === 'prod' }, extra || {}));
     for (let c = 0; c < width; c++) flow.push('step' + n + '_' + c);
+    for (let z = 0; z < ((extra && extra.zeros) || 0); z++) flow.push('step' + n + '_z' + z);   // 곱 줄의 자릿값 0 (학생이 씀)
   };
   digits.forEach((dg, idx) => {
     cur = cur * 10 + dg;
@@ -2006,9 +2005,6 @@ function divPlan89(p) {
   return { rows, flow, qs, remainder: p.dividend % d };
 }
 window.divPlan89 = divPlan89;
-
-// 곱 줄의 자릿값 0 칸 (점선 0, 입력 칸 아님 — 채점·진단하지 않음) 2026-12-11
-const divDzTd = (extra = '') => `<td class="div-dz-td" style="border: 1px dashed #94a3b8; text-align: center; ${extra}"><span class="div-dz">0</span></td>`;
 
 function generateDivProblems() {
   const levelText = document.getElementById('div-subLevel').value;
@@ -2034,6 +2030,9 @@ function generateDivProblems() {
   }
 
   const buildCell = (id, extraStyle = "") => `<input type="text" maxlength="1" id="${id}" class="cell-input" oninput="onDivCellInput(this)" onkeydown="onDivCellKeydown(this, event)" style="${extraStyle}">`;
+  // 곱 줄의 자릿값 0 칸 (2026-12-11, 교과서식): 학생이 직접 0을 씀 — 점선 테두리로 '0을 쓰는 자리'임을 보여 줌
+  //   칸 이름 stepN_z0, stepN_z1 … (곱의 숫자 칸과 따로, 0이어야 맞음). 예) 146÷2 → 14 + 0 = 140, 856÷4 → 8 + 00 = 800
+  const zeroTd = (id, extra = '') => `<td style="border: 1px dashed #94a3b8; ${extra}">${buildCell(id, 'border: 2px dashed #94a3b8; border-radius: 4px; color: #64748b;')}</td>`;
 
   for (let i = 0; i < 5; i++) {
     let p = createDivProblem(levelText, i);
@@ -2153,7 +2152,7 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                     html += `<td style="border: 1px dashed #94a3b8;"></td>`;
                     html += `<td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_0`)}</td>`;
                     html += `<td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_1`)}</td>`;
-                    html += divDzTd('border-bottom: 2px solid #0f172a;');   // 643÷32 → 64⁰(640) (2026-12-11)
+                    html += zeroTd(`div_q${i}_step1_z0`, 'border-bottom: 2px solid #0f172a;');   // 643÷32 → 64 + 0 = 640 (2026-12-11)
                     html += `</tr>`;
 
                     html += `<tr>`;
@@ -2209,8 +2208,8 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                         html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_0`)}</td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_1`, "color: #94a3b8;")}</td></tr>`;
                         html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8;">${buildCell(`div_q${i}_r`, "color: #0f172a; font-weight: bold;")}</td></tr>`;
                     } else {
-                        // 십의 자리 몫의 곱: 84÷4 → 8⁰(80). 일의 자리 0은 점선(앱이 표시) — 2026-12-11 (그전에는 학생이 회색 0을 입력)
-                        html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_0`)}</td>${divDzTd('border-bottom: 2px solid #0f172a;')}</tr>`;
+                        // 십의 자리 몫의 곱: 84÷4 → 8 + 0 = 80. 일의 자리 0은 학생이 점선 칸에 씀 — 2026-12-11 (그전에는 회색 칸, 비워도 맞음)
+                        html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_0`)}</td>${zeroTd(`div_q${i}_step1_z0`, 'border-bottom: 2px solid #0f172a;')}</tr>`;
                         if (lv === 2 || (lv === 5 && qLen === 2)) {
                             html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8;">${buildCell(`div_q${i}_step2_0`)}</td></tr>`;
                             html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step3_0`)}</td></tr>`;
@@ -2228,7 +2227,7 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                         for (let c = 0; c < 3; c++) {
                             let bottomStyle = hasBottomLine ? 'border-bottom: 2px solid #0f172a;' : '';
                             if (c >= startCol && c <= endCol) rowHtml += `<td style="border: 1px dashed #94a3b8; ${bottomStyle}">${buildCell(`div_q${i}_${rowId}_${c - startCol}`)}</td>`;
-                            else if (c > endCol && c <= endCol + zeros) rowHtml += divDzTd(bottomStyle);   // 곱 줄의 자릿값 0 (점선)
+                            else if (c > endCol && c <= endCol + zeros) rowHtml += zeroTd(`div_q${i}_${rowId}_z${c - endCol - 1}`, bottomStyle);   // 곱 줄의 자릿값 0 (학생이 씀)
                             else rowHtml += `<td style="border: 1px dashed #94a3b8; ${bottomStyle}"></td>`;
                         }
                         return rowHtml + `</tr>`;
@@ -2268,8 +2267,8 @@ let showRemainder = p.remainder > 0 || lv >= 3;
 // ==========================================
 // 나눗셈 오토포커스 및 이벤트 핸들러
 // ==========================================
-const divFocusFlowLv2 = ['q_0', 'step1_0', 'step2_0', 'q_1', 'step3_0', 'r'];   // step1_1(곱의 일의 자리 0)은 점선 0으로 바뀜 (2026-12-11)
-const divFocusFlowLv3 = ['q_0', 'step1_0', 'step2_0', 'step2_1', 'q_1', 'step3_0', 'step3_1', 'r'];
+const divFocusFlowLv2 = ['q_0', 'step1_0', 'step1_z0', 'step2_0', 'q_1', 'step3_0', 'r'];   // step1_z0: 곱의 자릿값 0 (학생이 씀, 2026-12-11)
+const divFocusFlowLv3 = ['q_0', 'step1_0', 'step1_z0', 'step2_0', 'step2_1', 'q_1', 'step3_0', 'step3_1', 'r'];
 
 // ==========================================
 // 공통 유틸리티: DOM에서 문제 정보 추출 (중복 코드 제거)
@@ -2456,7 +2455,7 @@ function getFlowLv10to13(qLen, lv) {
     } else {
         return [
             'q_0', 'q_1',
-            'carry_0', 'step1_0', 'step1_1',            // 몫 십의 자리 곱 (보조격자 → 왼쪽부터)
+            'carry_0', 'step1_0', 'step1_1', 'step1_z0', // 몫 십의 자리 곱 (보조격자 → 왼쪽부터) + 자릿값 0 (2026-12-11)
             'step2_1', 'step2_0', 'step2_2',            // 뺀 차는 오른쪽부터, 그다음 내려 쓰는 수
             'q_2',                                      // 💡 일의 자리 몫 복귀
             'step3_0', 'carry_1', 'step3_1', 'step3_2', // 몫 일의 자리 곱 (왼쪽부터, 보조격자 거침)
