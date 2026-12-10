@@ -1079,7 +1079,7 @@ function normSnap(g) {
 }
 function drawSnap(g, errs, rk) {
   const mark = (key) => (key && errs[key] ? (rk.has(key) ? ' root' : ' err') : '');
-  // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선 · 1024 점선 0(뺀 차가 0, 앱이 표시)
+  // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선 · 1024 점선 0(곱 줄의 자릿값 0, 앱이 표시)
   const table = (rows) => `<table class="wkg">${(rows || []).map((tr) => `<tr>${tr.map((c) => {
     const f = c[1] || 0, cls = (f & 1 ? ' lb' : '') + (f & 2 ? ' lr' : '') + (f & 4 ? ' in' : '') + (f & 8 ? ' cy' : '') + (f & 16 ? ' sl' : '') + (f & 1024 ? ' gz' : '') + mark(c[2]);
     return `<td class="${cls.trim()}" title="${esc(c[2] && errs[c[2]] ? errs[c[2]] + ' 오류' : '')}">${esc(c[0])}</td>`;

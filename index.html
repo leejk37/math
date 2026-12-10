@@ -58,8 +58,8 @@
     .math-grid-table.div-compact td { width: 24px; height: 28px; font-size: 18px; }
     .math-grid-table.div-compact .cell-input { font-size: 18px; }
     
-    /* 뺀 차가 0인 자리: 교과서처럼 점선 0 (앱이 표시, 학생은 쓰지 않음) — 2026-12-11 */
-    .cell-input.div-ghost0 { color: #94a3b8 !important; font-weight: normal !important; border: 2px dashed #94a3b8 !important; border-radius: 4px; }
+    /* 곱 줄의 자릿값 0: 교과서처럼 점선 0 (앱이 표시, 학생은 쓰지 않음) — 2026-12-11. 예) 146÷2 → 14⁰(140), 146−140=6 */
+    .div-dz { display: inline-flex; align-items: center; justify-content: center; width: 78%; height: 78%; box-sizing: border-box; color: #94a3b8; font-family: 'Courier New', Courier, monospace; font-size: 20px; border: 2px dashed #94a3b8; border-radius: 4px; }
     .cell-input { width: 100%; height: 100%; box-sizing: border-box; margin: 0; padding: 0; border: none; outline: none !important; text-align: center; font-size: 22px; font-family: 'Courier New', Courier, monospace; background: transparent; color: #0f172a; caret-color: #ea580c; }
     .cell-input:focus { background-color: #e0f2fe; }
     
@@ -1976,35 +1976,39 @@ function createDivProblem(levelText, qIndex) {
 // flow: 입력 순서 (q_c · stepN_k · r)
 // ==========================================
 function divPlan89(p) {
-  const digits = String(p.dividend).split('').map(Number), d = p.divisor;
+  // 2026-12-11 교과서식(B): 곱 줄은 자릿값 0을 점선으로 붙이고(856÷4 → 8⁰⁰ = 800), 뺀 차 줄에는 남은 수 전체를 씀(856−800=56)
+  //   예) 856÷4 → 8⁰⁰ / 56 / 4⁰ / 16 / 16 / 나머지 0 · 915÷9 → 9⁰⁰ / 15 / (몫 0) / 9 / 나머지 6 · 146÷2 → 14⁰ / 6 / 6 / 나머지 0
+  //   남은 수가 나누는 수보다 작으면(뒤 몫이 모두 0) 뺀 차 줄 없이 그 수를 나머지 칸에 씀
+  // rows: { key, kind:'prod'|'diff', end(끝 열), width, exp, zeros(곱 줄 뒤 점선 0 개수), rem·k·start(뺀 차) }
+  const digits = String(p.dividend).split('').map(Number), d = p.divisor, L = digits.length;
   const rows = [], flow = [], qs = [];
-  let cur = 0, started = false, pend = null, n = 0;   // pend: 곱 뒤에 아직 안 쓴 뺀 차 { rem, k }
-  const addRow = (kind, end, exp, extra) => {
+  let cur = 0, started = false, n = 0;
+  const addRow = (kind, end, width, exp, extra) => {
     n++;
-    const width = Math.min(2, end + 1);
     rows.push(Object.assign({ key: 'step' + n, kind, end, width, exp, line: kind === 'prod' }, extra || {}));
     for (let c = 0; c < width; c++) flow.push('step' + n + '_' + c);
   };
   digits.forEach((dg, idx) => {
     cur = cur * 10 + dg;
-    const qd = Math.floor(cur / d), last = idx === digits.length - 1;
-    if (pend) pend.k++;
+    const qd = Math.floor(cur / d), last = idx === L - 1;
     if (!started && qd === 0 && !last) { if (idx === 0) flow.push('q_0'); qs.push({ idx, exp: null }); return; }
-    if (qd === 0) {                                   // 중간·끝자리 몫 0: 0만 쓰고 계속 내림
-      flow.push('q_' + idx); qs.push({ idx, exp: 0 });
-      return;
-    }
-    if (pend) { addRow('diff', idx, cur, { rem: pend.rem, k: pend.k }); pend = null; }
+    if (qd === 0) { flow.push('q_' + idx); qs.push({ idx, exp: 0 }); return; }   // 중간·끝자리 몫 0: 0만 씀
     started = true;
     flow.push('q_' + idx); qs.push({ idx, exp: qd });
-    addRow('prod', idx, qd * d);
+    addRow('prod', idx, Math.min(2, idx + 1), qd * d, { zeros: L - 1 - idx });
     cur = cur - qd * d;
-    if (!last) pend = { rem: cur, k: 0 };
+    if (!last) {
+      const m = L - 1 - idx, rest = Number(digits.slice(idx + 1).join('')), left = cur * Math.pow(10, m) + rest;
+      if (left >= d) addRow('diff', L - 1, L - idx, left, { rem: cur, k: m, start: idx });
+    }
   });
   flow.push('r');
-  return { rows, flow, qs, remainder: cur };
+  return { rows, flow, qs, remainder: p.dividend % d };
 }
 window.divPlan89 = divPlan89;
+
+// 곱 줄의 자릿값 0 칸 (점선 0, 입력 칸 아님 — 채점·진단하지 않음) 2026-12-11
+const divDzTd = (extra = '') => `<td class="div-dz-td" style="border: 1px dashed #94a3b8; text-align: center; ${extra}"><span class="div-dz">0</span></td>`;
 
 function generateDivProblems() {
   const levelText = document.getElementById('div-subLevel').value;
@@ -2149,7 +2153,7 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                     html += `<td style="border: 1px dashed #94a3b8;"></td>`;
                     html += `<td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_0`)}</td>`;
                     html += `<td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_1`)}</td>`;
-                    html += `<td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;"></td>`; 
+                    html += divDzTd('border-bottom: 2px solid #0f172a;');   // 643÷32 → 64⁰(640) (2026-12-11)
                     html += `</tr>`;
 
                     html += `<tr>`;
@@ -2205,7 +2209,8 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                         html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_0`)}</td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_1`, "color: #94a3b8;")}</td></tr>`;
                         html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8;">${buildCell(`div_q${i}_r`, "color: #0f172a; font-weight: bold;")}</td></tr>`;
                     } else {
-                        html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_0`)}</td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_1`, "color: #94a3b8;")}</td></tr>`;
+                        // 십의 자리 몫의 곱: 84÷4 → 8⁰(80). 일의 자리 0은 점선(앱이 표시) — 2026-12-11 (그전에는 학생이 회색 0을 입력)
+                        html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step1_0`)}</td>${divDzTd('border-bottom: 2px solid #0f172a;')}</tr>`;
                         if (lv === 2 || (lv === 5 && qLen === 2)) {
                             html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8;">${buildCell(`div_q${i}_step2_0`)}</td></tr>`;
                             html += `<tr><td style="border: 1px dashed #94a3b8;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;"></td><td style="border: 1px dashed #94a3b8; border-bottom: 2px solid #0f172a;">${buildCell(`div_q${i}_step3_0`)}</td></tr>`;
@@ -2217,12 +2222,13 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                     }
                 }
                 else if (divStr.length === 3 && (lv === 8 || lv === 9)) {
-                    const buildCalcRow = (rowId, numDigits, endCol, hasBottomLine) => {
+                    const buildCalcRow = (rowId, numDigits, endCol, hasBottomLine, zeros = 0) => {
                         let startCol = endCol - numDigits + 1;
                         let rowHtml = `<tr><td style="border: 1px dashed #94a3b8;"></td>`;
                         for (let c = 0; c < 3; c++) {
                             let bottomStyle = hasBottomLine ? 'border-bottom: 2px solid #0f172a;' : '';
                             if (c >= startCol && c <= endCol) rowHtml += `<td style="border: 1px dashed #94a3b8; ${bottomStyle}">${buildCell(`div_q${i}_${rowId}_${c - startCol}`)}</td>`;
+                            else if (c > endCol && c <= endCol + zeros) rowHtml += divDzTd(bottomStyle);   // 곱 줄의 자릿값 0 (점선)
                             else rowHtml += `<td style="border: 1px dashed #94a3b8; ${bottomStyle}"></td>`;
                         }
                         return rowHtml + `</tr>`;
@@ -2237,7 +2243,7 @@ let showRemainder = p.remainder > 0 || lv >= 3;
                     };
 
                     // 몫에 0이 서는 자리가 있으면 줄 수가 달라지므로 계획(divPlan89)대로 줄을 만든다
-                    divPlan89(p).rows.forEach((row) => { html += buildCalcRow(row.key, row.width, row.end, row.line); });
+                    divPlan89(p).rows.forEach((row) => { html += buildCalcRow(row.key, row.width, row.end, row.line, row.zeros || 0); });
                     html += buildRemainderRow(2);
                 }
             } // else 끝
@@ -2262,8 +2268,8 @@ let showRemainder = p.remainder > 0 || lv >= 3;
 // ==========================================
 // 나눗셈 오토포커스 및 이벤트 핸들러
 // ==========================================
-const divFocusFlowLv2 = ['q_0', 'step1_0', 'step1_1', 'step2_0', 'q_1', 'step3_0', 'r'];
-const divFocusFlowLv3 = ['q_0', 'step1_0', 'step1_1', 'step2_0', 'step2_1', 'q_1', 'step3_0', 'step3_1', 'r'];
+const divFocusFlowLv2 = ['q_0', 'step1_0', 'step2_0', 'q_1', 'step3_0', 'r'];   // step1_1(곱의 일의 자리 0)은 점선 0으로 바뀜 (2026-12-11)
+const divFocusFlowLv3 = ['q_0', 'step1_0', 'step2_0', 'step2_1', 'q_1', 'step3_0', 'step3_1', 'r'];
 
 // ==========================================
 // 공통 유틸리티: DOM에서 문제 정보 추출 (중복 코드 제거)
@@ -2284,7 +2290,6 @@ function getDivLevelInfo(el) {
 // 1. 입력 감지 함수 (메인 라우터)
 // ==========================================
 function onDivCellInput(el) {
-    el.classList.remove('div-ghost0');   // 점선 0 칸에 학생이 직접 쓰면 보통 칸으로
     const val = el.value.replace(/[^0-9]/g, '');
     el.value = val;
 
@@ -2304,7 +2309,6 @@ function onDivCellInput(el) {
     } else {
         handleInputVertical(el, info, val);
     }
-    divRefreshGhosts(info.qIdx, info.lv);
     if (window.MathWork) MathWork.input(el);   // 풀이 과정 기록·실시간 전송
 }
 
@@ -2506,7 +2510,6 @@ function divAutoMove(el, action) {
     if (nextEl) {
         if (action === 'prev' && nextEl.value !== '') {
             nextEl.value = '';
-            divRefreshGhosts(info.qIdx, info.lv);
             if (window.MathWork) MathWork.input(nextEl);   // 지운 것도 현황판에 바로 (코드로 지우면 input 이벤트가 안 생김)
         }
         nextEl.focus();
@@ -2706,24 +2709,23 @@ function divSkipLeading(i, key, lv) {
         }
         return false;
     }
-    // 8·9단계 (세 자리 ÷ 한 자리): 줄 계획(divPlan89)대로 — 줄마다 두 칸 [앞, 뒤]
+    // 8·9단계 (세 자리 ÷ 한 자리): 줄 계획(divPlan89)대로
     if (lv === 8 || lv === 9) {
-        const m = /^(step\d+)_0$/.exec(key); if (!m) return false;
-        const plan = divPlan89(p), ri = plan.rows.findIndex(r => r.key === m[1]), row = plan.rows[ri];
-        if (!row || row.width < 2) return false;
-        const cells = (r) => Array.from({ length: r.width }, (_, c) => r.key + '_' + c);
+        const m = /^(step\d+)_(\d+)$/.exec(key); if (!m) return false;
+        const plan = divPlan89(p), ri = plan.rows.findIndex(r => r.key === m[1]), row = plan.rows[ri], c = Number(m[2]);
+        if (!row) return false;
+        const cells = (r) => Array.from({ length: r.width }, (_, k) => r.key + '_' + k);
         if (row.kind === 'prod') {                      // 곱이 한 자리면 앞 칸 건너뜀
+            if (row.width < 2 || c !== 0) return false;
             const q = v('q_' + row.end); return q !== '' && D * Number(q) < 10;
         }
-        if (row.kind === 'diff' && row.k === 1) {       // 뺀 차가 0이면 앞 칸 건너뛰고 내려 쓰기로 (915 ÷ 9 → 9 − 9 = 0)
-            const prodRow = plan.rows[ri - 1], prevDiff = plan.rows[ri - 2];
-            if (!prodRow) return false;
-            const prod = num(cells(prodRow)); if (prod === null) return false;
-            const top = prevDiff ? num(cells(prevDiff)) : Number(d.slice(0, prodRow.end + 1));
-            if (top === null) return false;
-            const r = top - prod; return r === 0;
-        }
-        return false;
+        // 뺀 차(남은 수 전체): 학생이 쓴 수로 뺀 값의 자릿수보다 앞에 있는 칸은 건너뜀 (856−800=56 → 맨 앞 칸 비움)
+        const prodRow = plan.rows[ri - 1], prevDiff = plan.rows.slice(0, ri - 1).reverse().find(r => r.kind === 'diff');
+        if (!prodRow) return false;
+        const prod = num(cells(prodRow)); if (prod === null) return false;
+        const top = prevDiff ? num(cells(prevDiff)) : p.dividend; if (top === null) return false;
+        const left = top - prod * Math.pow(10, prodRow.zeros || 0); if (left < 0) return false;
+        return c < row.width - String(left).length;
     }
     if (String(p.quotient).length === 2) {
         if (key === 'step2_0' || key === 'step2_1') {
@@ -2745,29 +2747,6 @@ function divSkipLeading(i, key, lv) {
         }
     }
     return false;
-}
-
-// 뺀 차가 0인 자리 (2026-12-11): 교과서처럼 점선 0을 앱이 표시 — 학생은 쓰지 않고 내려 쓰는 수로 넘어감
-//   2~6단계 84÷4(8−8=0)의 십의 칸 · 8·9단계 915÷9(9−9=0)의 뺀 차 줄 앞 칸 · 12·13단계 640÷32(64−64=0)의 뺀 차 일의 칸
-//   그 밖의 '앞자리 빈칸'(곱이 한 자리, 뺀 차·나머지가 한 자리)은 지금처럼 비워 둠 — 10~13단계와 같은 규칙
-//   채점·풀이 진단은 이 칸을 0으로 읽음(결과는 비워 둘 때와 같음). 현황판에도 점선 0으로 보임
-function divZeroDiffKeys(i, lv) {
-    const p = divProblems[i];
-    if (!p || i === 4 || lv < 2 || lv === 7 || lv > 13) return [];
-    if (lv <= 6) return (String(p.quotient).length === 2 && document.getElementById(`div_q${i}_step2_1`)) ? ['step2_0'] : [];
-    if (lv === 8 || lv === 9) return divPlan89(p).rows.filter(r => r.kind === 'diff' && r.k === 1 && r.width >= 2).map(r => r.key + '_0');
-    return String(p.quotient).length === 2 ? ['step2_1'] : [];
-}
-function divRefreshGhosts(i, lv) {
-    if (lv === undefined) lv = parseInt(document.getElementById('div-subLevel').value, 10);
-    divZeroDiffKeys(i, lv).forEach(k => {
-        const el = document.getElementById(`div_q${i}_${k}`);
-        if (!el || el.readOnly) return;
-        const ghost = el.classList.contains('div-ghost0');
-        if (ghost) el.value = '';                         // 다시 판정하기 전에 비움
-        if (el.value === '' && divSkipLeading(i, k, lv)) { el.value = '0'; el.classList.add('div-ghost0'); }
-        else if (ghost) el.classList.remove('div-ghost0');
-    });
 }
 
 // 커서가 갈 수 있는 칸인가: 없는 칸, 숨긴 보조칸(12·13단계에서 안 켠 경우)은 건너뜀
@@ -2833,8 +2812,7 @@ function getNextElVertical(info, action) {
         // 숨긴 보조칸·없는 칸은 건너뛰고 앞 칸으로
         for (let k = currentIdx - 1; k >= 0; k--) {
             const el = document.getElementById(`div_q${info.qIdx}_${flow[k]}`);
-            const empty = !el || el.value === '' || el.classList.contains('div-ghost0');   // 점선 0은 빈칸처럼 건너뜀
-            if (divCellUsable(el) && !(empty && divSkipLeading(info.qIdx, flow[k], info.lv))) return el;
+            if (divCellUsable(el) && !(el.value === '' && divSkipLeading(info.qIdx, flow[k], info.lv))) return el;
         }
         if (info.qIdx > 0) {
             const prevFlow = getDivFocusFlow(info.qIdx - 1, info.lv);
