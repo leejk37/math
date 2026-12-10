@@ -1802,19 +1802,27 @@ function createDivProblem(levelText, qIndex) {
     quotient = getRandomDigit(1, Math.floor(9 / divisor)) * 10;
     dividend = divisor * quotient;
   } else if (lv === 2) {
-    // ... (기존 lv === 2 코드 유지) ...
+    // 2단계 (몇십몇)÷(몇) 내림 없음 — 나누는 수를 정해 배치 (2026-12-11)
+    //   수학책 2·3·4, 익힘책 2·3·4·5·7에 맞춤: 문제 1~4는 ÷2·÷3·÷4와 ÷5 또는 ÷7(55÷5, 77÷7) 하나를 섞어서,
+    //   문제 5(가로셈)는 ÷2~4 중 하나. 그동안은 무작위라 ÷2가 3분의 2를 차지했음
+    if (qIndex === 0 || !Array.isArray(window.divL2Pool)) {
+      const four = [2, 3, 4, Math.random() < 0.5 ? 5 : 7];
+      for (let k = four.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [four[k], four[j]] = [four[j], four[k]]; }
+      window.divL2Pool = four.concat([2, 3, 4][Math.floor(Math.random() * 3)]);
+    }
+    divisor = window.divL2Pool[qIndex] || 2;
     let validPairs = [];
-    for (let d = 2; d <= 4; d++) {
-      let maxM = Math.floor(9 / d);
-      for (let t = 1; t <= maxM; t++) {
-        for (let o = 1; o <= maxM; o++) {
-          if (t !== o) { validPairs.push({ divisor: d, dividend: (t * d) * 10 + (o * d) }); }
-        }
+    const maxM = Math.floor(9 / divisor);
+    for (let t = 1; t <= maxM; t++) {
+      for (let o = 1; o <= maxM; o++) {
+        if (divisor === 2 && t % 2 === 0 && o % 2 === 0) continue;   // 48, 84는 ÷4 문제로 남겨 둠(÷4는 이 둘뿐)
+        if (t !== o || divisor >= 5) validPairs.push({ divisor: divisor, dividend: (t * divisor) * 10 + (o * divisor) });   // ÷5·÷7은 55, 77뿐
       }
     }
     validPairs.sort(() => Math.random() - 0.5);
-    let selectedPair = validPairs.find(pair => !divProblems.some(p => p.dividend === pair.dividend)) || validPairs[0];
-    divisor = selectedPair.divisor;
+    const tensUsed = (n) => divProblems.filter(p => Math.floor(p.dividend / 10) === Math.floor(n / 10)).length;
+    let selectedPair = validPairs.find(pair => !divProblems.some(p => p.dividend === pair.dividend) && tensUsed(pair.dividend) < 2)
+      || validPairs.find(pair => !divProblems.some(p => p.dividend === pair.dividend)) || validPairs[0];
     dividend = selectedPair.dividend;
     quotient = Math.floor(dividend / divisor);
     remainder = 0;
