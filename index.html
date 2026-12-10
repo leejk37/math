@@ -2469,7 +2469,9 @@ function getFlowLv8to9(qLen) {
 // [3-3] 1~7단계 동선
 function getFlowDefault(p, qLen, lv) {
     if (String(p.dividend).length === 2 && qLen === 1) {
-        return ['q_1', 'step1_0', 'step1_1', 'r'];
+        // 몫 한 자리(예: 77÷8): 십의 자리 몫 칸부터 — 0을 쓰거나 Enter를 누르면 일의 자리 몫으로 (2026-12-11)
+        //   그동안 십의 자리 칸이 순서에 없어서, 그 칸에 0을 쓰거나 Enter를 눌러도 커서가 움직이지 않았음
+        return ['q_0', 'q_1', 'step1_0', 'step1_1', 'r'];
     } else if (lv === 2 || (lv === 5 && qLen === 2)) {
         return divFocusFlowLv2;
     } else {
