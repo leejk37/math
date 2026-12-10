@@ -518,7 +518,8 @@
         cur = rem;
       });
       var rk = has('r') ? ['r'] : ['r_0', 'r_1'].filter(has);
-      if (rk.length) push(rk, '나머지', eq(rk, p.remainder));
+      // 10~13단계(4학년): 마지막 뺄셈의 결과를 나머지 칸에 바로 쓰므로, 이 칸의 오류는 '빼기'로 봄 (2026-12-11)
+      if (rk.length) push(rk, lv >= 10 ? '빼기' : '나머지', eq(rk, p.remainder));
     }
 
     var lastAns = -1;
