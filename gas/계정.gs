@@ -70,7 +70,7 @@ function findStudentByEmail_(email) {
 //  - 선생님: 교사학급 시트에서 볼 수 있는 학급(담임·학년·전교) 학생으로 저장 가능 (대신 시켜 보기·0번 시험)
 //  - 설정 시트에 '학습로그인' = '끔' 이라고 적으면 확인하지 않음 (로그인이 안 될 때의 비상용)
 // ------------------------------------------------------------
-var LEARN_GUARDED = ['submitDiagnostic', 'submitHundred', 'submitGugudan', 'submitUnitTest', 'submitHelpRequest'];
+var LEARN_GUARDED = ['submitDiagnostic', 'submitHundred', 'submitGugudan', 'submitUnitTest', 'submitHelpRequest', 'submitReflection'];
 
 /** 저장해도 되면 null, 아니면 화면에 보여 줄 쉬운 말 */
 function learnCheck_(idToken, data) {

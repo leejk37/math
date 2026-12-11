@@ -167,6 +167,15 @@
   .taskmsg { font-size: 14px; color: var(--sub); padding: 10px 0; }
   .taskmsg.err { color: var(--x); }
   .modal h3 { margin: 0 0 10px; }
+  /* ✏️ 고쳐 풀기·반성 (fixup.js → 고쳐풀기.gs) */
+  .modal.wide { width: min(1100px, 100%); }
+  .fxsum { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0 10px; }
+  .fxsum span { font-size: 13px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 14px; padding: 3px 10px; }
+  .fxsum span b { margin-left: 4px; }
+  .fxtab td.ans { font-family: ui-monospace, Menlo, monospace; white-space: nowrap; }
+  .fxtab .bad { color: var(--x); font-weight: 700; } .fxtab .good { color: var(--s100); font-weight: 700; }
+  .fxtab .why { font-size: 13px; } .fxtab .why i { color: var(--sub); font-style: normal; }
+  .fxtab .cause { font-size: 12px; color: var(--sub); }
   /* 📝 과제 기준 (과제.gs) */
   .rform { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 6px 0 10px; }
   .rform select, .rform input[type=number] { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
@@ -347,6 +356,7 @@
     <span id="who"></span>
     <button id="resetBtn" title="지금 이 시각부터 새로 보이게 화면을 비웁니다. 기록은 지워지지 않습니다.">↺ 화면 초기화</button>
     <button id="taskBtn" title="통과 기준(100칸 등: 반평균+30초, 구구단: 정확도 100%)에 못 미친 학생을 찾아, 확인한 뒤 과제 메일을 보냅니다">📧 과제 보내기</button>
+    <button id="fixBtn" title="학생이 제출한 뒤 틀린 문제를 고치며 남긴 반성(왜 틀렸는지)과 고친 결과를 반 전체로 한눈에 봅니다 (덧셈부터)">✏️ 고쳐 풀기·반성</button>
     <button id="ruleBtn" title="곱셈·나눗셈 단계마다 기준(평균 점수·시간·통과 횟수)을 정하면, 못 미친 학생에게 앱 안에서 저절로 과제가 생깁니다">📝 과제 기준</button>
     <button id="fsBtn" title="큰 화면용: 학생 카드를 가로 5 × 세로 4로 크게 보여 줍니다">⛶ 전체화면</button>
     <button id="loginBtn" class="primary">선생님 로그인</button>
@@ -498,8 +508,9 @@ async function init() {
   $('resetBtn').onclick = resetScreen;
   $('taskBtn').onclick = openTasks;
   $('ruleBtn').onclick = openRules;
+  $('fixBtn').onclick = openFix;
   $('resetUndo').onclick = undoReset;
-  $('dim').onclick = (e) => { if (e.target.id === 'dim') $('dim').classList.remove('show'); };
+  $('dim').onclick = (e) => { if (e.target.id === 'dim') { $('dim').classList.remove('show'); $('modal').classList.remove('wide'); } };
   setInterval(render, 30000); // '몇 분 전' 표시 갱신
 }
 
@@ -1198,6 +1209,7 @@ function openStudent(num, name) {
   const avgs = classAvgSec();
   openNum = num; openSel = null;
   const pinned = watch.includes(num);
+  $('modal').classList.remove('wide');
   $('modal').innerHTML = `<h3>${esc(num)}번 ${esc(name)} <small style="color:var(--sub);font-weight:500">${esc($('day').value)} · ${list.length}회</small>
     <button id="pinBtn" style="float:right;font-size:13px" title="이 학생의 풀이를 화면 아래에 띄워 두고 다른 학생과 나란히 봅니다 (최대 ${WATCH_MAX}명). 카드를 Shift·Ctrl과 함께 눌러도 됩니다.">${pinned ? '📌 나란히 보기에서 빼기' : '📌 나란히 보기'}</button>
     <button id="msgBtn" class="mbtn" style="float:right;font-size:13px;margin-right:6px" title="이 학생 화면에 메시지를 띄웁니다. 학생은 [확인]만 누릅니다.">💬 메시지</button></h3>
@@ -1471,6 +1483,70 @@ const TASK_STAGES = {
   '나눗셈': ['1단계(3221)', '2단계(3222)', '3단계(3223)', '4단계(3224)', '5단계(3225)', '6단계(3226)', '7단계(3227)', '8단계(3228)',
     '9단계(3229)', '10단계(4133)', '11단계(4134)', '12단계(4135)', '13단계(4136)']
 };
+/* ---------- ✏️ 고쳐 풀기·반성 (2026-12-11) ----------
+ * 학생이 제출 뒤 틀린 문제를 고치며 남긴 반성(고른 이유·쓴 글)과 고친 결과를 반 전체로 보여 줌
+ * 데이터: GAS getReflections → 시트 '고쳐풀기' 탭 (그날, 이 반). 창을 열어 두면 30초마다 새로 불러옴
+ */
+let fixState = null, fixTimer = null;
+async function openFix() {
+  if (!user || $('board').classList.contains('hidden')) return;
+  const keep = fixState && fixState.onlyOpen;
+  fixState = { items: [], msg: '불러오는 중…', err: false, onlyOpen: !!keep };
+  renderFix();
+  $('dim').classList.add('show');
+  clearInterval(fixTimer);
+  fixTimer = setInterval(() => { if (fixState && $('dim').classList.contains('show')) loadFix(); else clearInterval(fixTimer); }, 30000);
+  loadFix();
+}
+async function loadFix() {
+  try {
+    const r = await callApi('getReflections', [{ idToken: await user.getIdToken() }, $('grade').value, $('classNum').value, $('day').value]);
+    if (r && r.status === 'error') throw new Error(r.message);
+    if (!fixState) return;
+    fixState.items = r.items || []; fixState.msg = ''; fixState.err = false;
+  } catch (e) {
+    if (!fixState) return;
+    fixState.msg = String(e.message).includes('설치되지') ? '서버에 이 기능이 아직 올라가지 않았습니다. 몇 분 뒤 다시 열어 주세요.' : '불러오지 못했습니다: ' + e.message;
+    fixState.err = true;
+  }
+  if (fixState && $('dim').classList.contains('show')) renderFix();
+}
+function renderFix() {
+  const s = fixState, showNames = $('showNames').checked;
+  const all = s.items.slice().sort((a, b) => (Number(a.num) - Number(b.num)) || (a.sid < b.sid ? -1 : a.sid > b.sid ? 1 : 0) || (a.q - b.q));
+  const list = s.onlyOpen ? all.filter((x) => !x.fixed) : all;
+  // 틀린 이유 모아 세기 (고른 이유 + 직접 쓴 글은 '직접 씀'으로)
+  const cnt = {};
+  all.forEach((x) => { String(x.why || '').split(',').map((w) => w.trim()).filter(Boolean).forEach((w) => { cnt[w] = (cnt[w] || 0) + 1; }); if (x.memo) cnt['직접 씀'] = (cnt['직접 씀'] || 0) + 1; });
+  const sum = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map((k) => `<span>${esc(k)}<b>${cnt[k]}</b></span>`).join('');
+  const stu = new Set(all.map((x) => x.num)).size, fixed = all.filter((x) => x.fixed).length;
+  let prev = '';
+  const rows = list.map((x) => {
+    const key = x.num + '|' + x.sid, first = key !== prev; prev = key;
+    const nm = showNames ? (nameOfNum(x.num) || x.name) : '';
+    return `<tr class="${first ? 'tfirst' : ''}">
+      <td>${first ? `<b>${esc(x.num)}번</b> ${esc(nm)}` : ''}</td>
+      <td>${first ? `<div class="two">${esc(x.op)} · ${esc(shortLevel(x.level))}<small>${esc(x.at)} · 처음 ${x.first}점</small></div>` : ''}</td>
+      <td>${x.q}번</td><td class="ans">${esc(x.x)}</td><td class="ans">${esc(x.right || '')}</td>
+      <td class="ans"><span class="bad">${esc(x.ans)}</span>${x.root ? `<div class="cause">원인: ${esc(x.root)}</div>` : ''}</td>
+      <td class="why">${esc(x.why || '')}${x.memo ? `${x.why ? '<br>' : ''}<i>“${esc(x.memo)}”</i>` : ''}</td>
+      <td>${x.fixed ? `<span class="good">✔ 고침</span>` : `<span class="bad">✗ 아직</span><div class="cause">${esc(x.now)}</div>`}<div class="cause">다시 채점 ${x.tries}번</div></td></tr>`;
+  }).join('');
+  $('modal').classList.add('wide');
+  $('modal').innerHTML = `<h3>✏️ 고쳐 풀기·반성 <small style="color:var(--sub);font-weight:500">${esc($('grade').value)}학년 ${esc($('classNum').value)} · ${esc($('day').value)}</small></h3>
+    <div class="taskmsg" style="padding:0 0 6px">학생이 제출한 뒤 틀린 문제를 고치고 <b>왜 틀렸는지</b> 고르거나 써서 다시 채점한 기록입니다. 처음 점수는 바뀌지 않습니다. (지금은 덧셈)
+      ${all.length ? `<br>학생 <b>${stu}명</b> · 틀린 문제 <b>${all.length}개</b> 가운데 <b>${fixed}개</b> 고침` : ''}</div>
+    ${sum ? `<div class="fxsum">${sum}</div>` : ''}
+    <label class="toggle" style="font-size:13px"><input type="checkbox" id="fxOpen" ${s.onlyOpen ? 'checked' : ''}> 아직 못 고친 문제만</label>
+    ${s.msg ? `<div class="taskmsg${s.err ? ' err' : ''}">${esc(s.msg)}</div>` : ''}
+    ${list.length ? `<table class="tasklist fxtab"><thead><tr><th>학생</th><th>영역 · 단계</th><th>문항</th><th>문제</th><th>바른 답</th><th>처음 답</th><th>틀린 이유(학생)</th><th>고침</th></tr></thead><tbody>${rows}</tbody></table>`
+      : (s.msg ? '' : '<div class="taskmsg">이 날 이 반의 고쳐 풀기 기록이 없습니다.</div>')}
+    <div class="foot"><button id="fxReload">새로 고침</button> <button id="fxClose">닫기</button></div>`;
+  $('fxOpen').onchange = () => { fixState.onlyOpen = $('fxOpen').checked; renderFix(); };
+  $('fxReload').onclick = () => { fixState.msg = '불러오는 중…'; renderFix(); loadFix(); };
+  $('fxClose').onclick = () => { clearInterval(fixTimer); fixState = null; $('modal').classList.remove('wide'); $('dim').classList.remove('show'); };
+}
+
 let ruleState = null;
 async function openRules() {
   if (!user || $('board').classList.contains('hidden')) return;
@@ -1502,6 +1578,7 @@ function renderRules() {
     <td>${t.state === '진행중' ? `<b>${t.done}</b> / ${t.need}번` : t.state === '완료' ? '<span class="rstate done">완료</span>' : '<span class="rstate cancel">취소</span>'}</td>
     <td><small>${new Date(t.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small><div class="tdet">${esc(t.why)}</div></td>
     <td>${t.state === '진행중' ? `<button data-tcancel="${esc(t.id)}">취소</button>` : ''}</td></tr>`;
+  $('modal').classList.remove('wide');
   $('modal').innerHTML = `<h3>📝 과제 기준 <small style="color:var(--sub);font-weight:500">${esc($('grade').value)}학년 ${esc($('classNum').value)} · 곱셈·나눗셈</small></h3>
     <div class="taskmsg" style="padding:0 0 6px">학생이 그 단계를 제출할 때마다 그날 평균을 봅니다. <b>평균 점수가 기준보다 낮거나 평균 시간이 기준보다 길면</b> 저절로 과제가 생기고,
       학생 첫 화면에 「📌 오늘의 과제」로 뜹니다. 기준을 넘긴 풀이(한 번에 점수 기준 이상 + 시간 안)가 정한 횟수만큼 쌓이면 과제가 끝납니다.</div>
@@ -1602,6 +1679,7 @@ function renderTasks() {
       <td><b>${mmss(x.sec)}</b> <small>/ 통과 ${mmss(x.pass)} (반평균 ${mmss(x.avg)}, ${x.n}명)</small> <span class="gap">+${mmss(x.sec - x.pass)}</span></td>`}
       ${first ? `<td${span}>${st}</td>` : ''}</tr>`;
   }).join('');
+  $('modal').classList.remove('wide');
   $('modal').innerHTML = `<h3>📧 과제 보내기 <small style="color:var(--sub);font-weight:500">${esc($('grade').value)}학년 ${esc($('classNum').value)} · ${esc($('day').value)}</small></h3>
     <div class="taskopt">통과 기준 — 100칸 등: 반평균 + <input type="number" id="tGap" min="5" max="600" value="${s.gapSec}">초 안 · 구구단: 정확도 100% ·
       그 단계를 <input type="number" id="tMinN" min="1" max="40" value="${s.minN}">명 이상 풀었을 때 <button id="tRefind">다시 찾기</button></div>

@@ -141,7 +141,7 @@
     });
   }
   // 서버(계정.gs LEARN_GUARDED)가 로그인을 확인하는 저장
-  var NEED_TOKEN = { submitDiagnostic: 1, submitHundred: 1, submitGugudan: 1, submitUnitTest: 1, submitHelpRequest: 1 };
+  var NEED_TOKEN = { submitDiagnostic: 1, submitHundred: 1, submitGugudan: 1, submitUnitTest: 1, submitHelpRequest: 1, submitReflection: 1 };
 
   // 서버에 한 번 요청
   function callOnce(action, args) {
