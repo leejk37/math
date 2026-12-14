@@ -99,6 +99,14 @@
   .card .hd > .hdl { flex: 1 1 auto; min-width: 0; }
   .card .cavg { flex: 0 0 auto; text-align: right; font-size: 11px; line-height: 1.3; color: var(--sub); white-space: nowrap; }
   .card .cavg b { color: var(--ink); font-size: 13px; }
+  /* 단계 진단 카드: 점수 줄(왼쪽 점수, 오른쪽 반평균)과, 문항 표시 아래 단계 이름(두 줄까지) */
+  .card .srow { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+  .card .srow .score { margin-top: 0; }
+  .card .lv2 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; margin-top: 5px; font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+  body.fs .card .srow { margin-top: auto; }
+  body.fs .card .srow .score { margin-top: 0; }
+  body.fs .card .lv2 { font-size: .95em; margin-top: .3em; }
   body.fs .card .cavg { font-size: .85em; }
   body.fs .card .cavg b { font-size: 1.15em; }
   .rankline { font-size: 13px; padding: 6px 0 4px; border-top: 1px dashed var(--line); }
@@ -775,10 +783,13 @@ function render() {
       ${r.op === '100칸 계산' || r.gu
         // 100칸·구구단: 계산 이름을 첫째 줄 번호 왼쪽에 작게 (아래 정보가 카드 안에 다 들어가도록)
         ? `<div class="top"><span class="lvs" title="${esc(r.op + ' ' + r.level)}">${esc(shortLevel(r.level))}</span><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>`
-        : `<div class="hd"><div class="hdl"><div class="top"><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>
-           <div class="lv" title="${esc(r.op + ' ' + r.level)}">${esc(r.op)} · ${esc(shortLevel(r.level))}</div></div>${stageAvgTag(r, stAvgs)}</div>`}
-      <div class="score" style="color:${colorOf(r.score)}">${r.score}${rankBadge(ranks, r, n)}</div>
+        : `<div class="top"><span class="num">${esc(n)}번</span><span class="name">${esc(nameOf(n))}</span></div>`}
+      ${r.op === '100칸 계산' || r.gu
+        ? `<div class="score" style="color:${colorOf(r.score)}">${r.score}${rankBadge(ranks, r, n)}</div>`
+        // 단계 진단: 점수를 위로(오른쪽에 반평균), 단계 이름은 문항 표시 아래에 카드 너비를 다 써서
+        : `<div class="srow"><div class="score" style="color:${colorOf(r.score)}">${r.score}</div>${stageAvgTag(r, stAvgs)}</div>`}
       <div class="marks">${r.gu ? r.gu : marks(r.results, r)}</div>
+      ${r.op === '100칸 계산' || r.gu ? '' : `<div class="lv lv2" title="${esc(r.op + ' ' + r.level)}">${esc(r.op)} · ${esc(shortLevel(r.level))}</div>`}
       ${avgLine(r, list, ranks, guClass)}
       <div class="meta"><span>${r.gu ? r.tries : list.length}회째</span><span title="걸린 시간">⏱ ${mmss(r.sec)}</span><span>${ago(r.at)}</span></div>${wl}${ml}${hb}</div>`;
   }).join('');
