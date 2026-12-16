@@ -5753,13 +5753,37 @@ setTimeout(() => {
     //  - 문제 화면은 frac 폴더의 페이지를 iframe으로 띄움
     //  - 학생 정보는 sessionStorage로 넘기고(주소에 이름을 넣지 않음), 저장은 각 페이지의 frac-kit.js가 담당
     // ==========================================
+    // 💡 중요 단계: 굵은 빨간 글씨, 배경은 흰색 (나눗셈 6·9·11·13단계와 같은 모양, 2026-12-17)
+    const FRAC_IMPORTANT_LEVELS = { frac3: [14, 15], frac4: [2, 6, 7] };
+
     function initFracLevelSelects() {
       ['frac3', 'frac4', 'mix5', 'frac5', 'dec5', 'range5', 'h100', 'frac6', 'dec6'].forEach(function(key) {
         const sel = document.getElementById(key + '-subLevel');
         if (!sel) return;
         sel.innerHTML = '';
-        (curriculumData[sel.dataset.op] || []).forEach(function(text) { sel.add(new Option(text, text)); });
-        sel.addEventListener('change', function() { document.getElementById(key + '-startBtn').focus(); });
+        const importantLevels = FRAC_IMPORTANT_LEVELS[key];
+        const isImportant = function(text) { return !!importantLevels && importantLevels.includes(parseInt(String(text).split('단계')[0], 10)); };
+        (curriculumData[sel.dataset.op] || []).forEach(function(text) {
+          const opt = new Option(text, text);
+          if (importantLevels) {
+            // 모든 단계에 색·굵기·배경을 직접 정해 둠 (정하지 않으면 목록을 펼칠 때 선택 칸의 색을 물려받음)
+            const important = isImportant(text);
+            opt.style.color = important ? '#dc2626' : '#0f172a';
+            opt.style.fontWeight = important ? 'bold' : 'normal';
+            opt.style.backgroundColor = '#fff';
+          }
+          sel.add(opt);
+        });
+        // 닫힌 선택 칸도 고른 단계에 맞춰: 중요 단계면 빨간 글씨, 배경은 늘 흰색
+        const paint = function() {
+          if (!importantLevels) return;
+          const important = isImportant(sel.value);
+          sel.style.color = important ? '#dc2626' : '#0f172a';
+          sel.style.fontWeight = important ? 'bold' : 'normal';
+          sel.style.backgroundColor = '#fff';
+        };
+        sel.addEventListener('change', function() { paint(); document.getElementById(key + '-startBtn').focus(); });
+        paint();
       });
     }
 
