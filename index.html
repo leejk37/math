@@ -93,18 +93,6 @@
     /* 풀이 칸 계산 확인: 학생이 쓴 수로 다시 계산해서 맞으면 녹색, 틀리면 빨강 (채점과는 무관) */
     .divw-in.ok, .divw-in.ok:focus { border: 2px solid #16a34a; background: #f0fdf4; }
     .divw-in.bad, .divw-in.bad:focus { border: 2px solid #dc2626; background: #fef2f2; }
-    /* ✍️ 오답 고치기와 반성 (나눗셈 13단계, 2026-12-17) */
-    .divfix-box { width: 100%; margin-top: 8px; padding: 8px; border-top: 2px dashed #fcd34d; background: #fffbeb; border-radius: 0 0 8px 8px; box-sizing: border-box; text-align: left; }
-    .divfix-box.need { outline: 3px solid #f97316; }
-    .divfix-st { font-size: 13px; font-weight: bold; color: #92400e; margin-bottom: 4px; }
-    .divfix-st.ok { color: #15803d; } .divfix-st.bad { color: #dc2626; }
-    .divfix-q { font-size: 12px; font-weight: bold; color: #334155; margin: 4px 0; } .divfix-q small { font-weight: normal; color: #64748b; }
-    .divfix-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-    .divfix-chip { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; text-align: left; }
-    .divfix-chip.on { background: #7c3aed; border-color: #7c3aed; color: #fff; font-weight: bold; }
-    .divfix-chip:disabled { cursor: default; opacity: .8; }
-    #div-fixBar button:disabled { opacity: .55; cursor: default; }
-    .divfix-text { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 5px 8px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; }
     .divw-mirror { display: inline-block; min-width: 30px; text-align: center; color: #1d4ed8; border-bottom: 1px dotted #94a3b8; }
     .div-aux-btn { font: inherit; font-size: 11px; font-weight: normal; margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1px dashed #fda4af; background: #fff; color: #e11d48; cursor: pointer; }
     .div-aux-btn.on { border-style: solid; background: #fff1f2; font-weight: bold; }
@@ -476,13 +464,6 @@
   <div style="display: flex; gap: 8px; margin-top: 20px;">
     <button class="submit-btn" id="div-submitBtn" onclick="gradeAndSubmitDiv()" style="display: none; flex: 1; width: auto; margin-top: 0; background-color: #be185d;">제출 및 채점하기</button>
     <button id="div-exitBtn" onclick="confirmNear('풀고 있던 문제가 저장되지 않고 메인 화면으로 돌아갑니다.\n계속할까요?').then(function(ok){ if(ok) resetToDivLevelSelection(); });" style="display: none; flex-shrink: 0; padding: 0 14px; font-size: 12px; font-weight: bold; background: #f1f5f9; border: 1px solid #cbd5e1; color: #64748b; border-radius: 8px; cursor: pointer; white-space: nowrap;">🏠 메인으로</button>
-  </div>
-
-  <!-- ✍️ 오답 고치기와 반성 (2026-12-17, 나눗셈 13단계) -->
-  <div id="div-fixBar" style="display: none; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 15px; padding: 12px 14px; background: #fffbeb; border: 2px solid #fcd34d; border-radius: 10px;">
-    <div id="div-fixMsg" style="flex: 1 1 320px; font-size: 14px; color: #78350f; line-height: 1.5;"></div>
-    <button class="submit-btn" id="div-fixRegradeBtn" style="background-color: #d97706; margin-top: 0;" onclick="divFixRegrade()">🔁 고친 문제 다시 채점</button>
-    <button class="submit-btn" id="div-fixSaveBtn" style="background-color: #7c3aed; margin-top: 0;" onclick="divFixSave()">💾 반성 저장</button>
   </div>
 
   <div id="div-resultButtons" style="display: none; gap: 15px; margin-top: 15px; justify-content: center;">
@@ -2893,8 +2874,25 @@ async function gradeAndSubmitDiv() {
             let p = divProblems[i];
             if (!p) continue;
 
-            // 오답 고치기·반성(13단계)에서 '다시 채점'할 때도 같은 채점을 쓰려고 한 문제 채점을 divGradeOne으로 뺌 (2026-12-17)
-            const isCorrect = divGradeOne(i, p, lv);
+            let isCorrect = false;
+            
+            if (lv === 7) isCorrect = gradeLv7(i, p);
+            else if (lv === 1 || i === 4) isCorrect = gradeHorizontal(i, p);
+            else if (lv >= 10 && lv <= 13) isCorrect = gradeLv10to13(i, p);
+            else isCorrect = gradeVerticalDefault(i, p);
+
+            // 세로셈: 몫·나머지가 맞아도 풀이(곱·뺄셈·내림·몫 칸)를 틀리게 쓰거나 비워 두면 틀림 (2026-12-08)
+            //  - 이 앱은 풀이 절차를 익히는 것이 목적 — 연습장에 풀고 몫·나머지만 적는 것은 맞음으로 치지 않음
+            //  - 가로셈(1단계·문제 5)은 몫·나머지로만 채점
+            if (isCorrect && window.MathWork && !(lv === 1 || i === 4)) {
+                const dg = MathWork.divDiagnose(i, p, lv, false);
+                const bad = Object.keys(dg.errs || {});
+                if (bad.length) {
+                    isCorrect = false;
+                    bad.forEach(k => markDivCell(document.getElementById(`div_q${i}_${k}`), false));
+                    markDivCard(i, false);
+                }
+            }
 
             totalScore += isCorrect ? 20 : 0;
             results.push(isCorrect ? 'O' : 'X');
@@ -2908,165 +2906,6 @@ async function gradeAndSubmitDiv() {
         alert("채점 로직 실행 중 오류가 발생했습니다.\n원인: " + e.message);
         console.error(e);
     }
-}
-
-// 나눗셈 한 문제 채점 (제출할 때와 '고친 문제 다시 채점'할 때 같이 씀)
-function divGradeOne(i, p, lv) {
-    let isCorrect = false;
-    if (lv === 7) isCorrect = gradeLv7(i, p);
-    else if (lv === 1 || i === 4) isCorrect = gradeHorizontal(i, p);
-    else if (lv >= 10 && lv <= 13) isCorrect = gradeLv10to13(i, p);
-    else isCorrect = gradeVerticalDefault(i, p);
-
-    // 세로셈: 몫·나머지가 맞아도 풀이(곱·뺄셈·내림·몫 칸)를 틀리게 쓰거나 비워 두면 틀림 (2026-12-08)
-    //  - 이 앱은 풀이 절차를 익히는 것이 목적 — 연습장에 풀고 몫·나머지만 적는 것은 맞음으로 치지 않음
-    //  - 가로셈(1단계·문제 5)은 몫·나머지로만 채점
-    if (isCorrect && window.MathWork && !(lv === 1 || i === 4)) {
-        const dg = MathWork.divDiagnose(i, p, lv, false);
-        const bad = Object.keys(dg.errs || {});
-        if (bad.length) {
-            isCorrect = false;
-            bad.forEach(k => markDivCell(document.getElementById(`div_q${i}_${k}`), false));
-            markDivCard(i, false);
-        }
-    }
-    return isCorrect;
-}
-
-// ==========================================
-// ✍️ 오답 고치기와 반성 (2026-12-17, 우선 나눗셈 13단계만)
-//  - 제출·저장이 끝난 뒤 틀린 문제만 다시 열어 고치게 함 → [고친 문제 다시 채점]
-//  - 시트의 점수는 처음 제출한 것 그대로(포인트·과제 기준·반평균은 첫 풀이로). 고친 결과는 '오답반성' 탭에 따로
-//  - 틀린 문제마다 이유를 하나 이상 골라야 저장, 한 줄 쓰기는 하고 싶을 때만
-//  - 선생님은 실시간 현황판의 [🪞 오답 반성]에서 날짜·반별로 봄
-// ==========================================
-const DIV_FIX_LEVELS = [13];
-const DIV_FIX_REASONS = [
-    '몫 어림 오류',
-    '곱셈 오류',
-    '뺄셈 오류',
-    '자리 오류',
-    '나머지 오류',
-    '입력 실수',
-    '잘 모르겠음'
-];
-let divFix = null;
-
-function divAnswerText(i) {
-    const v = (id) => { const el = document.getElementById(`div_q${i}_${id}`); return el ? el.value : null; };
-    const join = (ids) => ids.map(v).filter(x => x !== null).join('');
-    const q = join(['q_0', 'q_1', 'q_2']).replace(/^0+(?=\d)/, '');
-    const r = v('r') !== null ? v('r') : join(['r_0', 'r_1']).replace(/^0+(?=\d)/, '');
-    return `${q === '' ? '?' : q} … ${r === '' ? '?' : r}`;
-}
-
-function divFixStart(results, work) {
-    divFix = null;
-    const lv = parseInt(document.getElementById('div-subLevel').value.split('단계')[0], 10);
-    if (DIV_FIX_LEVELS.indexOf(lv) === -1 || !results || results.indexOf('X') === -1) return false;
-    const byQ = {}; (work || []).forEach(w => { if (w && w.q) byQ[w.q - 1] = w; });
-    divFix = { lv, items: {}, saved: false };
-    results.forEach((r, i) => {
-        if (r !== 'X' || !divProblems[i]) return;
-        const p = divProblems[i];
-        divFix.items[i] = { q: i + 1, x: `${p.dividend} ÷ ${p.divisor}`, first: divAnswerText(i),
-            root: (byQ[i] && byQ[i].root) || '', fixed: false, tries: 0, reasons: [], text: '' };
-        const card = document.getElementById(`div-card-${i}`);
-        card.querySelectorAll('input').forEach(el => { el.readOnly = false; });
-        const box = document.createElement('div');
-        box.className = 'divfix-box'; box.id = `divfix-${i}`;
-        box.innerHTML = `<div class="divfix-st" id="divfix-st-${i}">✏️ 틀린 칸을 고쳐 보세요</div>
-          <div class="divfix-q">왜 틀렸을까요? <small>(하나 이상 골라요)</small></div>
-          <div class="divfix-chips">${DIV_FIX_REASONS.map((t, k) => `<button type="button" class="divfix-chip" data-q="${i}" data-k="${k}" onclick="divFixToggle(this)">${t}</button>`).join('')}</div>
-          <input type="text" class="divfix-text" id="divfix-text-${i}" maxlength="100" placeholder="한 줄로 써 보기 (쓰고 싶을 때만)">`;
-        card.appendChild(box);
-    });
-    const bar = document.getElementById('div-fixBar');
-    bar.style.display = 'flex';
-    document.getElementById('div-fixMsg').innerHTML = '틀린 문제를 고친 뒤 <b>[🔁 다시 채점]</b>을 눌러요. 다 고치지 못해도 괜찮아요. 틀린 이유를 고르고 <b>[💾 반성 저장]</b>을 눌러야 끝나요.';
-    document.getElementById('div-fixRegradeBtn').disabled = false;
-    document.getElementById('div-fixSaveBtn').disabled = false;
-    document.getElementById('div-fixSaveBtn').innerText = '💾 반성 저장';
-    const firstWrong = Object.keys(divFix.items)[0];
-    if (firstWrong !== undefined) document.getElementById(`div-card-${firstWrong}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return true;
-}
-
-function divFixToggle(btn) {
-    if (!divFix || divFix.saved) return;
-    const it = divFix.items[btn.dataset.q]; if (!it) return;
-    const t = DIV_FIX_REASONS[btn.dataset.k];
-    const at = it.reasons.indexOf(t);
-    if (at === -1) it.reasons.push(t); else it.reasons.splice(at, 1);
-    btn.classList.toggle('on', at === -1);
-    document.getElementById(`divfix-${btn.dataset.q}`).classList.remove('need');
-}
-
-function divFixRegrade() {
-    if (!divFix || divFix.saved) return;
-    let nowOk = 0, left = 0;
-    Object.keys(divFix.items).forEach(k => {
-        const i = Number(k), it = divFix.items[k];
-        if (it.fixed) return;
-        it.tries++;
-        const card = document.getElementById(`div-card-${i}`);
-        card.querySelectorAll('input.cell-input').forEach(el => el.classList.remove('correct', 'incorrect'));
-        const ok = divGradeOne(i, divProblems[i], divFix.lv);
-        it.fixAnswer = divAnswerText(i);
-        const st = document.getElementById(`divfix-st-${i}`);
-        if (ok) {
-            it.fixed = true; nowOk++;
-            card.querySelectorAll('input.cell-input').forEach(el => { el.readOnly = true; });
-            st.innerHTML = '✅ 고쳐서 맞혔어요! 처음에 왜 틀렸는지 골라 보세요.'; st.className = 'divfix-st ok';
-        } else {
-            left++;
-            st.innerHTML = `❌ 아직 틀린 칸이 있어요 (다시 채점 ${it.tries}번)`; st.className = 'divfix-st bad';
-        }
-    });
-    document.getElementById('div-fixMsg').innerHTML = left
-        ? `${nowOk ? `${nowOk}문제를 고쳤어요! ` : ''}아직 <b>${left}문제</b>에 틀린 칸이 있어요. 빨간 칸을 다시 살펴보세요.`
-        : '🎉 틀린 문제를 모두 고쳤어요! 틀린 이유를 고르고 <b>[💾 반성 저장]</b>을 눌러요.';
-}
-
-function divFixSave() {
-    if (!divFix || divFix.saved) return;
-    const keys = Object.keys(divFix.items);
-    const need = keys.filter(k => !divFix.items[k].reasons.length);
-    if (need.length) {
-        need.forEach(k => document.getElementById(`divfix-${k}`).classList.add('need'));
-        document.getElementById(`divfix-${need[0]}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
-        alert(`문제 ${need.map(k => Number(k) + 1).join(', ')}번의 틀린 이유를 하나 이상 골라 주세요.`);
-        return;
-    }
-    const g = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
-    const items = keys.map(k => {
-        const it = divFix.items[k];
-        it.text = g(`divfix-text-${k}`).trim().slice(0, 100);
-        return { q: it.q, x: it.x, first: it.first, root: it.root, fixed: it.fixed,
-            fixAnswer: it.tries ? (it.fixAnswer || '') : '', tries: it.tries, reasons: it.reasons.slice(), text: it.text };
-    });
-    const payload = { grade: g('grade'), classNum: g('classNum'), studentNum: g('studentNum'), name: g('studentName'),
-        operation: '나눗셈', level: g('div-subLevel'), items };
-    const btn = document.getElementById('div-fixSaveBtn');
-    btn.disabled = true; btn.innerText = '저장 중...⏳';
-    window.callApi('submitReflection', [payload]).then(() => {
-        divFix.saved = true;
-        document.querySelectorAll('#div-quizGrid .divfix-box button, #div-quizGrid .divfix-text').forEach(el => { el.disabled = true; });
-        document.querySelectorAll('#div-quizGrid input.cell-input').forEach(el => { el.readOnly = true; });
-        document.getElementById('div-fixRegradeBtn').disabled = true;
-        btn.innerText = '✅ 저장했어요';
-        document.getElementById('div-fixMsg').innerHTML = '반성을 저장했어요. 선생님이 읽어 보실 거예요. 👍';
-        document.getElementById('div-resultButtons').style.display = 'flex';
-        document.getElementById('div-retryBtn').focus();
-    }).catch((err) => {
-        btn.disabled = false; btn.innerText = '💾 반성 저장';
-        alert('저장하지 못했어요: ' + (err && err.message ? err.message : err) + '\n잠시 뒤 다시 눌러 주세요.');
-    });
-}
-
-function divFixClear() {
-    divFix = null;
-    const bar = document.getElementById('div-fixBar'); if (bar) bar.style.display = 'none';
 }
 
 // ==========================================
@@ -3229,8 +3068,6 @@ function sendToGoogleSheet(score, timeStr, diff, results) {
         google.script.run
             .withSuccessHandler(() => {
                 submitBtn.style.display = 'none';
-                // 오답 고치기·반성 단계(13단계)에서 틀린 문제가 있으면, 반성을 저장한 뒤에 다음 버튼이 나옴
-                if (divFixStart(results, work)) return;
                 document.getElementById('div-resultButtons').style.display = 'flex';
                 document.getElementById('div-retryBtn').focus();
             })
@@ -3253,7 +3090,6 @@ function sendToGoogleSheet(score, timeStr, diff, results) {
 function retryDivCurrentLevel() {
     // 1. 결과 버튼 숨기고 제출 버튼 다시 표시
     document.getElementById('div-resultButtons').style.display = 'none';
-    divFixClear();
     
     // 💡 핵심 해결: 제출 버튼 상태 완벽 초기화
     const submitBtn = document.getElementById('div-submitBtn');
@@ -3278,7 +3114,6 @@ function retryDivCurrentLevel() {
 
 // 다른 단계 선택하기 (초기 화면으로 리셋)
 function resetToDivLevelSelection() {
-    divFixClear();
     const wn = document.getElementById('div-workNote'); if (wn) wn.style.display = 'none';
     // 1. 메뉴 및 설정 컨트롤 다시 표시
     document.getElementById('div-startSection').style.display = 'block';

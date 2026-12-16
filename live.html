@@ -161,18 +161,6 @@
   .tasklist { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0 4px; }
   .tasklist th, .tasklist td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
   .tasklist th { background: #f8fafc; color: var(--sub); font-weight: 600; font-size: 13px; }
-  /* 🪞 오답 반성 (2026-12-17) */
-  .rftable { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
-  .rftable th, .rftable td { padding: 6px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-  .rftable th { background: #f8fafc; color: var(--sub); font-weight: 600; position: sticky; top: -18px; }
-  .rftable tr.stu td { border-top: 2px solid #cbd5e1; }
-  .rftable .xq { font-weight: 700; white-space: nowrap; }
-  .rftable .ans { font-family: 'Courier New', monospace; white-space: nowrap; }
-  .rftable .bad { color: var(--x); } .rftable .good { color: var(--o); font-weight: 700; }
-  .rftable .rs span { display: inline-block; margin: 1px 3px 1px 0; padding: 1px 7px; border-radius: 999px; background: #ede9fe; color: #5b21b6; font-size: 12px; }
-  .rftable .txt { color: #0f172a; font-style: italic; }
-  .rfsum { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; font-size: 13px; }
-  .rfsum span { padding: 2px 8px; border-radius: 6px; background: #f1f5f9; }
   .tasklist .gap { color: var(--x); font-weight: 700; }
   .tasklist .tdet { font-size: 12px; color: var(--sub); margin-top: 2px; }
   .tasklist .tdet b { color: var(--ink, #1d2939); font-weight: 600; }
@@ -368,7 +356,6 @@
     <button id="resetBtn" title="지금 이 시각부터 새로 보이게 화면을 비웁니다. 기록은 지워지지 않습니다.">↺ 화면 초기화</button>
     <button id="taskBtn" title="통과 기준(100칸 등: 반평균+30초, 구구단: 정확도 100%)에 못 미친 학생을 찾아, 확인한 뒤 과제 메일을 보냅니다">📧 과제 보내기</button>
     <button id="ruleBtn" title="곱셈·나눗셈 단계마다 기준(평균 점수·시간·통과 횟수)을 정하면, 못 미친 학생에게 앱 안에서 저절로 과제가 생깁니다">📝 과제 기준</button>
-    <button id="rfBtn" title="나눗셈 13단계에서 학생이 틀린 문제를 고치고 남긴 반성(틀린 이유·한 줄 글)을 이 날짜·이 반별로 봅니다">🪞 오답 반성</button>
     <button id="fsBtn" title="큰 화면용: 학생 카드를 가로 5 × 세로 4로 크게 보여 줍니다">⛶ 전체화면</button>
     <button id="loginBtn" class="primary">선생님 로그인</button>
     <button id="logoutBtn" class="hidden">로그아웃</button>
@@ -419,7 +406,6 @@
 <button id="fsExit" title="전체화면 끄기 (Esc)">✕ 전체화면 끄기</button>
 <div class="watch" id="watch"></div>
 <div class="dim" id="dim"><div class="modal" id="modal"></div></div>
-<div class="dim" id="rfDim"><div class="modal" id="rfModal" style="width: min(1150px, 100%)"></div></div>
 <div class="dim" id="msgDim"><div class="modal" id="msgModal"></div></div>
 
 <script type="module">
@@ -520,8 +506,6 @@ async function init() {
   $('resetBtn').onclick = resetScreen;
   $('taskBtn').onclick = openTasks;
   $('ruleBtn').onclick = openRules;
-  $('rfBtn').onclick = openReflect;
-  $('rfDim').onclick = (e) => { if (e.target.id === 'rfDim') $('rfDim').classList.remove('show'); };
   $('resetUndo').onclick = undoReset;
   $('dim').onclick = (e) => { if (e.target.id === 'dim') $('dim').classList.remove('show'); };
   setInterval(render, 30000); // '몇 분 전' 표시 갱신
@@ -1499,57 +1483,6 @@ const TASK_STAGES = {
     '9단계(3229)', '10단계(4133)', '11단계(4134)', '12단계(4135)', '13단계(4136)']
 };
 let ruleState = null;
-/* ---------- 🪞 오답 반성 (2026-12-17): 서버 오답반성.gs의 getReflections ----------
-   학생이 제출한 뒤 틀린 문제를 고치고(다시 채점) 틀린 이유를 골라 저장한 것. 지금은 나눗셈 13단계만 */
-let rfState = null;
-async function openReflect() {
-  if (!user || $('board').classList.contains('hidden')) { alert('선생님 로그인을 먼저 해 주세요.'); return; }
-  rfState = { items: [], msg: '불러오는 중…', err: false, g: $('grade').value, c: $('classNum').value, day: $('day').value };
-  renderReflect();
-  $('rfDim').classList.add('show');
-  try {
-    const r = await callApi('getReflections', [{ idToken: await user.getIdToken() }, rfState.g, rfState.c, rfState.day]);
-    if (r && r.status === 'error') throw new Error(r.message);
-    rfState.items = (r && r.items) || []; rfState.msg = '';
-  } catch (e) {
-    rfState.msg = String(e.message).includes('설치되지') ? '서버에 오답 반성 기능이 아직 올라가지 않았습니다. 몇 분 뒤 다시 열어 주세요.' : '불러오지 못했습니다: ' + e.message;
-    rfState.err = true;
-  }
-  if (rfState) renderReflect();
-}
-function renderReflect() {
-  const s = rfState, showNames = $('showNames').checked;
-  const list = s.items.slice().sort((a, b) => (Number(a.num) - Number(b.num)) || (a.at - b.at) || (a.q - b.q));
-  const stuCount = new Set(list.map((r) => r.num)).size;
-  const fixed = list.filter((r) => r.result === '고쳐서 맞힘').length;
-  const reasonCnt = {};
-  list.forEach((r) => String(r.reasons || '').split(' / ').filter(Boolean).forEach((t) => { reasonCnt[t] = (reasonCnt[t] || 0) + 1; }));
-  const top = Object.entries(reasonCnt).sort((a, b) => b[1] - a[1]);
-  let prev = null;
-  const rows = list.map((r) => {
-    const first = prev !== r.num; prev = r.num;
-    const res = r.result === '고쳐서 맞힘' ? `<span class="good">✅ 고쳐서 맞힘</span>` : `<span class="bad">${esc(r.result || '')}</span>`;
-    return `<tr class="${first ? 'stu' : ''}"><td>${first ? `<b>${esc(r.num)}번</b> ${showNames ? esc(r.name) : ''}` : ''}</td>
-      <td><small>${esc(shortLevel(r.level))}<br>${clock(r.at)}</small></td>
-      <td class="xq">문제 ${esc(r.q)}<br>${esc(r.x)}</td>
-      <td class="ans bad">${esc(r.first)}${r.root ? `<br><small>원인: ${esc(r.root)}</small>` : ''}</td>
-      <td>${res}${r.fixAnswer ? `<br><span class="ans">${esc(r.fixAnswer)}</span>` : ''}<br><small>다시 채점 ${r.tries}번</small></td>
-      <td class="rs">${String(r.reasons || '').split(' / ').filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')}</td>
-      <td class="txt">${esc(r.text)}</td></tr>`;
-  }).join('');
-  $('rfModal').innerHTML = `<h3>🪞 오답 반성 <small style="color:var(--sub);font-weight:500">${esc(s.g)}학년 ${esc(s.c)} · ${esc(s.day)} · 지금은 나눗셈 13단계만</small></h3>
-    <div class="taskmsg" style="padding:0 0 6px">학생이 제출한 뒤 틀린 문제를 고쳐 다시 채점하고, 틀린 이유를 골라(필수) 한 줄 써서(선택) 저장한 기록입니다.
-      시트의 점수는 처음 제출한 그대로입니다. 시트 '오답반성' 탭에도 쌓입니다.</div>
-    ${s.msg ? `<div class="taskmsg" style="${s.err ? 'color:var(--x)' : ''}">${esc(s.msg)}</div>` : !list.length ? '<div class="taskmsg">이 날짜·이 반에는 아직 반성 기록이 없습니다.</div>' : `
-    <div class="rfsum"><span>학생 <b>${stuCount}</b>명</span><span>틀린 문제 <b>${list.length}</b>개</span><span>고쳐서 맞힘 <b>${fixed}</b>개</span>
-      ${top.slice(0, 4).map(([t, n]) => `<span>${esc(t)} <b>${n}</b></span>`).join('')}</div>
-    <table class="rftable"><thead><tr><th>학생</th><th>단계·시각</th><th>틀린 문제</th><th>처음 답 (몫 … 나머지)</th><th>고친 결과</th><th>고른 이유</th><th>쓴 글</th></tr></thead>
-      <tbody>${rows}</tbody></table>`}
-    <div class="foot"><button id="rfReload">↻ 새로 불러오기</button> <button id="rfClose">닫기</button></div>`;
-  $('rfReload').onclick = openReflect;
-  $('rfClose').onclick = () => { rfState = null; $('rfDim').classList.remove('show'); };
-}
-
 async function openRules() {
   if (!user || $('board').classList.contains('hidden')) return;
   ruleState = { rules: [], tasks: [], msg: '불러오는 중…', err: false, edit: ruleState && ruleState.edit || null };
