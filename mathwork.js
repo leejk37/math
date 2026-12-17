@@ -63,9 +63,12 @@
   function fracParts(f) {
     var kid = function (sel) { return Array.prototype.filter.call(f.children, function (c) { return c.matches(sel); })[0]; };
     var nu = kid('.num, .frac-num'), de = kid('.den, .frac-den');
-    if (nu || de) return [nu, de];
+    // 분자·분모 중 한쪽만 이름이 있으면(예: 4215·4216의 '분자는 입력칸, 분모는 정해진 수') 나머지는 위·아래 자리로 찾음
+    //   그동안 이 경우 분자 칸을 빠뜨려 현황판에 분자가 안 보였음 (2026-12-17)
     var ks = Array.prototype.filter.call(f.children, function (c) { return !c.matches('i, .frac-line, .line, hr'); });
-    return [ks[0], ks.length > 1 ? ks[ks.length - 1] : null];
+    if (!nu) nu = ks[0] !== de ? ks[0] : null;
+    if (!de) de = ks.length > 1 && ks[ks.length - 1] !== nu ? ks[ks.length - 1] : null;
+    return [nu, de];
   }
     function snapshot(card, keyOf, fr) {
     if (!card) return null;
