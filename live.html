@@ -1153,7 +1153,8 @@ function workHtml(num, compact, picked) {
   const w = picked || latestWork(num);
   if (!w) return compact ? '<div class="wcol-none">아직 풀이가 없습니다.</div>' : '';
   const ps = Object.entries(w.p || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
-  let isFrac = false;   // 분수가 들어 있는 풀이면 카드를 넓게 (.wkgrid.frac)
+  // 분수·소수 영역(문장 문제·고르기 문제 포함)이거나 분수가 들어 있는 풀이면 카드를 넓게 (.wkgrid.frac)
+  let isFrac = /분수|소수/.test(String(w.op || ''));
   const cards = ps.map(([q, pr]) => {
     let g = {}, e = {};
     try { g = normSnap(JSON.parse(pr.g || '{}')); } catch (x) { /* 빈 칸 */ }
