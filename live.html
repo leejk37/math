@@ -259,6 +259,17 @@
   .wcol .wkh small { margin-left: 0; }
   .wcol .wkgrid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .wcol-none { font-size: 13px; color: var(--sub); padding: 8px 0; }
+  /* 분수·소수 풀이 (2026-12-17): 대분수(자연수+분수)는 한 덩어리로 묶어 줄이 바뀌어도 쪼개지지 않게, 카드는 넓게 */
+  .wki .mx { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
+  .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .wkgrid.frac .wki { font-size: 15px; }
+  .wkgrid.frac .wki .ln + .ln { margin-top: 4px; }
+  .wcol .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .wcol .wkgrid.frac .wki { font-size: 13px; }
+  .watch.full .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .watch.full .wkgrid.frac .wki { font-size: 17px; }
+  /* 학생 기록 창(풀이 과정이 있는 창)은 브라우저 너비에 맞춰 넓게 */
+  .modal:has(#wkBox) { width: min(1400px, 96vw); max-height: 92vh; }
   #grid .card[data-num] { user-select: none; -webkit-user-select: none; }   /* Shift+클릭 때 글자 선택 막음 */
   .card.pinned { outline: 3px solid #2e90fa; outline-offset: -1px; }
   .wknote { font-size: 12px; color: var(--sub); margin: 0 0 12px; }
@@ -1088,6 +1099,24 @@ function normSnap(g) {
   });
   return Object.assign({}, g, { toks: out });
 }
+// 한 줄의 칸들을 그리되, 자연수(숫자 글자나 입력칸) 바로 뒤에 분수가 오면 대분수로 보고 한 덩어리(.mx)로 묶음 (2026-12-17)
+//   글자 칸이 '− 1'처럼 앞에 기호가 붙어 있으면 끝의 숫자만 떼어 묶음
+function mixHtml(l, tok) {
+  const out = [];
+  for (let i = 0; i < l.length; i++) {
+    const t = l[i], nx = l[i + 1];
+    if (nx && (nx[1] & 256) && !(t[1] & 256)) {
+      if (t[1] & 4) { out.push(`<span class="mx">${tok(t)}${tok(nx)}</span>`); i++; continue; }
+      const m = !t[1] && String(t[0]).match(/^(.*?)(\d+)$/);
+      if (m) {
+        if (m[1].trim()) out.push(tok([m[1].trim()]));
+        out.push(`<span class="mx">${tok([m[2]])}${tok(nx)}</span>`); i++; continue;
+      }
+    }
+    out.push(tok(t));
+  }
+  return out.join('');
+}
 function drawSnap(g, errs, rk) {
   const mark = (key) => (key && errs[key] ? (rk.has(key) ? ' root' : ' err') : '');
   // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선 · 1024 곱 줄의 자릿값 0 칸(점선, 학생이 씀)
@@ -1113,8 +1142,8 @@ function drawSnap(g, errs, rk) {
       if (l.length === 1 && (l[0][1] & 512)) {
         const name = String(l[0][0]).replace(/\s*구하기\s*$/, '');
         const next = (ls[n + 1] && !(ls[n + 1].length === 1 && (ls[n + 1][0][1] & 512))) ? ls[++n] : [];
-        html.push(`<div class="ln lab"><span class="lb">${esc(name)} :</span>${next.map(tok).join('')}</div>`);
-      } else html.push(`<div class="ln">${l.map(tok).join('')}</div>`);
+        html.push(`<div class="ln lab"><span class="lb">${esc(name)} :</span>${mixHtml(next, tok)}</div>`);
+      } else html.push(`<div class="ln">${mixHtml(l, tok)}</div>`);
     }
     return `<div class="wki">${html.join('')}</div>`;
   }
@@ -1124,12 +1153,14 @@ function workHtml(num, compact, picked) {
   const w = picked || latestWork(num);
   if (!w) return compact ? '<div class="wcol-none">아직 풀이가 없습니다.</div>' : '';
   const ps = Object.entries(w.p || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+  let isFrac = false;   // 분수가 들어 있는 풀이면 카드를 넓게 (.wkgrid.frac)
   const cards = ps.map(([q, pr]) => {
     let g = {}, e = {};
     try { g = normSnap(JSON.parse(pr.g || '{}')); } catch (x) { /* 빈 칸 */ }
     try { e = JSON.parse(pr.e || '{}'); } catch (x) { /* 빈 칸 */ }
     // 카드 안에 문제가 그대로 그려지는 경우(주어진 수·가로셈 식)는 윗줄에 문제를 다시 쓰지 않음
     const showX = !(g && g.t === 2);
+    if (g && g.t === 2 && JSON.stringify(g.toks || []).includes(',256,')) isFrac = true;
     // 풀이 줄 이름(512)이 있는 카드(나눗셈 10~13단계 문제 5)는 두 칸 너비로 — 식이 중간에서 꺾이지 않게
     const wide = g && g.t === 2 && (g.toks || []).some((t) => t[1] & 512);
     return `<div class="wkc${pr.r ? ' bad' : ''}${wide ? ' wide' : ''}"><div class="wkt">문제 ${Number(q) + 1} ${showX ? `<span>${esc(pr.x || '')}</span>` : ''}${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
@@ -1141,7 +1172,7 @@ function workHtml(num, compact, picked) {
   const when = picked ? clock(w.at) : ago(w.at);
   const back = picked ? ' <button class="wkback" onclick="pickAttempt(null)" title="가장 최근 풀이(실시간)로 돌아갑니다">↩ 지금 풀이</button>' : '';
   return `<div class="wkh">✏️ 풀이 과정<small>${esc(w.op)} · ${esc(shortLevel(w.level))} · ${state} · ${when}</small>${back}</div>${afterNote}
-    <div class="wkgrid">${cards}</div>${compact ? '' : `
+    <div class="wkgrid${isFrac ? ' frac' : ''}">${cards}</div>${compact ? '' : `
     <p class="wknote">파란 글자 = 학생이 쓴 칸 · 연한 빨강 = 틀린 칸 · 진한 빨강 = 처음 틀린 곳(원인 오류). 쓰고 있는 줄은 다 쓸 때까지 판정하지 않습니다.</p>`}`;
 }
 

@@ -58,7 +58,7 @@
   // fr: 분수·소수 페이지(frac-kit.js)에서 부를 때 true —
   //   분수(.fraction)는 [ '', 256, [분자 toks, 분모 toks] ]로, 고른 단추(.choice-btn.selected)는 입력칸처럼,
   //   고른 라디오는 ✔ 상자로, 그림(svg)은 🖼로, 화면에 안 보이는 것(힌트 상자 등)은 뺌, 식·문장 줄마다 줄 바꿈
-  var FR_BREAK = '.eq, .q-text, .q-small, .row, .cmp-row, .line1, .pick-v, .place-wrap, .big-num, p, li, h3, h4';
+  var FR_BREAK = '.eq, .q-text, .q-small, .row, .cmp-row, .line1, .pick-v, .place-wrap, .big-num, p, li, h3, h4, .equation-view, .method-selector';
   var FR_SEL = '.fraction, .fi, .frac-part';
   function fracParts(f) {
     var kid = function (sel) { return Array.prototype.filter.call(f.children, function (c) { return c.matches(sel); })[0]; };
@@ -82,6 +82,12 @@
           if (n.matches('.choice-btn')) { if (n.classList.contains('selected')) toks.push([n.textContent.trim(), 4, keyOf(n.id) || '']); return; }
           if (n.tagName === 'svg' || n.tagName === 'SVG' || n.tagName === 'CANVAS') { toks.push(['🖼']); return; }
           if (n.tagName === 'INPUT' && (n.type === 'radio' || n.type === 'checkbox')) { if (n.checked) toks.push(['✔', 64]); return; }
+          // 풀이 방법 고르기(4215·4216 '받아내림 / 가분수 변환'): 고른 방법 이름만 '✔ 받아내림'처럼 보냄 (2026-12-17)
+          if (n.tagName === 'LABEL' && n.closest('.method-selector')) {
+            var rb = n.querySelector('input[type=radio]');
+            if (rb && rb.checked) toks.push(['✔ ' + n.textContent.trim(), 64]);
+            return;
+          }
           if (n.getClientRects && !n.getClientRects().length && n.tagName !== 'INPUT') return;   // 숨긴 것
           if (n.matches(FR_SEL)) {   // 분수: .fraction(.num/.den) · .fi(span, i, span) · .frac-part(.frac-num/.frac-den)
             var pr = fracParts(n), a = [], b = [];
