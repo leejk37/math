@@ -112,12 +112,22 @@
   var EQ = '<span class="op">=</span>';
   // 자연수는 보여 주고 분자만 빈칸인 대분수 (w = 0이면 진분수)
   F.wn = function (w, n, d) { return w ? '<span class="mixed"><span class="whole">' + w + '</span>' + F.fn(n, d) + '</span>' : F.fn(n, d); };
+  // 계산 결과 'W raw/L' 뒤에 붙는 칸 (2026-12-17)
+  //   대분수로 바꾸기와 약분이 둘 다 필요하면 한 번에 하지 않고 두 칸으로: = W' □/L(대분수로) = W' □/□(약분)
+  //   예: 33/27 = 1 □/27 = 1 □/□  → 1 6/27, 1 2/9
+  //   하나만 필요하면 답 칸 하나, 이미 기약 진분수(또는 기약 대분수)면 붙이지 않음
+  F.tail = function (W, raw, L) {
+    var tot = W * L + raw, r = tot % L;
+    if (!r) return EQ + F.ans({ n: tot, d: L });                     // 자연수
+    var conv = raw >= L, red = F.gcd(r, L) > 1;
+    if (conv && red) return EQ + F.mxn(Math.floor(tot / L), r, L) + EQ + F.ans({ n: tot, d: L });
+    return conv || red ? EQ + F.ans({ n: tot, d: L }) : '';
+  };
   // 진분수 x op y 를 공통분모 L로 계산하는 줄: x op y = □/L op □/L = □/L (= 기약분수·대분수)
   F.stepsPP = function (x, y, op, L) {
-    var a = x.n * L / x.d, b = y.n * L / y.d, raw = op === '+' ? a + b : a - b, res = F.simp(raw, L);
-    var h = '<div class="eq">' + F.fr(x.n, x.d) + OP[op] + F.fr(y.n, y.d) + EQ + F.fn(a, L) + OP[op] + F.fn(b, L) + EQ + F.fn(raw, L);
-    if (!(res.d === L && raw < L)) h += EQ + F.ans(res);
-    return h + '</div>';
+    var a = x.n * L / x.d, b = y.n * L / y.d, raw = op === '+' ? a + b : a - b;
+    return '<div class="eq">' + F.fr(x.n, x.d) + OP[op] + F.fr(y.n, y.d) + EQ + F.fn(a, L) + OP[op] + F.fn(b, L) + EQ + F.fn(raw, L) +
+      F.tail(0, raw, L) + '</div>';
   };
   // 대분수 방법 1 (자연수끼리, 분수끼리): w1 x op w2 y = w1 □/L op w2 □/L = □ □/L (= 답)
   // borrow: 받아내림 줄을 하나 더 (w1−1)  (□/L) − w2 □/L
@@ -130,16 +140,13 @@
       W = w1 - 1 - w2; raw = a + L - b;
     }
     h += (W ? '<span class="mixed"><span class="whole">' + M.box(W) + '</span>' + F.fn(raw, L) + '</span>' : F.fn(raw, L));
-    var v = F.simp(W * L + raw, L), m = F.mixedOf(v);
-    if (!(raw < L && F.gcd(raw, L) === 1 && raw > 0)) h += EQ + F.ans(v);
-    return h + '</div>';
+    return h + F.tail(W, raw, L) + '</div>';
   };
   // 대분수 방법 2 (가분수로 바꾸어): w1 x op w2 y = □/b op □/d = □/L op □/L = □/L = 답
   F.stepsImp = function (w1, x, w2, y, op, L) {
     var p = w1 * x.d + x.n, q = w2 * y.d + y.n, a = p * L / x.d, b = q * L / y.d, raw = op === '+' ? a + b : a - b;
-    var done = raw < L && F.gcd(raw, L) === 1; // 이미 기약 진분수면 마지막 '= 답' 칸을 붙이지 않음
     return '<div class="eq">' + F.mx(w1, x.n, x.d) + OP[op] + F.mx(w2, y.n, y.d) + EQ + F.fn(p, x.d) + OP[op] + F.fn(q, y.d) + EQ +
-      F.fn(a, L) + OP[op] + F.fn(b, L) + EQ + F.fn(raw, L) + (done ? '' : EQ + F.ans(F.simp(raw, L))) + '</div>';
+      F.fn(a, L) + OP[op] + F.fn(b, L) + EQ + F.fn(raw, L) + F.tail(0, raw, L) + '</div>';
   };
   // 식 = 답칸
   F.calc = function (left, x) { return '<div class="eq">' + left + EQ + F.ans(x) + '</div>'; };

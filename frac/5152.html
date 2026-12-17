@@ -54,7 +54,7 @@ function generate() {
   // 2번: 두 분모의 곱으로
   const [x2, y2] = two((x, y) => more(x, y) && F.gcd(x.d, y.d) > 1 && x.d * y.d <= 72, 72);
   cards.push(M.card(1, `<div class="q-text">두 분모의 곱을 공통분모로 하여 계산해 보세요.</div>` + F.stepsPP(x2, y2, '+', x2.d * y2.d), true));
-  hints.push(`공통분모는 ${x2.d} × ${y2.d}이에요. 약분과 대분수로 바꾸기를 잊지 마세요.`);
+  hints.push(`공통분모는 ${x2.d} × ${y2.d}이에요. 가분수는 먼저 대분수로 바꾸고, 그다음 약분해요.`);
 
   // 3번: 계산 (2문제)
   const C3 = [two(more), two(more)];

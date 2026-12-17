@@ -199,23 +199,25 @@
   };
 
   /* ---------- 입력칸 ---------- */
-  // 자연수 칸: 정답 자릿수만큼 쓰면 다음 칸으로
+  // 자연수 칸 (2026-12-17): 정답 자릿수를 드러내지 않도록 칸 크기를 같게 하고 3자리(정답이 더 길면 그 자리)까지 받음.
+  //   다 써도 저절로 넘어가지 않음(data-free) — Enter·→·Tab으로 다음 칸. 그전에는 정답 자릿수만큼만 써져서
+  //   약분 전 분모(예: 27)를 쓰려 해도 한 자리만 써지는 문제가 있었음
   M.box = function (ans) {
     var s = String(ans);
-    return '<input type="text" inputmode="numeric" autocomplete="off" class="ans-box' + (s.length === 1 ? ' w1' : '') +
-      '" maxlength="' + s.length + '" data-kind="int" data-ans="' + s + '">';
+    return '<input type="text" inputmode="numeric" autocomplete="off" class="ans-box' +
+      '" maxlength="' + Math.max(3, s.length) + '" data-free="1" data-kind="int" data-ans="' + s + '">';
   };
   // 소수 칸: 값이 같으면 정답(0.6 = 0.60). exact면 쓴 모양까지 같아야 정답("소수로 쓰기" 문제)
   M.dbox = function (n, p, exact) {
     var a = exact ? M.fmt(n, p) : M.fmt0(n, p);
-    return '<input type="text" inputmode="decimal" autocomplete="off" class="ans-box dec" maxlength="' + (a.length + 2) +
-      '" data-adv="' + a.length + '" data-kind="' + (exact ? 'exact' : 'dec') + '" data-p="' + p + '" data-ans="' + a + '">';
+    return '<input type="text" inputmode="decimal" autocomplete="off" class="ans-box dec" maxlength="' + Math.max(6, a.length + 2) +
+      '" data-free="1" data-kind="' + (exact ? 'exact' : 'dec') + '" data-p="' + p + '" data-ans="' + a + '">';
   };
   // 순서가 바뀌어도 되는 두 수(덧셈식의 두 수): 두 칸 모두 같은 묶음 이름(g)
   M.pairbox = function (g, n, p) {
     var a = M.fmt0(n, p);
-    return '<input type="text" inputmode="decimal" autocomplete="off" class="ans-box dec" maxlength="' + (a.length + 3) +
-      '" data-kind="pair" data-g="' + g + '" data-p="' + p + '" data-ans="' + a + '">';
+    return '<input type="text" inputmode="decimal" autocomplete="off" class="ans-box dec" maxlength="' + Math.max(6, a.length + 3) +
+      '" data-free="1" data-kind="pair" data-g="' + g + '" data-p="' + p + '" data-ans="' + a + '">';
   };
   // 고르기: options = [[값, 보이는 글자], ...]
   M.choices = function (ans, options, cls) {
@@ -640,8 +642,11 @@
           var t = this.closest('.vt'), dg = t && t.querySelector('.dg[data-col="' + this.dataset.col + '"]');
           if (dg && dg.textContent.replace(/​/g, '') !== '') dg.classList.toggle('cut', this.value !== '');
         }
-        var adv = dec ? +(this.dataset.adv || this.maxLength) : this.maxLength;
-        if (this.value.length >= adv) go(i + 1);
+        // 답 칸(data-free)은 저절로 넘어가지 않음. 세로셈 한 칸·받아올림 칸은 그대로 다 쓰면 다음 칸
+        if (!this.dataset.free) {
+          var adv = dec ? +(this.dataset.adv || this.maxLength) : this.maxLength;
+          if (this.value.length >= adv) go(i + 1);
+        }
       });
       el.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); go(i + 1); }

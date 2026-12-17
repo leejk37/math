@@ -79,9 +79,10 @@
   // 정답이 들어 있는 입력칸. 칸 크기(maxlength)는 정답 자릿수에 맞춤 → 다 쓰면 자동으로 다음 칸
   M.box = function (ans) {
     // 칸은 정답 자릿수만큼만 받음 (3241처럼 분모·분자가 한 자리면 한 자리씩, 다 쓰면 바로 다음 칸)
+    // (2026-12-17) 정답 자릿수를 드러내지 않도록 칸 크기를 같게, 3자리까지 받고 저절로 넘어가지 않음 — Enter·→·Tab으로 다음 칸
     var s = String(ans);
-    return '<input type="text" inputmode="numeric" autocomplete="off" class="ans-box' + (s.length === 1 ? ' w1' : '') +
-      '" maxlength="' + s.length + '" data-ans="' + s + '">';
+    return '<input type="text" inputmode="numeric" autocomplete="off" class="ans-box' +
+      '" maxlength="' + Math.max(3, s.length) + '" data-free="1" data-ans="' + s + '">';
   };
   // 분수 (분자·분모에 숫자 또는 M.box(...) HTML을 넣을 수 있음)
   M.frac = function (n, d, small) {
@@ -263,7 +264,7 @@
       el.addEventListener('focus', function () { this.select(); });
       el.addEventListener('input', function () {
         this.value = this.value.replace(/[^0-9]/g, '');
-        if (this.value.length >= this.maxLength) go(i + 1);
+        if (!this.dataset.free && this.value.length >= this.maxLength) go(i + 1);
       });
       el.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === 'ArrowRight' || e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); go(i + 1); }

@@ -298,9 +298,9 @@
     function renderInputMixedFrac(wAns, nAns, dStatic) {
         return `
             <div class="mixed-frac">
-                <input type="text" class="ans-box" data-ans="${wAns}" data-focus-order="4" maxlength="${String(wAns).length}">
+                <input type="text" class="ans-box" data-ans="${wAns}" data-focus-order="4" maxlength="3">
                 <div class="frac-part">
-                    <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="5" maxlength="${String(nAns).length}">
+                    <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="5" maxlength="3">
                     <div class="frac-line"></div>
                     <span class="frac-den">${dStatic}</span>
                 </div>
@@ -310,11 +310,11 @@
     function renderInputMixedFracFull(wAns, nAns, dAns) {
         return `
             <div class="mixed-frac">
-                <input type="text" class="ans-box" data-ans="${wAns}" data-focus-order="1" maxlength="${String(wAns).length}">
+                <input type="text" class="ans-box" data-ans="${wAns}" data-focus-order="1" maxlength="3">
                 <div class="frac-part">
-                    <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="3" maxlength="${String(nAns).length}">
+                    <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="3" maxlength="3">
                     <div class="frac-line"></div>
-                    <input type="text" class="ans-box" data-ans="${dAns}" data-focus-order="2" maxlength="${String(dAns).length}">
+                    <input type="text" class="ans-box" data-ans="${dAns}" data-focus-order="2" maxlength="3">
                 </div>
             </div>`;
     }
@@ -322,7 +322,7 @@
     function renderInputImproperFrac(nAns, dStatic) {
         return `
             <div class="frac-part">
-                <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="3" maxlength="${String(nAns).length}">
+                <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="3" maxlength="3">
                 <div class="frac-line"></div>
                 <span class="frac-den">${dStatic}</span>
             </div>`;
@@ -331,9 +331,9 @@
     function renderInputImproperFracFull(nAns, dAns) {
         return `
             <div class="frac-part">
-                <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="2" maxlength="${String(nAns).length}">
+                <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="2" maxlength="3">
                 <div class="frac-line"></div>
-                <input type="text" class="ans-box" data-ans="${dAns}" data-focus-order="1" maxlength="${String(dAns).length}">
+                <input type="text" class="ans-box" data-ans="${dAns}" data-focus-order="1" maxlength="3">
             </div>`;
     }
 
@@ -549,7 +549,7 @@
                 const sorted = getSortedVisibleInputs();
                 const currentIndex = sorted.indexOf(this);
 
-                if (this.value.length == this.getAttribute('maxlength')) {
+                if (false) {   // (2026-12-17) 정답 자릿수를 드러내지 않도록 저절로 넘어가지 않음 — Enter·→로 다음 칸
                     if (currentIndex > -1 && currentIndex < sorted.length - 1) {
                         sorted[currentIndex + 1].focus();
                     } else if (currentIndex === sorted.length - 1) {

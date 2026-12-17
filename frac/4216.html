@@ -276,9 +276,9 @@
     function renderInputMixedFrac(wAns, nAns, dStatic) {
         return `
             <div class="mixed-frac">
-                <input type="text" class="ans-box" data-ans="${wAns}" maxlength="${String(wAns).length}">
+                <input type="text" class="ans-box" data-ans="${wAns}" maxlength="3">
                 <div class="frac-part">
-                    <input type="text" class="ans-box" data-ans="${nAns}" maxlength="${String(nAns).length}">
+                    <input type="text" class="ans-box" data-ans="${nAns}" maxlength="3">
                     <div class="frac-line"></div>
                     <span class="frac-den">${dStatic}</span>
                 </div>
@@ -288,7 +288,7 @@
     function renderInputImproperFrac(nAns, dStatic) {
         return `
             <div class="frac-part">
-                <input type="text" class="ans-box" data-ans="${nAns}" maxlength="${String(nAns).length}">
+                <input type="text" class="ans-box" data-ans="${nAns}" maxlength="3">
                 <div class="frac-line"></div>
                 <span class="frac-den">${dStatic}</span>
             </div>`;
@@ -420,7 +420,7 @@
                 const visibleInputs = Array.from(document.querySelectorAll('.ans-box')).filter(el => el.offsetParent !== null);
                 const currentIndex = visibleInputs.indexOf(this);
 
-                if (this.value.length == this.getAttribute('maxlength')) {
+                if (false) {   // (2026-12-17) 정답 자릿수를 드러내지 않도록 저절로 넘어가지 않음 — Enter·→로 다음 칸
                     if (currentIndex > -1 && currentIndex < visibleInputs.length - 1) {
                         visibleInputs[currentIndex + 1].focus();
                     } else if (currentIndex === visibleInputs.length - 1) {
