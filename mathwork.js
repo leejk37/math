@@ -30,6 +30,7 @@
    * 카드에 표 하나뿐이면 { t:1, rows } (나눗셈·세로셈)
    * 그 밖에는 { t:2, toks } — 글자·입력칸·표를 나온 순서대로 (가로셈 "34 + 58 =" 뒤 답 칸, 모으기·가르기, 혼합 계산)
    *   toks 한 개: [글자] · [값, 4, 칸 이름] · ['', 32, rows](표) · [수, 64](주어진 수 상자) · ['', 128](줄 바꿈) · [이름, 512](풀이 줄 이름)
+   *            · ['', 2048, 작은 svg 글자](분수·소수 페이지의 그림)
    * 칸 표시(f): 1 가로 실선 · 2 나눗셈 괄호 · 4 입력칸 · 8 받아올림·받아내림 칸(작게) · 16 사선(빌려준 자리) · 1024 곱 줄의 자릿값 0 칸(점선)
    */
   function cellFlags(td) {
@@ -55,6 +56,60 @@
       });
     });
   }
+  /* ---------- 분수 그림(svg)을 현황판용으로 작게 (2026-12-18) ----------
+   * 막대·원·모눈 같은 그림을 도형·색만 남긴 짧은 svg 글자로 바꿈. 색은 화면에 그려진 색(getComputedStyle)이라
+   * 학생이 색칠한 칸도 그대로 보임. 점선·커서·이름표 같은 속성은 뺌.
+   * 너무 길면(100칸 모눈 등) 색칠한 조각·글자만 남기고 바깥 테두리를 하나 그림 → 그래도 길면 '' (현황판에 🖼)
+   */
+  var PIC_TAGS = { rect: ['x', 'y', 'width', 'height', 'rx'], circle: ['cx', 'cy', 'r'], ellipse: ['cx', 'cy', 'rx', 'ry'],
+    line: ['x1', 'y1', 'x2', 'y2'], path: ['d'], polygon: ['points'], polyline: ['points'],
+    text: ['x', 'y', 'font-size', 'text-anchor', 'font-weight'] };
+  var PIC_MAX = 3200;    // 그림 하나 최대 글자 수 (수직선 눈금 30여 개가 들어가게)
+  function picHex(c) {
+    if (!c || c === 'none') return 'none';
+    var m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(c);
+    if (!m) return '#cccccc';                                    // url(#무늬) 같은 것은 회색으로
+    if (m[4] !== undefined && Number(m[4]) === 0) return 'none';  // 투명
+    return '#' + [m[1], m[2], m[3]].map(function (v) { return ('0' + Number(v).toString(16)).slice(-2); }).join('');
+  }
+  function picNum(v) {   // 소수는 한 자리까지, 따옴표·괄호 같은 글자는 뺌
+    return String(v).replace(/[^-#\w .,%]/g, '').replace(/-?\d*\.\d+/g, function (x) { return String(Math.round(parseFloat(x) * 10) / 10); });
+  }
+  function svgMini(svg, room) {
+    var vb = svg.getAttribute('viewBox');
+    if (!vb) { var bb = svg.getBoundingClientRect(); vb = '0 0 ' + Math.round(bb.width) + ' ' + Math.round(bb.height); }
+    vb = picNum(vb);
+    var els = Array.prototype.slice.call(svg.querySelectorAll('*'));
+    function build(lite) {
+      var out = '';
+      els.forEach(function (el) {
+        var tag = el.tagName.toLowerCase(), keys = PIC_TAGS[tag];
+        if (!keys || el.closest('defs, clipPath, mask, pattern')) return;
+        var cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return;
+        var fill = picHex(cs.fill), stroke = picHex(cs.stroke), isLine = tag === 'line' || tag === 'polyline';
+        if (lite && !isLine && tag !== 'text' && (fill === 'none' || fill === '#ffffff')) return;   // 줄일 때: 색칠 안 한 조각은 뺌
+        var a = '<' + tag;
+        keys.forEach(function (k) { var v = el.getAttribute(k); if (v != null && v !== '') a += ' ' + k + "='" + picNum(v) + "'"; });
+        if (!isLine) a += " fill='" + fill + "'";                                  // 선은 칠할 것이 없음
+        if (stroke !== 'none' && tag !== 'text' && (isLine || !lite)) {             // 줄일 때도 선(눈금 등)의 색은 남김
+          var sw = parseFloat(cs.strokeWidth) || 1;
+          a += " stroke='" + stroke + "'" + (sw !== 1 ? " stroke-width='" + picNum(String(sw)) + "'" : '');
+        }
+        if (tag === 'text') a += '>' + el.textContent.trim().slice(0, 12).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</text>';
+        else a += '/>';
+        out += a;
+      });
+      if (lite) {
+        var v = vb.split(/[\s,]+/);
+        out += "<rect x='" + v[0] + "' y='" + v[1] + "' width='" + v[2] + "' height='" + v[3] + "' fill='none' stroke='#1e293b' stroke-width='2'/>";
+      }
+      return "<svg viewBox='" + vb + "'>" + out + '</svg>';
+    }
+    var s = build(false);
+    if (s.length > Math.min(PIC_MAX, room)) s = build(true);
+    return s.length > Math.min(PIC_MAX, room) ? '' : s;
+  }
   // fr: 분수·소수 페이지(frac-kit.js)에서 부를 때 true —
   //   분수(.fraction)는 [ '', 256, [분자 toks, 분모 toks] ]로, 고른 단추(.choice-btn.selected)는 입력칸처럼,
   //   고른 라디오는 ✔ 상자로, 그림(svg)은 🖼로, 화면에 안 보이는 것(힌트 상자 등)은 뺌, 식·문장 줄마다 줄 바꿈
@@ -72,15 +127,25 @@
   }
     function snapshot(card, keyOf, fr) {
     if (!card) return null;
-    var tables = 0;
+    var tables = 0, picRoom = 4000;   // 카드 하나에 넣는 그림 글자 수 (풀이 전체가 6000자로 잘리므로)
     function walk(node, toks) {
       Array.prototype.forEach.call(node.childNodes, function (n) {
         if (n.nodeType === 3) { var s = n.nodeValue.replace(/ /g, ' ').replace(/\s+/g, ' ').trim(); if (s) toks.push([s]); return; }
         if (n.nodeType !== 1) return;
         if (fr) {
           if (n.matches('.quiz-number, .hint-btn, .hint-box, .fk-hidden')) return;
-          if (n.matches('.choice-btn')) { if (n.classList.contains('selected')) toks.push([n.textContent.trim(), 4, keyOf(n.id) || '']); return; }
-          if (n.tagName === 'svg' || n.tagName === 'SVG' || n.tagName === 'CANVAS') { toks.push(['🖼']); return; }
+          if (n.matches('.choice-btn')) {
+            if (n.classList.contains('selected')) {
+              // 단추 안의 분수는 '1/12'처럼 빗금으로 (글자만 이으면 '112'가 됨, 2026-12-18)
+              var cl = n.cloneNode(true);
+              cl.querySelectorAll(FR_SEL).forEach(function (f) {
+                var p = fracParts(f);
+                f.replaceWith(' ' + (p[0] ? p[0].textContent.trim() : '') + '/' + (p[1] ? p[1].textContent.trim() : ''));
+              });
+              toks.push([cl.textContent.replace(/\s+/g, ' ').trim(), 4, keyOf(n.id) || '']);
+            }
+            return;
+          }
           if (n.tagName === 'INPUT' && (n.type === 'radio' || n.type === 'checkbox')) { if (n.checked) toks.push(['✔', 64]); return; }
           // 풀이 방법 고르기(4215·4216 '받아내림 / 가분수 변환'): 고른 방법 이름만 '✔ 받아내림'처럼 보냄 (2026-12-17)
           if (n.tagName === 'LABEL' && n.closest('.method-selector')) {
@@ -89,6 +154,12 @@
             return;
           }
           if (n.getClientRects && !n.getClientRects().length && n.tagName !== 'INPUT') return;   // 숨긴 것
+          if (n.tagName === 'CANVAS') { toks.push(['🖼']); return; }
+          if (n.tagName === 'svg' || n.tagName === 'SVG') {   // 그림은 작은 svg로 (2026-12-18, 그전에는 🖼 하나)
+            var pic = svgMini(n, picRoom);
+            if (pic) { picRoom -= pic.length; toks.push(['', 2048, pic]); } else toks.push(['🖼']);
+            return;
+          }
           if (n.matches(FR_SEL)) {   // 분수: .fraction(.num/.den) · .fi(span, i, span) · .frac-part(.frac-num/.frac-den)
             var pr = fracParts(n), a = [], b = [];
             if (pr[0]) walk({ childNodes: [pr[0]] }, a);
@@ -109,7 +180,9 @@
         if (/check-badge/.test(n.className)) { toks.push(['|']); }
         walk(n, toks);
         // 문제 줄·식 줄·모으기 가르기 줄은 줄을 바꿔 그림 (카드에 보이는 모양대로)
-        if (n.matches(fr ? FR_BREAK : '.problem-display, .formula-row, .tree-row, .div-hexpr, .divw-line, .divw-unit') && toks.length && toks[toks.length - 1][1] !== 128) toks.push(['', 128]);
+        //   분수 바로 옆에 그림이 붙어 있으면(.eq + 막대) 줄을 바꾸지 않고 한 줄로 (2026-12-18)
+        var nx = n.nextElementSibling, picNext = fr && nx && /^svg$/i.test(nx.tagName);
+        if (!picNext && n.matches(fr ? FR_BREAK : '.problem-display, .formula-row, .tree-row, .div-hexpr, .divw-line, .divw-unit') && toks.length && toks[toks.length - 1][1] !== 128) toks.push(['', 128]);
       });
     }
     var toks = [];

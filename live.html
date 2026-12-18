@@ -268,6 +268,9 @@
   .wcol .wkgrid.frac .wki { font-size: 13px; }
   .watch.full .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .watch.full .wkgrid.frac .wki { font-size: 17px; }
+  /* 분수 그림(막대·원·모눈 등, 2026-12-18): 학생 화면의 그림을 작게 */
+  .wki svg.pic { display: inline-block; vertical-align: middle; margin: 2px 6px; }
+  .wcol .wki svg.pic { margin: 1px 3px; max-width: 110px; height: auto; }
   /* 학생 기록 창(풀이 과정이 있는 창)은 브라우저 너비에 맞춰 넓게 */
   .modal:has(#wkBox) { width: min(1400px, 96vw); max-height: 92vh; }
   #grid .card[data-num] { user-select: none; -webkit-user-select: none; }   /* Shift+클릭 때 글자 선택 막음 */
@@ -1117,6 +1120,47 @@ function mixHtml(l, tok) {
   }
   return out.join('');
 }
+// 분수 그림(mathwork.js가 보낸 작은 svg 글자) → 화면용 svg (2026-12-18)
+//   학생 브라우저에서 온 글자라 그대로 넣지 않고, 정해진 도형·속성만 골라 새로 만들어 넣음(스크립트·링크 차단)
+//   크기는 가로 170px(긴 막대·수직선은 230px), 세로 64px 안으로 줄임 (나란히 보기 칸에서는 CSS로 조금 더 작게)
+const PIC_OK = { svg: ['viewBox'], rect: ['x', 'y', 'width', 'height', 'rx'], circle: ['cx', 'cy', 'r'], ellipse: ['cx', 'cy', 'rx', 'ry'],
+  line: ['x1', 'y1', 'x2', 'y2'], path: ['d'], polygon: ['points'], polyline: ['points'], text: ['x', 'y', 'font-size', 'text-anchor', 'font-weight'] };
+const PIC_PAINT = ['fill', 'stroke', 'stroke-width'];
+const picCache = new Map();
+function picHtml(s) {
+  s = String(s || '');
+  if (picCache.has(s)) return picCache.get(s);
+  let html = '<span title="그림">🖼</span>';
+  try {
+    const doc = new DOMParser().parseFromString(s, 'image/svg+xml'), root = doc.documentElement;
+    if (root && root.nodeName === 'svg' && !doc.querySelector('parsererror')) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const copy = (src) => {
+        const tag = src.nodeName, ok = PIC_OK[tag];
+        if (!ok) return null;
+        const el = document.createElementNS(NS, tag);
+        (tag === 'svg' ? ok : ok.concat(PIC_PAINT)).forEach((k) => {
+          const v = src.getAttribute(k);
+          if (v != null && v.length < 400 && /^[-#\w .,%]*$/.test(v)) el.setAttribute(k, v);
+        });
+        if (tag === 'text') el.textContent = src.textContent.slice(0, 12);
+        else if (tag === 'svg') Array.from(src.children).forEach((c) => { const k = copy(c); if (k) el.appendChild(k); });
+        return el;
+      };
+      const out = copy(root), vb = String(out.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+      if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+        const k = Math.min((vb[2] / vb[3] > 5 ? 230 : 170) / vb[2], 64 / vb[3], 1);   // 아주 긴 막대·수직선은 조금 더 넓게
+        out.setAttribute('width', Math.round(vb[2] * k));
+        out.setAttribute('height', Math.round(vb[3] * k));
+        out.setAttribute('class', 'pic');
+        html = out.outerHTML;
+      }
+    }
+  } catch (x) { /* 못 읽으면 🖼 */ }
+  if (picCache.size > 300) picCache.clear();
+  picCache.set(s, html);
+  return html;
+}
 function drawSnap(g, errs, rk) {
   const mark = (key) => (key && errs[key] ? (rk.has(key) ? ' root' : ' err') : '');
   // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선 · 1024 곱 줄의 자릿값 0 칸(점선, 학생이 씀)
@@ -1130,6 +1174,7 @@ function drawSnap(g, errs, rk) {
     const lines = [[]];
     (g.toks || []).forEach((t) => { if (t[1] & 128) lines.push([]); else lines[lines.length - 1].push(t); });
     const tok = (t) => (t[1] & 256) ? `<span class="fr"><span class="fn">${((t[2] || [])[0] || []).map(tok).join('') || '&nbsp;'}</span><span class="fd">${((t[2] || [])[1] || []).map(tok).join('') || '&nbsp;'}</span></span>`   // 분수 (분수·소수 페이지)
+      : (t[1] & 2048) ? picHtml(t[2])   // 분수 그림 (2026-12-18)
       : (t[1] & 32) ? table(t[2])
       : (t[1] & 64) ? `<span class="tile">${esc(t[0])}</span>`
       : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
