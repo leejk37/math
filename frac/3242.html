@@ -14,11 +14,11 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <style>
 /* 1묶음 보조칸 (2026-12-18): 전체 수 바로 위, 안내 상자의 '② 1묶음' 색(초록)과 맞춤 */
-.bundle{position:relative;display:inline-flex;align-items:center}
-.bundle-aux{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:4px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;background:#f0fdf4;border:1.5px dashed #16a34a;border-radius:8px;padding:2px 6px}
-.bundle-lab{font-size:13px;font-weight:bold;color:#15803d}
-.ans-box.aux{width:36px;height:28px;font-size:17px;border-color:#86efac}
-.eq.has-aux{margin-top:44px !important}
+.bundle{position:relative;display:inline-block;white-space:nowrap}
+.bundle-aux{position:absolute;bottom:100%;left:-4px;margin-bottom:6px;display:flex;flex-direction:column;align-items:center;gap:1px;background:#f0fdf4;border:1.5px dashed #16a34a;border-radius:8px;padding:2px 4px}
+.bundle-lab{font-size:12px;font-weight:bold;color:#15803d;line-height:1.2}
+.ans-box.aux{width:38px;height:28px;font-size:17px;border-color:#86efac}
+.eq.has-aux{margin-top:62px !important}
 </style>
 </head>
 <body>
@@ -36,9 +36,9 @@
 <script>
 // 3242 — 분수만큼은 얼마일까요 (개수)
 // 교과서 3-2-4 90~91쪽: 꽃 6송이의 1/2, 10의 2/5(1묶음 먼저), 8의 3/4, 12의 2/3
-// 전체 수 N 위에 '1묶음 □개' 보조칸 (정답 u = N ÷ 분모)
+// 전체 수 N 위에 '1묶음 □개' 보조칸 (정답 u = N ÷ 분모). 보조칸은 '1묶음' 아래 칸 하나의 좁은 모양으로 수의 왼쪽 끝에 맞춰(카드 밖·분수 위로 안 나가게), 'N의'는 붙여 씀
 function bundle(N, u) {
-  return `<span class="bundle"><span class="bundle-aux"><span class="bundle-lab">1묶음</span>${M.box(u).replace('class="ans-box', 'class="ans-box aux')}<span class="bundle-lab">개</span></span><span class="bundle-n">${N}</span></span>`;
+  return `<span class="bundle"><span class="bundle-aux"><span class="bundle-lab">1묶음</span>${M.box(u).replace('class="ans-box', 'class="ans-box aux')}</span>${N}의</span>`;
 }
 function generate() {
   const hints = [];
@@ -65,7 +65,7 @@ function generate() {
     } else {
       // 3~5번(식만 있는 문제): 전체 수 위에 「1묶음 □개」 보조칸 — 1묶음을 먼저 구하고 분자만큼 곱하게 (2026-12-18)
       //   보조칸도 채점함(틀리면 그 문제는 틀림). 현황판에서 1묶음(나누기)과 분자만큼(곱하기) 중 어디서 막혔는지 보임
-      inner = `<div class="eq has-aux" style="font-size:22px">${bundle(N, u)}의 ${M.frac(a, d)}${M.josa(a, '은', '는')} <span class="tail">${M.box(ans)} 입니다.</span></div>`;
+      inner = `<div class="eq has-aux" style="font-size:22px">${bundle(N, u)} ${M.frac(a, d)}${M.josa(a, '은', '는')} <span class="tail">${M.box(ans)} 입니다.</span></div>`;
     }
     cards.push(M.card(i, inner));
     hints.push(`${N}을(를) 똑같이 ${d}묶음으로 나누면 <b>1묶음</b>은 얼마일까요? 그다음 그 1묶음이 <b>${a}개</b> 있으면 얼마인지 구하세요.`.replace('을(를)', M.josa(N, '을', '를')));
