@@ -5753,8 +5753,8 @@ setTimeout(() => {
     //  - 문제 화면은 frac 폴더의 페이지를 iframe으로 띄움
     //  - 학생 정보는 sessionStorage로 넘기고(주소에 이름을 넣지 않음), 저장은 각 페이지의 frac-kit.js가 담당
     // ==========================================
-    // 💡 중요 단계: 굵은 빨간 글씨, 배경은 흰색 (나눗셈 6·9·11·13단계와 같은 모양, 2026-12-17)
-    const FRAC_IMPORTANT_LEVELS = { frac3: [14, 15], frac4: [2, 6, 7, 11, 15] };
+    // 💡 중요 단계: 굵은 빨간 글씨, 배경은 흰색 (나눗셈 6·9·11·13단계와 같은 모양, 2026-12-17 / 3학년 11단계 추가 2026-12-18)
+    const FRAC_IMPORTANT_LEVELS = { frac3: [11, 14, 15], frac4: [2, 6, 7, 11, 15] };
 
     function initFracLevelSelects() {
       ['frac3', 'frac4', 'mix5', 'frac5', 'dec5', 'range5', 'h100', 'frac6', 'dec6'].forEach(function(key) {
