@@ -9,21 +9,23 @@
 <script src="frac-kit.js"></script>
 <script src="m423-common.js?v=20261220-1"></script>
 <script src="m5f-common.js?v=20261217-1"></script>
-<script src="m421-common.js?v=20261220-1"></script>
+<script src="m421-common.js?v=20261220-3"></script>
 <!-- 🤔 도움: 진단 모드에서 문제마다 선생님 호출 버튼(교사 현황판 live.html 알림 + 평가데이터 '도움요청' 탭 기록) -->
 <script src="../help.js"></script>
 <title>대분수의 뺄셈 (가분수로 바꾸어)</title>
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 </head>
-<body>
+<body class="row-cards">
 
+<div class="top-row">
 <div class="header-text">대분수의 뺄셈 (가분수로 바꾸어)</div>
-<div class="sub-text"><div class="rule-box">
+<details class="rule-fold"><summary>📘 규칙 보기</summary><div class="rule-box">
   <div class="rule-title">🔎 대분수를 가분수로 바꾸어 분자끼리 빼요</div>
   <div class="rule-line"><span class="rule-tag">바꾸기</span> 3 4/7는 1/7이 7 × 3 + 4 = 25개 → <b>25/7</b></div>
   <div class="rule-line"><span class="rule-tag t2">순서</span> 3 4/7 − 1 6/7 = 25/7 − 13/7 = 12/7 = <b>1 5/7</b></div>
   <div class="rule-line"><span class="rule-tag t3">주의</span> 계산한 결과가 가분수이면 대분수로 나타내요.</div>
-</div></div>
+</div></details>
+</div>
 
 <div class="quiz-container" id="quiz"></div>
 
@@ -35,7 +37,7 @@
 <script>
 // 4214b — 대분수의 뺄셈, 방법 2: 가분수로 바꾸어 (교과서 4-2-1 '분수의 덧셈과 뺄셈')
 // 진단 포인트: 대분수를 가분수로 바꾸지 못함(분모×자연수+분자), 가분수 결과를 대분수로 바꾸지 못함
-M.inlineQuestion = true;
+M.inlineQuestion = false;   // (2026-12-20) 문제마다 「~해 보세요」 지시문을 빼고 6·7단계처럼 한 줄 카드로
 // w1 a/d − w2 b/d (결과는 자연수가 아니게)
 function mm(test) {
   return F.gen(() => { const d = M.rand(3, 9); return { d, w1: M.rand(2, 5), w2: M.rand(1, 3), a: M.rand(1, d - 1), b: M.rand(1, d - 1) }; },
@@ -54,30 +56,27 @@ function generate() {
 
   // 1번: 대분수를 가분수로 바꾸기
   const v1 = [0, 1].map(() => { const d = M.rand(3, 9); return { d, w: M.rand(1, 5), n: M.rand(1, d - 1) }; });
-  cards.push(M.card(0, `<div class="q-text">대분수를 가분수로 나타내 보세요.</div>` +
-    M.line(...v1.map(v => `<div class="qbox"><div class="eq">${M.mixed(v.w, v.n, v.d)}${G.EQ}${F.fn(imp(v.w, v.n, v.d), v.d)}</div></div>`)), true));
+  cards.push(M.card(0, M.line(...v1.map(v => `<div class="qbox"><div class="eq">${M.mixed(v.w, v.n, v.d)}${G.EQ}${F.fn(imp(v.w, v.n, v.d), v.d)}</div></div>`)), true));
   hints.push(`자연수 1은 ${M.frac(v1[0].d, v1[0].d, true)} 이에요. (분모 × 자연수 + 분자)가 새 분자가 되고, 분모는 그대로예요.`);
 
   // 2번: 가분수로 바꾸어 빼기 (분수 부분끼리 뺄 수 있음)
   const p2 = mm(p => p.a > p.b);
-  cards.push(M.card(1, `<div class="q-text">가분수로 바꾸어 계산하고, 대분수로 나타내 보세요.</div>` + steps(p2), true));
+  cards.push(M.card(1, steps(p2), true));
   hints.push(`${M.mixed(p2.w1, p2.a, p2.d)} ${M.josa(p2.a, '과', '와')} ${M.mixed(p2.w2, p2.b, p2.d)} ${M.josa(p2.b, '을', '를')} 각각 가분수로 바꾼 다음 분자끼리 빼요.`);
 
   // 3번: 분수 부분끼리 뺄 수 없을 때도 가분수로 바꾸면 바로 계산
   const p3 = mm(p => p.a < p.b && p.w1 - p.w2 >= 2);
-  cards.push(M.card(2, `<div class="q-text">분수 부분끼리 뺄 수 없어요. 가분수로 바꾸어 계산해 보세요.</div>` + steps(p3), true));
+  cards.push(M.card(2, steps(p3), true));
   hints.push(`${M.frac(p3.a, p3.d, true)} 에서 ${M.frac(p3.b, p3.d, true)} ${M.josa(p3.b, '을', '를')} 바로 뺄 수 없지만, 가분수로 바꾸면 분자끼리 뺄 수 있어요.`);
 
   // 4번: 계산 (2문제)
   const c4 = [mm(p => p.a > p.b), mm(p => p.a < p.b)];
-  cards.push(M.card(3, `<div class="q-text">계산해 보세요.</div>` +
-    M.line(...c4.map(p => `<div class="qbox">${G.calc(L(p), res(p), p.d)}</div>`)), true));
+  cards.push(M.card(3, M.line(...c4.map(p => `<div class="qbox">${G.calc(L(p), res(p), p.d)}</div>`)), true));
   hints.push('대분수를 가분수로 바꾸어 분자끼리 빼고, 결과를 대분수로 나타내요.');
 
   // 5번: 문장제
   const p5 = mm();
-  cards.push(M.card(4, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
-    `<div class="word">밀가루가 ${G.t(p5.w1, p5.a, p5.d)} kg 있었습니다. 빵을 만드는 데 ${G.t(p5.w2, p5.b, p5.d)} kg을 사용했습니다. 남은 밀가루는 몇 kg인가요?</div>` +
+  cards.push(M.card(4, `<div class="word">밀가루가 ${G.t(p5.w1, p5.a, p5.d)} kg 있었습니다. 빵을 만드는 데 ${G.t(p5.w2, p5.b, p5.d)} kg을 사용했습니다. 남은 밀가루는 몇 kg인가요?</div>` +
     `<div class="eq">${G.ans(res(p5), p5.d)} <span class="unit">kg</span></div>`, true));
   hints.push('"남은 양"은 처음 양에서 사용한 양을 빼요. 가분수로 바꾸어 계산해 봐요.');
   M.render(cards, hints);
