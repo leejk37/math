@@ -373,6 +373,12 @@
   .mrec .ri { font-size: 13px; color: var(--sub); }
   .mrec .ri.on { color: #d92d20; font-weight: 700; }
   .mlist .pv { flex: none; padding: 0 8px; font-size: 12px; }
+  /* 📬 받는 곳 고르기 (2026-12-20) */
+  .mmode { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--sub); }
+  .mmode button { padding: 4px 12px; border-radius: 999px; font-size: 14px; }
+  .mmode button.on { background: #f5b400; border-color: #f5b400; color: #3b2a00; font-weight: 700; }
+  .mmode label { margin-left: 6px; color: var(--ink); font-weight: 600; cursor: pointer; }
+  #mModeHint { margin: 4px 0 8px; }
 </style>
 </head>
 <body>
@@ -1391,32 +1397,64 @@ function msgState(num) {
   const m = lastMsg(num), st = msgStatus(m);
   return st ? `<span class="mstate ${st.cls}" title="${esc(clock(m.at) + ' ' + m.text)}">💬 ${esc(st.text)}</span>` : '';
 }
-function workQs(num) {           // 문제 번호 고르기용: 가장 최근 풀이에 있는 문항 (없으면 1~5)
-  const w = latestWork(num);
+function msgWork(num) {          // 메시지에 붙일 풀이: 기록 창에서 고른 제출이 있으면 그 풀이, 없으면 가장 최근 풀이
+  if (openNum === num && openSel) {
+    const r = attemptsOf(num).find((x) => x.id === openSel);
+    if (r) return workOfAttempt(num, r) || null;
+  }
+  return latestWork(num);
+}
+function workQs(num) {           // 문제 번호 고르기용: 그 풀이에 있는 문항 (없으면 1~5)
+  const w = msgWork(num);
   const qs = w && w.p ? Object.keys(w.p).map((q) => Number(q) + 1).filter((q) => q >= 1 && q <= 20).sort((a, b) => a - b) : [];
   return qs.length ? qs : [1, 2, 3, 4, 5];
+}
+/* ---------- 📬 받은 메시지함 (2026-12-20) ----------
+   학생 기기가 아니라 학생 계정으로 보냄: inbox/학생이메일키/메시지id (녹음은 inboxVoice/…)
+   → 지난 날짜 풀이, 다 풀고 나간 학생에게도 보낼 수 있고, 학생이 다음에 어느 기기에서 로그인하든 첫 화면에 뜸(inbox.js).
+   학생이 [확인]을 누를 때까지 남음. 메시지에는 그 풀이의 영역·단계·문제와 풀이 카드 그림(현황판 모양 그대로)을 함께 담음.
+   학생 이메일키는 서버(메시지함.gs getInboxKeys)가 선생님을 확인한 뒤 학생명부 이메일로 만들어 줌(반마다 한 번).
+   📧 메일로도 보내기: 서버(sendMsgMail)가 학생명부 이메일로 보냄, 녹음은 첨부 파일. 기록은 '메시지메일' 탭. */
+let msgMode = 'live';            // 'live' 지금 화면(실시간) | 'inbox' 메시지함
+const inboxKeys = {};            // '학년|반' → { 번호: 키 }
+const inboxCache = {};           // 키 → 메시지 목록 (메시지 창에 보여 주는 용도)
+async function inboxKeyOf(num) {
+  const g = $('grade').value, c = $('classNum').value, k = g + '|' + c;
+  if (!inboxKeys[k]) {
+    const r = await callApi('getInboxKeys', [{ idToken: await user.getIdToken() }, { grade: g, classNum: c }]);
+    if (!r || r.status === 'error') throw new Error((r && r.message) || '학생 계정을 찾지 못했습니다.');
+    inboxKeys[k] = r.keys || {};
+  }
+  return inboxKeys[k][String(num)] || '';
+}
+function msgCard(w, q) {          // 학생에게 보여 줄 풀이 카드(현황판 모양 그대로, 글자로)
+  try {
+    const pr = w && w.p && w.p[q - 1];
+    if (!pr) return '';
+    let g = {}, e = {};
+    try { g = normSnap(JSON.parse(pr.g || '{}')); } catch (x) { /* 빈 칸 */ }
+    try { e = JSON.parse(pr.e || '{}'); } catch (x) { /* 빈 칸 */ }
+    const h = drawSnap(g, e.e || {}, new Set(e.k || []));
+    return h && h.length <= 20000 ? h : '';
+  } catch (x) { return ''; }
 }
 function openMsg(num, q) {
   num = String(num); msgNum = num; msgQ = q || 0;
   const uid = uidOf(num);
   const name = nameOfNum(num);
-  if ($('day').value !== window.liveToday()) {
-    $('msgModal').innerHTML = `<h3>💬 ${esc(num)}번 ${esc(name)}</h3><p>메시지는 오늘 현황에서만 보낼 수 있습니다.</p>
-      <div class="foot"><button onclick="document.getElementById('msgDim').classList.remove('show')">닫기</button></div>`;
-    $('msgDim').classList.add('show');
-    return;
-  }
-  if (!uid) {
-    $('msgModal').innerHTML = `<h3>💬 ${esc(num)}번 ${esc(name)}</h3>
-      <p>아직 이 학생에게 보낼 수 없습니다. 오늘 풀이를 시작했거나 🤔 도움을 요청한 학생에게만 보낼 수 있어요.<br>
-      <small style="color:var(--sub)">메시지는 학생이 쓰고 있는 기기로 가는데, 그 기기를 풀이 기록으로 알아내기 때문입니다.</small></p>
-      <div class="foot"><button onclick="document.getElementById('msgDim').classList.remove('show')">닫기</button></div>`;
-    $('msgDim').classList.add('show');
-    return;
-  }
+  const today = $('day').value === window.liveToday();
+  const liveOk = today && !!uid;
+  msgMode = liveOk ? 'live' : 'inbox';
+  const w = msgWork(num);
+  const wtxt = w ? `${esc($('day').value)} ${esc(w.op)} ${esc(shortLevel(w.level))} ${clock(w.at)} 풀이` : '';
   const qs = workQs(num);
-  $('msgModal').innerHTML = `<h3>💬 ${esc(num)}번 ${esc(name)}에게 <small style="color:var(--sub);font-weight:500">학생 화면에 뜨고, 학생은 [확인]만 누릅니다</small></h3>
-    <div class="mq">문제 <button data-q="0">고르지 않음</button>${qs.map((x) => `<button data-q="${x}">${x}</button>`).join('')}</div>
+  $('msgModal').innerHTML = `<h3>💬 ${esc(num)}번 ${esc(name)}에게</h3>
+    <div class="mmode"><span>받는 곳</span>
+      <button data-mode="live"${liveOk ? '' : ' disabled'}>💬 지금 화면</button>
+      <button data-mode="inbox">📬 메시지함</button>
+      <label id="mMailWrap"><input type="checkbox" id="mMail"> 📧 메일로도 보내기</label></div>
+    <div class="mhint" id="mModeHint"></div>
+    <div class="mq">문제 <button data-q="0">고르지 않음</button>${qs.map((x) => `<button data-q="${x}">${x}</button>`).join('')}${wtxt ? `<small style="margin-left:6px">${wtxt}</small>` : ''}</div>
     <div class="mpre" id="mPre"></div>
     <div class="mrow"><input id="mText" maxlength="200" placeholder="직접 쓰기 (Enter로 보내기)" autocomplete="off"><button id="mSend" class="primary">보내기</button></div>
     <div class="mrec" id="mRec"></div>
@@ -1424,59 +1462,128 @@ function openMsg(num, q) {
     <div class="medit hidden" id="mEditBox"><textarea id="mPresetText"></textarea>
       <div class="mhint">한 줄에 하나씩. 비우고 저장하면 처음 문구로 돌아갑니다. <button id="mPresetSave">저장</button></div></div>
     <div class="mlist" id="mList"></div>
+    <div class="mlist" id="mInbox"></div>
     <div class="foot"><button onclick="document.getElementById('msgDim').classList.remove('show')">닫기</button></div>`;
+  const drawMode = () => {
+    $('msgModal').querySelectorAll('.mmode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === msgMode));
+    $('mMailWrap').classList.toggle('hidden', msgMode !== 'inbox');
+    $('mModeHint').innerHTML = msgMode === 'live'
+      ? '학생이 보고 있는 화면에 바로 뜹니다. 학생은 [확인]만 누릅니다. (30분 안에 확인하지 않으면 사라짐)'
+      : `학생 계정의 메시지함에 넣습니다. 학생이 다음에 로그인하면 첫 화면에 뜨고, [확인]을 누를 때까지 남습니다.${msgQ && w ? ' 고른 문제의 풀이 카드가 함께 보입니다.' : ''}`
+        + (liveOk ? '' : today ? ' <small>(지금 화면: 오늘 풀이를 시작했거나 도움을 요청한 학생에게만)</small>' : ' <small>(지난 날짜라 메시지함으로만 보낼 수 있음)</small>');
+  };
+  $('msgModal').querySelectorAll('.mmode button').forEach((b) => { b.onclick = () => { msgMode = b.dataset.mode; drawMode(); }; });
   const drawPre = () => {
     $('mPre').innerHTML = msgPresets().map((t, i) => `<button data-i="${i}">${esc(t)}</button>`).join('');
     $('mPre').querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => sendMsg(num, uid, msgPresets()[Number(b.dataset.i)]); });
   };
   const drawQ = () => $('msgModal').querySelectorAll('.mq button').forEach((b) => b.classList.toggle('on', Number(b.dataset.q) === msgQ));
-  $('msgModal').querySelectorAll('.mq button').forEach((b) => { b.onclick = () => { msgQ = Number(b.dataset.q); drawQ(); }; });
-  drawPre(); drawQ();
+  $('msgModal').querySelectorAll('.mq button').forEach((b) => { b.onclick = () => { msgQ = Number(b.dataset.q); drawQ(); drawMode(); }; });
+  drawPre(); drawQ(); drawMode();
   $('mSend').onclick = () => sendMsg(num, uid, $('mText').value);
   $('mText').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); sendMsg(num, uid, $('mText').value); } };
   $('mEdit').onclick = (ev) => { ev.preventDefault(); $('mPresetText').value = msgPresets().join('\n'); $('mEditBox').classList.toggle('hidden'); };
   $('mPresetSave').onclick = () => { store.set('msgPresets', $('mPresetText').value.trim()); $('mEditBox').classList.add('hidden'); drawPre(); };
   recSetup(num, uid);
   renderMsgList();
+  loadInbox(num);
   $('msgDim').classList.add('show');
   setTimeout(() => $('mText') && $('mText').focus(), 50);
+}
+async function loadInbox(num, again) {   // 메시지함에 보낸 것과 학생 확인 (메시지 창 아래)
+  const el = $('mInbox');
+  if (!el) return;
+  try {
+    const key = await inboxKeyOf(num);
+    if (msgNum !== num || !$('mInbox')) return;
+    if (!key) { el.innerHTML = '<span style="color:var(--sub)">📬 학생명부에 이 학생의 이메일이 없어 메시지함으로 보낼 수 없습니다.</span>'; return; }
+    if (!inboxCache[key] || again) {
+      const snap = await dbm.get(dbm.ref(db, `inbox/${key}`));
+      inboxCache[key] = Object.entries(snap.val() || {}).map(([id, m]) => ({ id, key, ...m })).filter((m) => typeof m.at === 'number').sort((a, b) => b.at - a.at);
+    }
+    if (msgNum !== num || !$('mInbox')) return;
+    const l = inboxCache[key].slice(0, 10);
+    const day = (t) => new Date(t).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
+    el.innerHTML = `<b>📬 메시지함</b> <a href="#" id="mInboxRe" style="font-size:12px">새로 보기</a>` + (l.length ? l.map((m) => {
+      const where = m.op ? `<small>[${esc(m.op)} ${esc(shortLevel(m.level || ''))}${m.q ? ' 문제 ' + m.q : ''}]</small> ` : (m.q ? `<small>[문제 ${m.q}]</small> ` : '');
+      const pv = m.voice ? `<button class="pv" data-ipv="${esc(key)}/${esc(m.id)}" title="보낸 녹음 들어 보기">▶ ${m.voice}초</button>` : '';
+      const st = m.seenAt ? `<span class="mstate seen">✓ 확인함 ${day(m.seenAt)} ${clock(m.seenAt)}</span>` : '<span class="mstate wait">확인 전</span>';
+      return `<div><span class="t">${day(m.at)} ${clock(m.at)}</span>${pv}<span class="x">${where}${esc(m.text)}${m.mail ? ' <small>📧</small>' : ''}</span>${st}</div>`;
+    }).join('') : '<div><span style="color:var(--sub)">메시지함에 보낸 메시지가 없습니다.</span></div>');
+    $('mInboxRe').onclick = (ev) => { ev.preventDefault(); loadInbox(num, true); };
+    el.querySelectorAll('[data-ipv]').forEach((b) => { b.onclick = () => playSent(b, b.dataset.ipv, 'inboxVoice'); });
+  } catch (e) {
+    if ($('mInbox')) $('mInbox').innerHTML = `<span style="color:var(--sub)">📬 메시지함을 불러오지 못했습니다: ${esc(e && e.message)}</span>`;
+  }
 }
 function renderMsgList() {
   const el = $('mList');
   if (!el || msgNum === null) return;
   const l = msgsOf(msgNum).slice().reverse();
-  el.innerHTML = l.length ? `<b>오늘 보낸 메시지</b>` + l.map((m) => {
+  el.innerHTML = l.length ? `<b>💬 오늘 화면에 보낸 메시지</b>` + l.map((m) => {
     const st = msgStatus(m);
     const pv = m.voice ? `<button class="pv" data-pv="${esc(m.uid)}/${esc(m.id)}" title="보낸 녹음 들어 보기">▶ ${m.voice}초</button>` : '';
     return `<div><span class="t">${clock(m.at)}</span>${pv}<span class="x">${m.q ? `<small>[문제 ${m.q}]</small> ` : ''}${esc(m.text)}</span><span class="mstate ${st.cls}">${esc(st.text)}${m.seenAt ? ' ' + clock(m.seenAt) : ''}</span></div>`;
-  }).join('') : '<span style="color:var(--sub)">오늘 이 학생에게 보낸 메시지가 없습니다.</span>';
+  }).join('') : '';
+  el.classList.toggle('hidden', !l.length);
   el.querySelectorAll('[data-pv]').forEach((b) => { b.onclick = () => playSent(b, b.dataset.pv); });
 }
-function sendMsg(num, uid, text, voice) {
+function msgFail(e, voice) {
+  $('msgModal').querySelectorAll('button').forEach((b) => { b.disabled = false; });
+  $('msgModal').querySelectorAll('.mmode button[data-mode="live"]').forEach((b) => { b.disabled = !(uidOf(msgNum) && $('day').value === window.liveToday()); });
+  alert(String(e && e.message).includes('permission')
+    ? '보내지 못했습니다: Firebase 규칙이 아직 새 것이 아니거나 녹음이 너무 깁니다. firebase.rules.json을 Firebase 콘솔에 다시 올려 주세요.'
+    : '보내지 못했습니다: ' + (e && e.message));
+}
+async function sendMsg(num, uid, text, voice) {
   text = String(text || '').trim().slice(0, 200);
   if (!text && voice) text = VOICE_TEXT;
   if (!text) { $('mText').focus(); return; }
   const cls = `${window.liveKey($('grade').value)}_${window.liveKey($('classNum').value)}`;
   const m = { cls, num: String(num), text, at: dbm.serverTimestamp() };
   if (msgQ) m.q = msgQ;
+  if (voice) m.voice = voice.sec;
   $('msgModal').querySelectorAll('button').forEach((b) => { b.disabled = true; });
-  const day = $('day').value;
-  const id = dbm.push(dbm.ref(db, `msg/${day}/${uid}`)).key;
   const up = {};
-  if (voice) {               // 🎙️ 녹음은 voice/ 에 따로 저장 → 현황판 목록(msg/)을 읽을 때 소리 파일까지 받지 않음
-    m.voice = voice.sec;
-    up[`voice/${day}/${uid}/${id}`] = voice.data;
+  if (msgMode === 'live') {
+    if (!uid) { msgFail(new Error('이 학생은 지금 화면으로 보낼 수 없습니다. 메시지함을 골라 주세요.')); return; }
+    const day = $('day').value;
+    const id = dbm.push(dbm.ref(db, `msg/${day}/${uid}`)).key;
+    if (voice) up[`voice/${day}/${uid}/${id}`] = voice.data;   // 🎙️ 녹음은 voice/ 에 따로 → 현황판 목록(msg/)을 읽을 때 소리 파일까지 받지 않음
+    up[`msg/${day}/${uid}/${id}`] = m;                           // 녹음과 메시지를 한 번에(둘 다 되거나 둘 다 안 됨)
+    try { await dbm.update(dbm.ref(db), up); } catch (e) { msgFail(e, voice); return; }
+    recReset(); $('msgDim').classList.remove('show'); msgNum = null;
+    return;
   }
-  up[`msg/${day}/${uid}/${id}`] = m;   // 녹음과 메시지를 한 번에(둘 다 되거나 둘 다 안 됨)
-  dbm.update(dbm.ref(db), up)
-    .then(() => { recReset(); $('msgDim').classList.remove('show'); msgNum = null; })
-    .catch((e) => {
-      $('msgModal').querySelectorAll('button').forEach((b) => { b.disabled = false; });
-      alert(String(e && e.message).includes('permission')
-        ? (voice ? '보내지 못했습니다: Firebase 규칙에 음성 메시지(voice) 항목이 아직 없거나 녹음이 너무 깁니다. firebase.rules.json을 Firebase 콘솔에 다시 올려 주세요.'
-          : '보내지 못했습니다: Firebase 규칙에 msg 항목이 아직 없습니다. firebase.rules.json을 Firebase 콘솔에 다시 올려 주세요.')
-        : '보내지 못했습니다: ' + (e && e.message));
-    });
+  // 📬 메시지함
+  const mail = !!($('mMail') && $('mMail').checked);
+  let key = '';
+  try { key = await inboxKeyOf(num); } catch (e) { msgFail(e, voice); return; }
+  if (!key) { msgFail(new Error('학생명부에 이 학생의 이메일이 없습니다.')); return; }
+  const w = msgWork(num);
+  if (w) { m.op = String(w.op || '').slice(0, 40); m.level = String(w.level || '').slice(0, 120); m.wat = w.at; m.day = $('day').value; }
+  if (w && msgQ) { const card = msgCard(w, msgQ); if (card) m.card = card; }
+  if (user && user.email) m.from = String(user.email).slice(0, 100);
+  if (mail) m.mail = true;
+  const id = dbm.push(dbm.ref(db, `inbox/${key}`)).key;
+  if (voice) up[`inboxVoice/${key}/${id}`] = voice.data;
+  up[`inbox/${key}/${id}`] = m;
+  try { await dbm.update(dbm.ref(db), up); } catch (e) { msgFail(e, voice); return; }
+  delete inboxCache[key];
+  let mailNote = '';
+  if (mail) {
+    try {
+      const nm = (((roster[$('grade').value] || {})[$('classNum').value]) || {})[num] || '';
+      const r = await callApi('sendMsgMail', [{ idToken: await user.getIdToken() }, {
+        grade: $('grade').value, classNum: $('classNum').value, num: String(num), name: nm, text,
+        day: m.day || '', op: m.op || '', level: m.level ? shortLevel(m.level) : '', q: msgQ || '',
+        voice: voice ? voice.data : '', voiceSec: voice ? voice.sec : 0 }]);
+      if (!r || r.status === 'error') throw new Error((r && r.message) || '알 수 없는 오류');
+    } catch (e) { mailNote = '메시지함에는 넣었지만 메일은 보내지 못했습니다: ' + (e && e.message); }
+  }
+  recReset();
+  if (mailNote) { alert(mailNote); $('msgModal').querySelectorAll('button').forEach((b) => { b.disabled = false; }); loadInbox(num, true); return; }
+  $('msgDim').classList.remove('show'); msgNum = null;
 }
 $('msgDim').addEventListener('click', (ev) => { if (ev.target === $('msgDim')) { $('msgDim').classList.remove('show'); msgNum = null; } });
 
@@ -1593,11 +1700,11 @@ function recSetup(num, uid) {
 new MutationObserver(() => { if (!$('msgDim').classList.contains('show')) recReset(); })
   .observe($('msgDim'), { attributes: true, attributeFilter: ['class'] });
 let sentAudio = null;
-function playSent(btn, key) {      // 오늘 보낸 메시지 목록의 ▶ : 보낸 녹음 다시 듣기
+function playSent(btn, key, node) {      // 오늘 보낸 메시지 목록의 ▶ : 보낸 녹음 다시 듣기
   if (sentAudio) { sentAudio.pause(); sentAudio = null; }
   const label = btn.textContent;
   btn.disabled = true;
-  dbm.get(dbm.ref(db, `voice/${$('day').value}/${key}`)).then((snap) => {
+  dbm.get(dbm.ref(db, node ? `${node}/${key}` : `voice/${$('day').value}/${key}`)).then((snap) => {
     btn.disabled = false;
     const d = snap.val();
     if (typeof d !== 'string') { alert('녹음을 찾지 못했습니다.'); return; }

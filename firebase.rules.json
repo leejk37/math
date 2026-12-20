@@ -104,6 +104,44 @@
       }
     },
 
+    "inbox": {
+      "$key": {
+        ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && root.child('teachers').child(auth.token.email.replace('.', ',')).val() == true) || (auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().replace('.', ',') == $key)",
+        ".write": "auth != null && auth.token.email != null && auth.token.email_verified == true && root.child('teachers').child(auth.token.email.replace('.', ',')).val() == true",
+        "$id": {
+          ".validate": "newData.hasChildren(['cls', 'num', 'text', 'at'])",
+          "cls": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "num": { ".validate": "newData.isString() && newData.val().length <= 10" },
+          "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200" },
+          "q": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
+          "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+          "voice": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
+          "op": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "level": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "day": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
+          "wat": { ".validate": "newData.isNumber()" },
+          "card": { ".validate": "newData.isString() && newData.val().length <= 20000" },
+          "from": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "mail": { ".validate": "newData.isBoolean()" },
+          "seenAt": {
+            ".write": "auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().replace('.', ',') == $key && !data.exists() && newData.exists() && data.parent().child('text').exists()",
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "inboxVoice": {
+      "$key": {
+        ".read": "(auth != null && auth.token.email != null && auth.token.email_verified == true && root.child('teachers').child(auth.token.email.replace('.', ',')).val() == true) || (auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().replace('.', ',') == $key)",
+        ".write": "auth != null && auth.token.email != null && auth.token.email_verified == true && root.child('teachers').child(auth.token.email.replace('.', ',')).val() == true",
+        "$id": {
+          ".validate": "newData.isString() && newData.val().beginsWith('data:audio/') && newData.val().length <= 300000"
+        }
+      }
+    },
+
     "work": {
       ".read": "auth != null && auth.token.email != null && auth.token.email_verified == true && root.child('teachers').child(auth.token.email.replace('.', ',')).val() == true",
 

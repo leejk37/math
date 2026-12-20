@@ -81,6 +81,7 @@
   function reportAccess(on) { if (window.setReportAccess) window.setReportAccess('login', on); }
 
   function signedOut() {
+    if (typeof window.onInboxLogout === 'function') { try { window.onInboxLogout(); } catch (e) {} }   // 📬 메시지함 비우기 (같은 기기를 다른 학생이 쓸 때)
     if (typeof window.onTeacherLogout === 'function') { try { window.onTeacherLogout(); } catch (e) {} }
     if (typeof window.onStudentLogout === 'function') { try { window.onStudentLogout(); } catch (e) {} }
     teacher = false;
@@ -129,6 +130,7 @@
           // 학생 명부에도 있는 선생님 계정(예: 0번)도 관리자면 🔧 개선요청 알림을 받도록 — 판단은 서버가 이메일로 함
           if (typeof window.onTeacherLogin === 'function') { try { window.onTeacherLogin(res); } catch (e) {} }
           if (typeof window.onStudentLogin === 'function') { try { window.onStudentLogin(res); } catch (e) {} }   // 📌 오늘의 과제 (tasks.js)
+          if (typeof window.onInboxLogin === 'function') { try { window.onInboxLogin(res, u); } catch (e) {} }   // 📬 선생님 메시지함 (inbox.js, 2026-12-20)
           show(tag('#dcfce7', '#166534', '🎒 ' + esc(res.grade + '학년 ' + res.classNum + ' ' + res.num + '번 ' + res.name)) + logoutLink());
           bindLogout();
         });

@@ -6,7 +6,7 @@
  */
 
 // 코드를 고칠 때마다 날짜를 바꿔 두면, 웹앱 주소를 브라우저에서 열어 배포 버전을 확인할 수 있습니다.
-var API_VERSION = '2026-12-20 나의 신호등(getMyBoard)';
+var API_VERSION = '2026-12-20 메시지함(getInboxKeys·sendMsgMail)';
 
 // 화면에서 부를 수 있는 함수 목록 (여기 없는 이름은 거절)
 var PUBLIC_ACTIONS = {
@@ -53,7 +53,9 @@ var OPTIONAL_ACTIONS = [
   // 전교현황.gs — 🚦 전교 연산 현황판(board.html): 1시간마다 계산해 둔 표를 읽음 (선생님 로그인, 2026-12-20)
   'getSchoolBoard',
   // 전교현황.gs — 🚦 나의 신호등(my.html): 로그인한 학생 본인 줄만 (2026-12-20)
-  'getMyBoard'
+  'getMyBoard',
+  // 메시지함.gs — 실시간 현황판 💬 메시지를 학생 계정 메시지함·학교 메일로 (선생님 로그인, 2026-12-20)
+  'getInboxKeys', 'sendMsgMail'
 ];
 // 요청이 들어올 때 한 번 채움 (이때는 모든 .gs 파일이 다 읽힌 뒤라 파일 순서와 상관없음)
 function addOptionalActions_() {
