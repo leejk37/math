@@ -96,8 +96,8 @@
   .cp.진행중 { background: #f59e0b; color: #1a1205; }
   .cp small { font-size: 10px; opacity: .85; }
   .cp.미진단 { background: repeating-linear-gradient(45deg, #f1f5f9, #f1f5f9 4px, #e2e8f0 4px, #e2e8f0 8px); color: #94a3b8; }
-  .cp.now { outline: 2px solid #2e6be6; outline-offset: 1px; }   /* 이번 학기: 파란 테두리 */
-  .cp.yr { outline: 2px solid #8b5cf6; outline-offset: 1px; }    /* 이번 학년(다른 학기): 보라 테두리 */
+  .cp.now { outline: 3px solid #1d4ed8; outline-offset: 2px; }   /* 이번 학기: 굵은 파란 실선 */
+  .cp.yr { outline: 2px dashed #c026d3; outline-offset: 2px; }   /* 이번 학년 다른 학기: 자주색 점선 */
   .sep { width: 1px; background: #cbd5e1; margin: 0 4px; }
   table.t { border-collapse: collapse; font-size: 14px; background: #fff; }
   table.t th, table.t td { border: 1px solid #e3e7ef; padding: 5px 10px; text-align: center; }
@@ -295,7 +295,7 @@ function draw() {
 
 /* ---------- 학생 상세 ---------- */
 const STATE_CLASS = { '통과': '통과', '그린': '통과', '앰버': '진행중', '레드': '미통과', '미통과': '미통과', '미응시': '미응시', '진행 중': '진행중' };
-function chip(label, state, tip, now) {   // now: 'now' 파란 테두리 · 'yr' 보라 테두리
+function chip(label, state, tip, now) {   // now: 'now' 굵은 파란 실선 · 'yr' 자주색 점선
   return `<span class="cp ${STATE_CLASS[state] || '미응시'} ${now === true ? 'now' : (now || '')}" title="${esc(tip).replace(/\n/g, '&#10;')}">${label}</span>`;
 }
 function openStudent(key) {
@@ -326,7 +326,7 @@ function openStudent(key) {
     h += `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${kinds.map((l) => l.map(one).join('')).join('<span class="sep"></span>')}</div></div>`;
   });
   if (!(d.a || []).length) h += '<div style="color:#667085">이 학년에 정해진 단계가 없습니다.</div>';
-  h += `<div class="key">${chip('그린', '그린', '')}${chip('앰버', '앰버', '')}${chip('레드', '레드', '')}${chip('안 풂', '미응시', '')}${chip('파란 테두리 = 이번 학기', '미응시', '', 'now')}${chip('보라 테두리 = 이번 학년 다른 학기', '미응시', '', 'yr')}<span>테두리 없음 = 아래 학년(신호에 넣지 않음) · 숫자 옆 「2/3」 = ${R.reach}점 이상 횟수 · 🐢 = 반평균+${R.margin}초보다 느림 · ★ = 최근에 푼 3개 단계 · 칸 사이 세로줄 = 아래 학년 | 이번 학년 | 이번 학기 | 그 밖</span></div>`;
+  h += `<div class="key">${chip('그린', '그린', '')}${chip('앰버', '앰버', '')}${chip('레드', '레드', '')}${chip('안 풂', '미응시', '')}${chip('굵은 파란 실선 = 이번 학기', '미응시', '', 'now')}${chip('자주색 점선 = 이번 학년 다른 학기', '미응시', '', 'yr')}<span>테두리 없음 = 아래 학년(신호에 넣지 않음) · 숫자 옆 「2/3」 = ${R.reach}점 이상 횟수 · 🐢 = 반평균+${R.margin}초보다 느림 · ★ = 최근에 푼 3개 단계 · 칸 사이 세로줄 = 아래 학년 | 이번 학년 | 이번 학기 | 그 밖</span></div>`;
 
   h += `<h4>💯 100칸 계산 <span style="font-weight:400;font-size:12px;color:#667085">기준: ${esc(data.rules.h100)}초 안, 정답률 95% 이상</span></h4>`;
   if (d.h && d.h.length) {
