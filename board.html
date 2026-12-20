@@ -148,7 +148,7 @@
 <main id="board"></main>
 
 <dialog id="dlg">
-  <div class="dh"><h3 id="dTitle"></h3><span id="dLamps"></span><button id="dClose">닫기 ✕</button></div>
+  <div class="dh"><h3 id="dTitle"></h3><span id="dLamps"></span><a id="dStu" target="_blank" style="margin-left:auto;font-size:13px;color:#2e6be6" title="이 학생이 「🚦 내 신호등」에서 보는 화면">👀 학생 화면으로 보기</a><button id="dClose" style="margin-left:8px">닫기 ✕</button></div>
   <div class="db" id="dBody"></div>
 </dialog>
 
@@ -303,6 +303,7 @@ function openStudent(key) {
   if (!s) return;
   const d = s.d || {};
   $('dTitle').textContent = `${s.g}학년 ${s.c} ${s.n}번 ${$('hideName').checked ? '' : s.name}`;
+  $('dStu').href = 'my.html?k=' + encodeURIComponent(s.g + '|' + s.c + '|' + s.n);
   $('dLamps').innerHTML = LAMPS.map((v) => `<span style="margin-right:10px;font-size:13px"><span class="lamp ${esc(lampOf(s, v))}" style="display:inline-block;vertical-align:-1px"></span> ${LAMP_NAME[v]}</span>`).join('');
   let h = `<div class="sum">
     <div><b>최근에 푼 3개 단계</b>${((d.r) || []).map((x) => `${esc(x[0])} ${x[1]}단계 ${x[2] === '그린' ? '🟢' : x[2] === '레드' ? '🔴' : '🟠'}`).join(' · ') || '없음'}</div>

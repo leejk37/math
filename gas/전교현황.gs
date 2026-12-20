@@ -225,6 +225,49 @@ function getSchoolBoard(auth, opts) {
   });
 }
 
+/**
+ * 🚦 나의 신호등(my.html) — 로그인한 학생 본인의 줄만 돌려줌 (2026-12-20)
+ *  - 학생: 학생명부 이메일로 찾은 본인만. 다른 학생 이름·색은 보내지 않음
+ *  - 선생님: req.k = '학년|반|번호' 로 맡은 학급 학생의 「학생 화면」을 미리 볼 수 있음
+ *  - 표는 전교현황계산이 1시간마다 만든 '전교현황' 탭을 읽기만 함
+ */
+function getMyBoard(auth, req) {
+  return reportGuard_(function () {
+    req = req || {};
+    var email = reportVerify_(auth && auth.idToken);
+    var who = learnWho_(email), g, c, n, asTeacher = false;
+    if (who.role === 'student') { g = who.grade; c = who.classNum; n = who.num; }
+    else if (who.role === 'teacher') {
+      var p = String(req.k || '').split('|');
+      if (p.length !== 3) throw reportErr_('선생님은 전교 현황판에서 학생을 눌러 「학생 화면으로 보기」로 들어와 주세요.');
+      g = normGrade_(p[0]); c = p[1].trim(); n = p[2].trim();
+      if (!(who.all || who.grades[g] || who.classes[g + '|' + c])) throw reportErr_('맡은 학급 학생만 볼 수 있습니다.');
+      asTeacher = true;
+    } else throw reportErr_(email + ' 계정은 학생명부에 없어요. 담임 선생님께 알려 주세요.');
+
+    var sh = SpreadsheetApp.getActive().getSheetByName(SHEET_BOARD);
+    if (!sh || sh.getLastRow() < 2) throw reportErr_('아직 신호등 계산이 되지 않았어요. 잠시 뒤에 다시 열어 주세요.');
+    var data = sh.getDataRange().getValues(), h = data[0], row = null;
+    function at(name) { return h.indexOf(name); }
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (normGrade_(r[at('학년')]) === g && String(r[at('반')]).trim() === c && String(r[at('번호')]).trim() === n) { row = r; break; }
+    }
+    if (!row) throw reportErr_('신호등 표에서 찾지 못했어요. 다음 계산(1시간마다) 뒤에 다시 열어 주세요.');
+    var d = null;
+    try { d = JSON.parse(row[at('상세')] || 'null'); } catch (e) { d = null; }
+    var cfg = getConfig(), props = PropertiesService.getScriptProperties();
+    return { status: 'success', asTeacher: asTeacher,
+      me: { g: g, c: c, n: n, name: String(row[at('이름')]), diag: row[at('단계 진단')], h100: row[at('100칸')], gugu: row[at('구구단')],
+        last: String(row[at('마지막 학습일')] || ''), d: d },
+      meta: JSON.parse(props.getProperty(BOARD_PROP_AT) || 'null'),
+      rules: { reach: Number(cfg['현황판_통과점수']) || Number(cfg['보고서_도달기준']) || 80,
+        times: Number(cfg['현황판_이해횟수']) || 3, amber: Number(cfg['현황판_앰버점수']) || 60,
+        margin: cfg['현황판_유창성여유'] === '' || cfg['현황판_유창성여유'] == null ? 30 : Number(cfg['현황판_유창성여유']) || 0,
+        guguN: Number(cfg['현황판_구구단문항']) || 9 } };
+  });
+}
+
 // ------------------------------------------------------------
 // 아래는 시트·구글 서비스를 쓰지 않는 계산 (그대로 떼어 시험할 수 있음)
 // ------------------------------------------------------------
