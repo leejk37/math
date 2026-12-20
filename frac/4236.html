@@ -81,8 +81,10 @@ function generate() {
   // 5번: 숫자 카드로 가장 큰·가장 작은 소수 두 자리 수를 만들어 더하기 (교과서 창의+)
   let ds; do { ds = [M.rand(1, 9), M.rand(1, 9), M.rand(1, 9)]; } while (new Set(ds).size < 3);
   const asc = ds.slice().sort((p, q) => p - q), big = asc[2] * 100 + asc[1] * 10 + asc[0], small = asc[0] * 100 + asc[1] * 10 + asc[2];
-  cards.push(M.card(4, `<div class="q-text">카드를 한 번씩 모두 사용하여 □.□□ 모양의 소수 두 자리 수를 만들려고 합니다.</div>` +
-    `<div class="digit-cards">${ds.map(d => `<div class="digit-card">${d}</div>`).join('')}<div class="digit-card">.</div></div>` +
+  // (2026-12-20) 소수점을 숫자 카드처럼 보여 주던 '.' 카드를 뺌 — □.□□ 모양에 소수점이 이미 있고, 카드로 보이면 헷갈림.
+  //   무엇을 구하는지(가장 큰 수·가장 작은 수·두 수의 합)를 지시문에 밝힘
+  cards.push(M.card(4, `<div class="q-text">수 카드 3장을 한 번씩 모두 사용하여 □.□□ 모양의 소수 두 자리 수를 만들려고 합니다. 가장 큰 수와 가장 작은 수, 두 수의 합을 구해 보세요.</div>` +
+    `<div class="digit-cards">${ds.map(d => `<div class="digit-card">${d}</div>`).join('')}</div>` +
     M.line(`<div class="eq" style="font-size:18px">가장 큰 수 <span class="tail">${M.dbox(big, P, true)}</span></div>`,
       `<div class="eq" style="font-size:18px">가장 작은 수 <span class="tail">${M.dbox(small, P, true)}</span></div>`,
       `<div class="eq" style="font-size:18px">두 수의 합 <span class="tail">${M.dbox(big + small, P)}</span></div>`), true));

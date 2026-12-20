@@ -169,7 +169,7 @@
   // fr: 분수·소수 페이지(frac-kit.js)에서 부를 때 true —
   //   분수(.fraction)는 [ '', 256, [분자 toks, 분모 toks] ]로, 고른 단추(.choice-btn.selected)는 입력칸처럼,
   //   고른 라디오는 ✔ 상자로, 그림(svg)은 🖼로, 화면에 안 보이는 것(힌트 상자 등)은 뺌, 식·문장 줄마다 줄 바꿈
-  var FR_BREAK = '.eq, .q-text, .q-small, .row, .cmp-row, .line1, .pick-v, .place-wrap, .big-num, p, li, h3, h4, .equation-view, .method-selector';
+  var FR_BREAK = '.digit-cards, .eq, .q-text, .q-small, .row, .cmp-row, .line1, .pick-v, .place-wrap, .big-num, p, li, h3, h4, .equation-view, .method-selector';
   var FR_SEL = '.fraction, .fi, .frac-part';
   function fracParts(f) {
     var kid = function (sel) { return Array.prototype.filter.call(f.children, function (c) { return c.matches(sel); })[0]; };
@@ -240,7 +240,7 @@
         }
         if (n.tagName === 'TABLE') { tables++; toks.push(['', 32, tableRows(n, keyOf, fr)]); return; }
         if (n.tagName === 'INPUT') { toks.push([n.value, 4, keyOf(n.id) || '']); return; }
-        if (n.matches('.number-tile, .static-box')) { toks.push([n.textContent.trim(), 64]); return; }   // 주어진 수 (한 칸씩 상자로)
+        if (n.matches('.number-tile, .static-box, .digit-card')) { toks.push([n.textContent.trim(), 64]); return; }   // 주어진 수·수 카드 (한 칸씩 상자로, 수 카드는 2026-12-20)
         if (/check-badge/.test(n.className)) { toks.push(['|']); }
         walk(n, toks);
         // 문제 줄·식 줄·모으기 가르기 줄은 줄을 바꿔 그림 (카드에 보이는 모양대로)
