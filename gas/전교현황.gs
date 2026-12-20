@@ -47,6 +47,7 @@ var BOARD_CONFIG_DEFAULTS = [
   ['현황판_앰버점수', '60', '🚦 전교 현황판: 최근 5회 평균이 이 점수 미만이면 레드, 이상이면 앰버'],
   ['현황판_유창성여유', '30', '🚦 전교 현황판: 그 단계 내 평균 시간이 반평균+이 초보다 느리면 한 칸 내림(그린→앰버, 앰버→레드). 0이면 반평균보다 빨라야 함'],
   ['현황판_100칸기준', '반평균+30', '🚦 전교 현황판: 100칸 통과 시간 — 반평균+30(반 평균 시간+30초 안) 또는 목표시간(100칸기준 탭)'],
+  ['현황판_제외학급', '2-2반', '🚦 전교 현황판: 보이지 않게 뺄 학급 — 학년-반, 쉼표로 여러 개 (예: 2-2반, 6-달반)'],
   ['현황판_구구단문항', '9', '🚦 전교 현황판: 단마다 최근 몇 문항이 모두 정답이면 그 단 통과']
 ];
 
@@ -83,7 +84,7 @@ function 전교현황계산() {
   var std = {};
   try { std = hundredStages_().map; } catch (e) { /* 백칸.gs가 없으면 기본값 */ }
   var out = boardBuild_({
-    roster: getStudentList(),
+    roster: boardExclude_(getStudentList(), cfg['현황판_제외학급']),
     results: reportReadSheet_(SHEET_RESULTS),
     h100: reportReadSheet_('100칸계산'),
     gugu: reportReadSheet_('구구단'),
@@ -139,6 +140,18 @@ function boardEnsureConfig_() {
     cfg.getRange(cfg.getLastRow() + 1, 1, add.length, 3).setValues(add);
     clearConfigCache();
   }
+}
+
+/** 설정 '현황판_제외학급'(예: '2-2반, 6-달반')에 적은 학급을 명단에서 뺌 ('2-2'처럼 '반'을 빼고 적어도 됨) */
+function boardExclude_(roster, text) {
+  String(text || '').split(/[,，]/).forEach(function (t) {
+    var m = t.trim().match(/^(\d+)\s*(?:학년)?\s*-\s*(.+)$/);
+    if (!m || !roster[m[1]]) return;
+    var c = m[2].trim();
+    [c, c + '반', c.replace(/반$/, '')].forEach(function (x) { delete roster[m[1]][x]; });
+    if (!Object.keys(roster[m[1]]).length) delete roster[m[1]];
+  });
+  return roster;
 }
 
 /** 지금 학기: 설정값(1·2)이 있으면 그 값, 없으면 3~8월 1학기, 그 밖 2학기 */

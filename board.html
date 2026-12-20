@@ -49,13 +49,16 @@
   /* 학년별 요약 줄 + 학급 상자를 한 화면에 빽빽하게 (학급 상자는 학년 순서로 흘러감) */
   .gsum { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--sub); margin: 0 4px 8px; }
   .gsum b { color: var(--ink); }
-  .classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 6px; }
-  .cls { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; }
+  .classes { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+  .cls { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; width: 256px; }
+  .cls.one { width: 134px; }   /* 1학년: 한 줄 세로 */
+  .cls.one .ch { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .cls.one .cnt { gap: 6px; }
   .cls.g1, .cls.g3, .cls.g5 { background: #121d33; }
   .cls > .ch { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 14px; margin: 0 2px 6px; }
   .cnt { font-size: 12px; font-weight: 500; color: var(--sub); display: flex; gap: 8px; }
   .cnt i { font-style: normal; }
-  .plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .plates { display: grid; grid-auto-flow: column; gap: 3px; }   /* 번호가 위에서 아래로, 다 차면 다음 세로줄 */
   .pl { display: flex; align-items: center; gap: 3px; padding: 2px 4px; letter-spacing: -0.3px; border-radius: 6px; background: #0e1628;
     border: 1px solid #1b2742; cursor: pointer; font-size: 13px; min-height: 24px; }
   .pl:hover { border-color: #4b6aa8; }
@@ -239,8 +242,10 @@ function draw() {
     sum += `<span><b>${esc(g)}학년</b> ${all.length}명 · 🟢 ${c.그린} 🟠 ${c.앰버} 🔴 ${c.레드}</span>`;
     Object.keys(by[g]).sort((a, b) => a.localeCompare(b, 'ko')).forEach((cls) => {
       const list = by[g][cls], cc = count(list);
-      html += `<div class="cls g${esc(g)}"><div class="ch"><span>${esc(g)}-${esc(cls)}</span>
-        <span class="cnt"><i>🟢 ${cc.그린}</i><i>🟠 ${cc.앰버}</i><i>🔴 ${cc.레드}</i></span></div><div class="plates">`;
+      const cols = g === '1' ? 1 : 2, rows = Math.ceil(list.length / cols);
+      html += `<div class="cls g${esc(g)} ${cols === 1 ? 'one' : ''}"><div class="ch"><span>${esc(g)}-${esc(cls)}</span>
+        <span class="cnt"><i>🟢 ${cc.그린}</i><i>🟠 ${cc.앰버}</i><i>🔴 ${cc.레드}</i></span></div>
+        <div class="plates" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rows}, auto)">`;
       list.forEach((s) => {
         const tip = LAMPS.map((v) => `${LAMP_NAME[v]}: ${lampOf(s, v)}`).join(' · ');
         const lamps = `<span class="lamp ${esc(lampOf(s, view))}" title="${esc(tip)}"></span>`;
