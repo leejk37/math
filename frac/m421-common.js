@@ -50,6 +50,8 @@
     '.row-cards .quiz-card>.hint-btn,.row-cards .quiz-card>.help-bar{position:static;flex:0 0 auto;margin:0}' +
     '.row-cards .quiz-card>*{order:1}.row-cards .quiz-card>.quiz-number{order:0}.row-cards .quiz-card>.hint-btn{order:2;margin-left:auto}.row-cards .quiz-card>.help-bar{order:3}' +
     '.row-cards .quiz-card>.hint-box{flex-basis:100%;order:9}' +
+    // (2026-12-20) 인지적으로 어려운 문제(넘어야 할 고비) 카드는 주황 배경: 페이지에서 카드에 'hurdle' 붙임
+    '.quiz-card.hurdle{background:#ffedd5;border-color:#f97316}.quiz-card.hurdle.current{border-color:#3b82f6}' +
     '.row-cards .qbox{padding:2px 12px}.row-cards .line1{gap:8px 24px}';
   var st = document.createElement('style');
   st.textContent = css;
