@@ -237,10 +237,30 @@
         .check-btn { background-color: #3b82f6; }
         .check-btn:focus { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4); }
         .reset-btn { background-color: #8b5cf6; }
+        /* (2026-12-20) 6단계와 같은 규칙: 문제 5개가 한 화면에, 숫자는 조금 작게 */
+        body { height: auto; min-height: 0; padding: 8px 20px; }
+        .top-row { display: flex; align-items: center; justify-content: center; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 6px; }
+        .top-row .header-text, .top-row .sub-text, .top-row .global-selector { margin-bottom: 0; }
+        .header-text { font-size: 20px; }
+        .global-selector { padding: 4px 12px; }
+        .quiz-container { gap: 6px; margin-bottom: 8px; }
+        .quiz-card { padding: 4px 16px; }
+        .quiz-number { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 8px; }
+        .quiz-number .mh-btn { margin: 0 !important; }
+        .quiz-number > .help-bar { margin: 0 !important; }
+        .quiz-number { gap: 2px; padding: 3px 8px; }
+        .quiz-number .mh-btn, .quiz-number .help-btn { font-size: 11px !important; padding: 0 6px !important; line-height: 1.5 !important; }
+        .whole-num, .frac-num, .frac-den, .op { font-size: 21px; }
+        .op { margin: 0 5px; }
+        .frac-line { margin: 3px 0; }
+        .ans-box { width: 28px; height: 26px; font-size: 19px; }
+        .method-selector { padding: 6px 12px; gap: 6px; }
+        .btn-group { margin-top: 5px; margin-bottom: 8px; }
     </style>
 </head>
 <body>
 
+<div class="top-row">
 <div class="header-text">어떤 방법이 더 편할까? (대분수의 뺄셈)</div>
 <div class="sub-text">숫자를 보고 스스로 판단하여 더 편한 방법으로 계산해 보세요!</div>
 
@@ -252,6 +272,7 @@
     </div>
 </div>
 
+</div>
 <div class="quiz-container" id="quiz-container">
     </div>
 
@@ -420,7 +441,8 @@
                 const visibleInputs = Array.from(document.querySelectorAll('.ans-box')).filter(el => el.offsetParent !== null);
                 const currentIndex = visibleInputs.indexOf(this);
 
-                if (false) {   // (2026-12-17) 정답 자릿수를 드러내지 않도록 저절로 넘어가지 않음 — Enter·→로 다음 칸
+                // (2026-12-20) 칸마다 정답의 자릿수만큼 쓰면 저절로 다음 칸으로 — 6단계와 같은 규칙. Enter·→도 됨
+                if (this.value.length >= String(this.getAttribute('data-ans')).length) {
                     if (currentIndex > -1 && currentIndex < visibleInputs.length - 1) {
                         visibleInputs[currentIndex + 1].focus();
                     } else if (currentIndex === visibleInputs.length - 1) {
@@ -453,7 +475,8 @@
                 } else if (e.key === 'Backspace') {
                     if (this.value === '') {
                         e.preventDefault();
-                        if (currentIndex > 0) visibleInputs[currentIndex - 1].focus();
+                        // (2026-12-20) 빈칸에서 백스페이스: 앞 칸으로 돌아가 그 칸을 지움 → 바로 새로 쓰면 덮어쓰기
+                        if (currentIndex > 0) { const pv = visibleInputs[currentIndex - 1]; pv.value = ''; pv.focus(); pv.dispatchEvent(new Event('input', { bubbles: true })); }
                     }
                 }
             });
@@ -501,6 +524,8 @@
 </script>
 <script>
 // 진단시스템 연결 (frac-kit.js)
+// (2026-12-20) 진단 모드로 열리면 첫 화면 위쪽(제목·학생 정보 줄)을 감춰 문제 5개가 한 화면에 들어오게 함
+if (FracKit.isDiagnostic && FracKit.embedded) try { window.parent.postMessage({ type: 'frac-play' }, location.origin); } catch (e) {}
 FracKit.init({ check: '#check-btn', newBtn: '.reset-btn', grade: () => FracKit.gradeCards('.quiz-card', 'data-ans', true), methods: () => FracKit.cardMethods('.quiz-card') });
 </script>
 </body>

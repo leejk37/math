@@ -646,12 +646,20 @@
         if (!this.dataset.free) {
           var adv = dec ? +(this.dataset.adv || this.maxLength) : this.maxLength;
           if (this.value.length >= adv) go(i + 1);
+        } else if (M.autoByAnswer && !dec && this.value.length >= String(this.getAttribute('data-ans')).length) {
+          go(i + 1);   // (2026-12-20) M.autoByAnswer를 켠 페이지(4학년 분수 4211~4214b)만: 정답 자릿수만큼 쓰면 다음 칸
         }
       });
       el.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); go(i + 1); }
         else if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); go(i - 1); }
-        else if (e.key === 'Backspace' && this.value === '') { e.preventDefault(); go(i - 1); }
+        else if (e.key === 'Backspace' && this.value === '') {
+          e.preventDefault();
+          // (2026-12-20) M.autoByAnswer를 켠 페이지만: 앞 칸으로 돌아가 그 칸을 지움 → 바로 새로 쓰면 덮어쓰기
+          var pv = stops[i - 1];
+          if (M.autoByAnswer && pv && pv.tagName === 'INPUT') { pv.value = ''; pv.dispatchEvent(new Event('input', { bubbles: true })); }
+          go(i - 1);
+        }
         else if (!dec && e.key === 'ArrowRight') { e.preventDefault(); go(i + 1); }
         else if (!dec && e.key === 'ArrowLeft') { e.preventDefault(); go(i - 1); }
       });

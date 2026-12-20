@@ -17,10 +17,33 @@
     '.fraction .num.expr .op{font-size:20px}' +
     '.paren{font-size:30px;font-weight:normal;color:#64748b;margin:0 1px}' +
     '.bar-legend{font-size:15px;color:#475569;font-weight:bold;display:flex;gap:16px;justify-content:center;flex-wrap:wrap}' +
-    '.bar-legend i{display:inline-block;width:14px;height:14px;border:1.5px solid #475569;vertical-align:-2px;margin-right:4px}';
+    '.bar-legend i{display:inline-block;width:14px;height:14px;border:1.5px solid #475569;vertical-align:-2px;margin-right:4px}' +
+    // (2026-12-20) 6단계(4215)와 같은 규칙: 한 화면에 더 많이 보이게 간격·숫자 크기를 줄임
+    'body{padding:8px 16px}' +
+    '.header-text{font-size:20px;margin:2px 0 4px}.sub-text{margin-bottom:6px}' +
+    '.rule-box{padding:6px 14px;margin-bottom:2px}.rule-title{font-size:16px;margin-bottom:2px}.rule-line{font-size:14px;margin:2px 0;line-height:1.45}' +
+    '.quiz-container{gap:8px;margin-bottom:8px}' +
+    '.quiz-card{gap:6px}' +
+    '.quiz-card.inline-q{padding-top:8px;padding-bottom:10px}' +
+    '.inline-q>.quiz-number{top:10px}' +
+    '.inline-q>.q-head{padding-right:170px;font-size:16px}' +
+    '.inline-q>.hint-btn,.inline-q>.help-bar{top:8px;bottom:auto}' +
+    '.q-text{font-size:16px;line-height:1.5}' +
+    '.eq{font-size:18px}.fraction .num,.fraction .den{font-size:18px;height:26px;min-width:24px}' +
+    '.mixed .whole{font-size:21px}' +
+    '.ans-box{width:34px;height:28px;font-size:17px}' +
+    '.fraction:has(.ans-box) .frac-line{min-width:40px}' +
+    '.fraction .num:has(.ans-box){padding:2px 4px 3px}.fraction .den:has(.ans-box){padding:3px 4px 2px}' +
+    '.qbox{padding:4px 14px}' +
+    '.word{padding:6px 14px!important;font-size:15px}';
   var st = document.createElement('style');
   st.textContent = css;
   document.head.appendChild(st);
+
+  // (2026-12-20) 6단계와 같은 규칙: 답 칸은 정답 자릿수만큼 쓰면 저절로 다음 칸, 빈칸에서 백스페이스는 앞 칸을 지움 (m423-common.js가 읽음)
+  M.autoByAnswer = true;
+  // 진단 모드로 열리면 첫 화면 위쪽(제목·학생 정보 줄)을 감춤
+  if (window.FracKit && FracKit.isDiagnostic && FracKit.embedded) try { window.parent.postMessage({ type: 'frac-play' }, location.origin); } catch (e) {}
 
   var G = window.G = {};
   var OP = F.OP, EQ = '<span class="op">=</span>';
