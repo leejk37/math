@@ -135,16 +135,22 @@
         if (fr) {
           if (n.matches('.quiz-number, .hint-btn, .hint-box, .fk-hidden')) return;
           if (n.matches('.choice-btn')) {
-            if (n.classList.contains('selected')) {
-              // 단추 안의 분수는 '1/12'처럼 빗금으로 (글자만 이으면 '112'가 됨, 2026-12-18)
-              var cl = n.cloneNode(true);
-              // 말풍선 고르기(4234 문제 5 등)의 말한 사람 이름 뒤에 「: 」 — 그전에는 '하준0.45의 10배야.'처럼 붙어 보였음 (2026-12-20)
-              cl.querySelectorAll('.who').forEach(function (w) { w.textContent = w.textContent.trim() + ': '; });
-              cl.querySelectorAll(FR_SEL).forEach(function (f) {
-                var p = fracParts(f);
-                f.replaceWith(' ' + (p[0] ? p[0].textContent.trim() : '') + '/' + (p[1] ? p[1].textContent.trim() : ''));
-              });
-              toks.push([cl.textContent.replace(/\s+/g, ' ').trim(), 4, keyOf(n.id) || '']);
+            // 단추 글자: 분수는 '1/12'처럼 빗금으로(글자만 이으면 '112'가 됨, 2026-12-18),
+            //   말풍선 고르기(4234 문제 5 등)의 말한 사람 이름 뒤에는 「: 」 (2026-12-20)
+            var cl = n.cloneNode(true);
+            cl.querySelectorAll('.who').forEach(function (w) { w.textContent = w.textContent.trim() + ': '; });
+            cl.querySelectorAll(FR_SEL).forEach(function (f) {
+              var p = fracParts(f);
+              f.replaceWith(' ' + (p[0] ? p[0].textContent.trim() : '') + '/' + (p[1] ? p[1].textContent.trim() : ''));
+            });
+            var bt = cl.textContent.replace(/\s+/g, ' ').trim();
+            if (n.classList.contains('selected')) toks.push([bt, 4, keyOf(n.id) || '']);
+            else {
+              // 고르지 않은 단추도 보냄(2026-12-20): 그전에는 고른 것만 보내 학생이 고르기 전에는 현황판에 아무것도 안 보였음
+              //   4096 = 고르지 않은 보기, 8192 = 그 가운데 정답(묶음의 data-ans와 단추의 data-v가 같음) — 현황판에서 선생님만 봄
+              var gp = n.closest('.choice-group');
+              var ok = gp && gp.hasAttribute('data-ans') && n.hasAttribute('data-v') && String(gp.getAttribute('data-ans')) === String(n.getAttribute('data-v'));
+              toks.push([bt, 4096 | (ok ? 8192 : 0)]);
             }
             return;
           }

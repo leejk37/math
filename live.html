@@ -274,8 +274,12 @@
   .wki .seg { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
   .wki .seg { flex-shrink: 0; }
   .wki .ln { max-width: 100%; }   /* 가운데 맞춤 세로 줄에서도 카드 폭 안에서 줄이 바뀌게 */
-  .wki .in.long { white-space: normal; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
-  .wki .seg:has(> .in.long) { white-space: normal; flex-shrink: 1; min-width: 0; }
+  .wki .in.long, .wki .opt.long { white-space: normal; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
+  .wki .seg:has(> .long) { white-space: normal; flex-shrink: 1; min-width: 0; }
+  /* 고르기 보기 (2026-12-20): 고르지 않은 보기는 회색 점선, 정답 보기는 초록 점선(선생님만) */
+  .wki .opt { min-width: 17px; padding: 1px 6px; border: 1.5px dashed #d0d5dd; border-radius: 6px; color: #667085; background: #fff; font-weight: 600; text-align: center; }
+  .wki .opt.ok { border-color: #12b76a; color: #067647; background: #ecfdf3; }
+  .wki .opt.ok::before { content: '정답 '; font-size: .75em; font-weight: 700; }
   .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .wkgrid.frac .wki { font-size: 15px; }
   .wkgrid.frac .wki .ln + .ln { margin-top: 4px; }
@@ -1169,9 +1173,9 @@ function mixHtml(l, tok) {
       }
     }
     if (!t[1]) { putText(t); continue; }
-    if ((t[1] & 4) && HAN.test(String(t[0])) && String(t[0]).length > 6) {   // 긴 문장이 든 학생 칸(고른 말풍선 등)은 따로 한 덩어리
+    if ((t[1] & (4 | 4096)) && HAN.test(String(t[0])) && String(t[0]).length > 6) {   // 긴 문장이 든 학생 칸·보기(말풍선 등)는 따로 한 덩어리
       if (segs[segs.length - 1].length) segs.push([]);
-      put(tok(t).replace('class="in', 'class="in long'), t);
+      put(tok(t).replace(/class="(in|opt)/, 'class="$1 long'), t);
       segs.push([]);
       continue;
     }
@@ -1236,6 +1240,7 @@ function drawSnap(g, errs, rk) {
       : (t[1] & 2048) ? picHtml(t[2])   // 분수 그림 (2026-12-18)
       : (t[1] & 32) ? table(t[2])
       : (t[1] & 64) ? `<span class="tile">${esc(t[0])}</span>`
+      : (t[1] & 4096) ? `<span class="opt${t[1] & 8192 ? ' ok' : ''}" title="${t[1] & 8192 ? '정답' : '고르지 않은 보기'}">${esc(t[0])}</span>`   // 고르기 보기 (2026-12-20)
       : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
       : `<span>${esc(t[0])}</span>`;
     // 풀이 줄 이름(512, 예: '1. 십의 자리 몫')은 바로 다음 식과 한 줄로: '1. 십의 자리 몫 : 47 × 1 0 = 470' (2026-12-08)
@@ -1434,7 +1439,8 @@ function msgCard(w, q) {          // 학생에게 보여 줄 풀이 카드(현�
     let g = {}, e = {};
     try { g = normSnap(JSON.parse(pr.g || '{}')); } catch (x) { /* 빈 칸 */ }
     try { e = JSON.parse(pr.e || '{}'); } catch (x) { /* 빈 칸 */ }
-    const h = drawSnap(g, e.e || {}, new Set(e.k || []));
+    // 학생에게 가는 카드에는 정답 보기 표시를 빼고 보통 보기로 (정답이 드러나지 않게)
+    const h = drawSnap(g, e.e || {}, new Set(e.k || [])).replace(/class="opt ok/g, 'class="opt').replace(/title="정답"/g, 'title=""');
     return h && h.length <= 20000 ? h : '';
   } catch (x) { return ''; }
 }
