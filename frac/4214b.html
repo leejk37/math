@@ -14,6 +14,12 @@
 <script src="../help.js"></script>
 <title>대분수의 뺄셈 (가분수로 바꾸어)</title>
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+/* (2026-12-20) 문제 4: 대분수의 분자 위에 「가분수로 바꾼 분자」를 적는 보조칸 (채점함) */
+.auxm{display:inline-flex;flex-direction:column;align-items:flex-end;vertical-align:middle}
+.auxm>.aux{margin:0 2px 2px 0}
+.auxm>.aux .ans-box{width:34px;height:24px;font-size:15px;background:#fefce8;border-color:#facc15}
+</style>
 </head>
 <body class="row-cards">
 
@@ -49,6 +55,9 @@ const steps = p => {
   const x = imp(p.w1, p.a, p.d), y = imp(p.w2, p.b, p.d);
   return `<div class="eq">${L(p)}${G.EQ}${F.fn(x, p.d)}${G.MINUS}${F.fn(y, p.d)}${G.EQ}${F.fn(x - y, p.d)}${G.EQ}${G.ansN(x - y, p.d)}</div>`;
 };
+// (2026-12-20) 문제 4: 두 대분수의 분자 위에 가분수로 바꾼 분자를 적는 보조칸(채점) — 바꾸기가 맞았는지 보려고
+const auxMix = (w, n, d) => `<span class="auxm"><span class="aux">${M.box(imp(w, n, d))}</span>${M.mixed(w, n, d)}</span>`;
+const auxL = p => auxMix(p.w1, p.a, p.d) + G.MINUS + auxMix(p.w2, p.b, p.d);
 const res = p => imp(p.w1, p.a, p.d) - imp(p.w2, p.b, p.d);
 function generate() {
   M.reset();
@@ -77,7 +86,7 @@ function generate() {
   // (2026-12-20) 받아내림으로 풀지 않도록, 최종 답 앞에 가분수로 바꾸어 뺀 결과 칸(□/□)을 둠
   //   그래서 둘째 문제도 결과가 가분수가 되게 자연수 차를 2 이상으로
   const c4 = [mm(p => p.a > p.b), mm(p => p.a < p.b && p.w1 - p.w2 >= 2)];
-  cards.push(M.card(3, M.line(...c4.map(p => `<div class="qbox"><div class="eq">${L(p)}${G.EQ}${F.ff(res(p), p.d)}${G.EQ}${G.ans(res(p), p.d)}</div></div>`)), true));
+  cards.push(M.card(3, M.line(...c4.map(p => `<div class="qbox"><div class="eq">${auxL(p)}${G.EQ}${F.ff(res(p), p.d)}${G.EQ}${G.ans(res(p), p.d)}</div></div>`)), true));
   hints.push('대분수를 가분수로 바꾸어 분자끼리 빼고, 결과를 대분수로 나타내요.');
 
   // 5번: 문장제
