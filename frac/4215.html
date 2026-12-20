@@ -298,7 +298,7 @@
     function renderInputMixedFrac(wAns, nAns, dStatic) {
         return `
             <div class="mixed-frac">
-                <input type="text" class="ans-box whole-in" data-ans="${wAns}" data-focus-order="4" maxlength="3">
+                <input type="text" class="ans-box" data-ans="${wAns}" data-focus-order="4" maxlength="3">
                 <div class="frac-part">
                     <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="5" maxlength="3">
                     <div class="frac-line"></div>
@@ -310,7 +310,7 @@
     function renderInputMixedFracFull(wAns, nAns, dAns) {
         return `
             <div class="mixed-frac">
-                <input type="text" class="ans-box whole-in" data-ans="${wAns}" data-focus-order="1" maxlength="3">
+                <input type="text" class="ans-box" data-ans="${wAns}" data-focus-order="1" maxlength="3">
                 <div class="frac-part">
                     <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="3" maxlength="3">
                     <div class="frac-line"></div>
@@ -549,9 +549,9 @@
                 const sorted = getSortedVisibleInputs();
                 const currentIndex = sorted.indexOf(this);
 
-                // (2026-12-17) 정답 자릿수를 드러내지 않도록 저절로 넘어가지 않음 — Enter·→로 다음 칸
-                // (2026-12-20) 단, 대분수의 자연수 칸은 이 단계에서 늘 한 자리라 한 자리를 쓰면 바로 다음 칸(분모 또는 분자)으로
-                if (this.classList.contains('whole-in') && this.value.length >= 1) {
+                // (2026-12-20) 칸마다 정답의 자릿수만큼 쓰면 저절로 다음 칸으로 (예: 분모 7은 한 자리, 10은 두 자리)
+                //   그전(2026-12-17~)에는 자릿수가 드러나지 않게 Enter·→로만 넘어갔음. Enter·→는 지금도 됨
+                if (this.value.length >= String(this.getAttribute('data-ans')).length) {
                     if (currentIndex > -1 && currentIndex < sorted.length - 1) {
                         sorted[currentIndex + 1].focus();
                     } else if (currentIndex === sorted.length - 1) {
@@ -584,7 +584,8 @@
                 } else if (e.key === 'Backspace') {
                     if (this.value === '') {
                         e.preventDefault();
-                        if (currentIndex > 0) sorted[currentIndex - 1].focus();
+                        // (2026-12-20) 빈칸에서 백스페이스: 앞 칸으로 돌아가 그 칸을 지움 → 바로 새로 쓰면 덮어쓰기
+                        if (currentIndex > 0) { const pv = sorted[currentIndex - 1]; pv.value = ''; pv.focus(); pv.dispatchEvent(new Event('input', { bubbles: true })); }
                     }
                 }
             });
