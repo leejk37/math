@@ -106,9 +106,65 @@
       }
       return "<svg viewBox='" + vb + "'>" + out + '</svg>';
     }
+    // 줄인 그림 (2026-12-20, 4학년 분수·소수 8~15단계의 100칸 모눈·수직선·막대): 칸마다 그리지 않고
+    //   ① 같은 색으로 칠한 칸은 이어 붙여 큰 네모 몇 개로, ② 칸이 30개 이하이면 칸 테두리를 선 하나(path)로,
+    //   ③ 눈금·모눈 선은 색·굵기가 같은 것끼리 선 하나(path)로 → 100칸 모눈도 1천~2천 자 안
+    function compact() {
+      var rects = [], lines = {}, rest = '', n = function (v) { return Math.round((parseFloat(v) || 0) * 10) / 10; };
+      els.forEach(function (el) {
+        var tag = el.tagName.toLowerCase();
+        if (!PIC_TAGS[tag] || el.closest('defs, clipPath, mask, pattern')) return;
+        var cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return;
+        var fill = picHex(cs.fill), stroke = picHex(cs.stroke), sw = n(parseFloat(cs.strokeWidth) || 1);
+        if (tag === 'rect') {
+          rects.push({ x: n(el.getAttribute('x')), y: n(el.getAttribute('y')), w: n(el.getAttribute('width')), h: n(el.getAttribute('height')), fill: fill });
+        } else if (tag === 'line') {
+          if (stroke === 'none') return;
+          var k = stroke + '|' + sw;
+          var x1 = n(el.getAttribute('x1')), y1 = n(el.getAttribute('y1')), x2 = n(el.getAttribute('x2')), y2 = n(el.getAttribute('y2'));
+          // 눈금(세로선)은 'M x y V y2', 가로선은 'M x y H x2'로 짧게
+          lines[k] = (lines[k] || '') + 'M' + x1 + ' ' + y1 + (x1 === x2 ? 'V' + y2 : y1 === y2 ? 'H' + x2 : 'L' + x2 + ' ' + y2);
+        } else {
+          var a = '<' + tag;
+          PIC_TAGS[tag].forEach(function (kk) { var v = el.getAttribute(kk); if (v != null && v !== '') a += ' ' + kk + "='" + picNum(v) + "'"; });
+          if (tag !== 'polyline') a += " fill='" + fill + "'";
+          if (stroke !== 'none' && tag !== 'text') a += " stroke='" + stroke + "'" + (sw !== 1 ? " stroke-width='" + sw + "'" : '');
+          if (tag === 'text') a += '>' + el.textContent.trim().slice(0, 12).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</text>';
+          else a += '/>';
+          rest += a;
+        }
+      });
+      var big = rects.filter(function (r) { return r.w * r.h > 0; });
+      var cells = big.length > 1 ? big.slice() : [];
+      // 칠한 칸: 색마다 세로로 이어 붙이고, 그다음 가로로 이어 붙임
+      var out = '', byFill = {};
+      big.forEach(function (r) { if (r.fill !== 'none' && r.fill !== '#ffffff') (byFill[r.fill] = byFill[r.fill] || []).push({ x: r.x, y: r.y, w: r.w, h: r.h }); });
+      var near = function (a, b) { return Math.abs(a - b) < 0.6; };
+      Object.keys(byFill).forEach(function (f) {
+        var l = byFill[f].sort(function (a, b) { return a.x - b.x || a.y - b.y; }), v = [];
+        l.forEach(function (r) { var p = v[v.length - 1]; if (p && near(p.x, r.x) && near(p.w, r.w) && near(p.y + p.h, r.y)) p.h = n(p.h + r.h); else v.push(r); });
+        v.sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+        var hz = [];
+        v.forEach(function (r) { var p = hz[hz.length - 1]; if (p && near(p.y, r.y) && near(p.h, r.h) && near(p.x + p.w, r.x)) p.w = n(p.w + r.w); else hz.push(r); });
+        hz.forEach(function (r) { out += "<rect x='" + r.x + "' y='" + r.y + "' width='" + r.w + "' height='" + r.h + "' fill='" + f + "'/>"; });
+      });
+      if (cells.length && cells.length <= 30) {   // 막대처럼 칸이 적으면 칸 테두리도 (몇 칸인지 셀 수 있게)
+        out += "<path d='" + cells.map(function (r) { return 'M' + r.x + ' ' + r.y + 'h' + r.w + 'v' + r.h + 'h' + n(-r.w) + 'z'; }).join('') + "' fill='none' stroke='#94a3b8'/>";
+      }
+      Object.keys(lines).forEach(function (k) { var p = k.split('|'); out += "<path d='" + lines[k] + "' fill='none' stroke='" + p[0] + "'" + (p[1] !== '1' ? " stroke-width='" + p[1] + "'" : '') + '/>'; });
+      out += rest;
+      if (!cells.length || cells.length > 30) {
+        var v = vb.split(/[\s,]+/);
+        if (big.length > 30) out += "<rect x='" + v[0] + "' y='" + v[1] + "' width='" + v[2] + "' height='" + v[3] + "' fill='none' stroke='#1e293b' stroke-width='2'/>";
+      }
+      return "<svg viewBox='" + vb + "'>" + out + '</svg>';
+    }
+    var lim = Math.min(PIC_MAX, room);
     var s = build(false);
-    if (s.length > Math.min(PIC_MAX, room)) s = build(true);
-    return s.length > Math.min(PIC_MAX, room) ? '' : s;
+    if (s.length > lim) s = compact();
+    if (s.length > lim) s = build(true);
+    return s.length > lim ? '' : s;
   }
   // fr: 분수·소수 페이지(frac-kit.js)에서 부를 때 true —
   //   분수(.fraction)는 [ '', 256, [분자 toks, 분모 toks] ]로, 고른 단추(.choice-btn.selected)는 입력칸처럼,
