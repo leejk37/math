@@ -62,21 +62,13 @@
   .pl .no { color: var(--muted); font-size: 10px; min-width: 13px; text-align: right; }
   .pl .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pl .td { font-size: 9px; color: var(--sub); text-align: right; }
-  body.one .pl .td { color: inherit; opacity: .75; }
   .lamps { display: flex; gap: 2px; }
-  .lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--gray); }
+  .lamp { width: 13px; height: 13px; flex: none; border-radius: 50%; background: var(--gray); }
   .lamp.레드 { background: var(--red); box-shadow: 0 0 6px var(--red); }
   .lamp.앰버 { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
   .lamp.그린 { background: var(--green); box-shadow: 0 0 6px var(--green); }
   .lamp.기록없음 { background: transparent; border: 1.5px solid var(--gray); }
   .lamp.해당없음 { background: transparent; border: 1.5px dashed #2a3654; }
-  /* 신호 하나만 볼 때: 이름판 전체가 켜짐 */
-  body.one .pl .lamps { display: none; }
-  body.one .pl.레드 { background: rgba(239,68,68,.85); border-color: #f87171; color: #fff; }
-  body.one .pl.앰버 { background: rgba(245,158,11,.85); border-color: #fbbf24; color: #1a1205; }
-  body.one .pl.그린 { background: rgba(34,197,94,.8); border-color: #4ade80; color: #04150a; }
-  body.one .pl.레드 .no, body.one .pl.앰버 .no, body.one .pl.그린 .no { color: inherit; opacity: .7; }
-  body.one .pl.해당없음 { opacity: .35; }
   .pl.dim { opacity: .18; }
 
   /* 상세 */
@@ -116,7 +108,7 @@
   <h1>🚦 전교 연산 현황판<a href="./">← 진단시스템</a></h1>
   <div class="ctl hidden" id="ctl">
     <span class="seg" id="view">
-      <button data-v="all" class="on" title="이름 옆에 신호 3개: 단계 진단 · 100칸 · 구구단">신호 3개</button>
+      <button data-v="all" class="on" title="단계 진단 · 100칸 · 구구단 가운데 가장 나쁜 색 하나">종합</button>
       <button data-v="diag">단계 진단</button>
       <button data-v="h100">100칸</button>
       <button data-v="gugu">구구단</button>
@@ -139,7 +131,7 @@
   </div>
 </header>
 <div class="legend hidden" id="legend">
-  <span>신호 순서: <b>단계 진단 · 100칸 · 구구단</b></span>
+  <span>이름 옆 신호 하나 = <b id="lgView">종합</b><span id="lgAll">(단계 진단·100칸·구구단 가운데 가장 나쁜 색)</span></span>
   <span>단계 진단 = <b>최근에 푼 3개 단계</b> 중 가장 나쁜 색</span>
   <span><span class="dl" style="background:var(--green)"></span> <b>그린</b> <span id="lgG">80점 이상 3번, 시간도 반평균 수준</span></span>
   <span><span class="dl" style="background:var(--amber)"></span> <b>앰버</b> 아직 3번이 안 됨, 또는 느려서 한 칸 내림</span>
@@ -217,11 +209,17 @@ async function load(refresh) {
 }
 
 /* ---------- 전광판 ---------- */
-const lampOf = (s, v) => s[v] || '기록없음';
+const lampOf = (s, v) => {
+  if (v !== 'all') return s[v] || '기록없음';
+  // 종합: 세 신호 가운데 가장 나쁜 색 (기록없음·해당없음은 빼고 셈)
+  const ls = LAMPS.map((k) => s[k] || '기록없음');
+  return ls.includes('레드') ? '레드' : ls.includes('앰버') ? '앰버' : ls.includes('그린') ? '그린' : ls.includes('기록없음') ? '기록없음' : '해당없음';
+};
 const todoCount = (s) => ((s.d && s.d.a) || []).reduce((t, a) => t + a.s.filter((x) => x[1] === 1 && x[2] !== '그린').length, 0);
 function draw() {
   if (!data) return;
-  document.body.classList.toggle('one', view !== 'all');
+  $('lgView').textContent = view === 'all' ? '종합' : LAMP_NAME[view];
+  $('lgAll').classList.toggle('hidden', view !== 'all');
   [...$('view').children].forEach((b) => b.classList.toggle('on', b.dataset.v === view));
   const gSel = $('gradeSel').value, only = $('only').value, hide = $('hideName').checked;
   const by = {};
@@ -229,16 +227,10 @@ function draw() {
     if (gSel && s.g !== gSel) return;
     ((by[s.g] = by[s.g] || {})[s.c] = by[s.g][s.c] || []).push(s);
   });
-  const shown = view === 'all' ? LAMPS : [view];
-  // 「~만」 거르기: 신호 3개 보기에서는 셋 중 하나라도 그 색이면 보임
-  const match = (s) => !only || shown.some((v) => lampOf(s, v) === only);
+  const match = (s) => !only || lampOf(s, view) === only;
   const count = (list) => {
     const c = { 그린: 0, 앰버: 0, 레드: 0 };
-    list.forEach((s) => {
-      const ls = shown.map((v) => lampOf(s, v));
-      const worst = ls.includes('레드') ? '레드' : ls.includes('앰버') ? '앰버' : ls.includes('그린') ? '그린' : '';
-      if (worst) c[worst]++;
-    });
+    list.forEach((s) => { const l = lampOf(s, view); if (c[l] != null) c[l]++; });
     return c;
   };
   let sum = '', html = '';
@@ -250,15 +242,15 @@ function draw() {
       html += `<div class="cls g${esc(g)}"><div class="ch"><span>${esc(g)}-${esc(cls)}</span>
         <span class="cnt"><i>🟢 ${cc.그린}</i><i>🟠 ${cc.앰버}</i><i>🔴 ${cc.레드}</i></span></div><div class="plates">`;
       list.forEach((s) => {
-        const one = view === 'all' ? '' : lampOf(s, view);
-        const lamps = LAMPS.map((v) => `<span class="lamp ${esc(lampOf(s, v))}" title="${LAMP_NAME[v]}: ${esc(lampOf(s, v))}"></span>`).join('');
-        html += `<div class="pl ${esc(one)} ${match(s) ? '' : 'dim'}" data-k="${esc(s.g + '|' + s.c + '|' + s.n)}">
+        const tip = LAMPS.map((v) => `${LAMP_NAME[v]}: ${lampOf(s, v)}`).join(' · ');
+        const lamps = `<span class="lamp ${esc(lampOf(s, view))}" title="${esc(tip)}"></span>`;
+        html += `<div class="pl ${match(s) ? '' : 'dim'}" data-k="${esc(s.g + '|' + s.c + '|' + s.n)}">
           <span class="no">${esc(s.n)}</span><span class="nm">${hide ? '' : esc(s.name)}</span><span class="td" title="이번 학기 남은 단계(그린이 아닌 단계) 수">${/기록없음|해당없음/.test(lampOf(s, 'diag')) ? '' : (todoCount(s) || '')}</span><span class="lamps">${lamps}</span></div>`;
       });
       html += '</div></div>';
     });
   });
-  $('board').innerHTML = html ? `<div class="gsum">${sum}${view === 'all' ? '<span>(학년·학급 수는 세 신호 가운데 가장 나쁜 신호로 셈)</span>' : ''}</div><div class="classes">${html}</div>`
+  $('board').innerHTML = html ? `<div class="gsum">${sum}</div><div class="classes">${html}</div>`
     : '<div class="notice">보여 줄 학생이 없습니다.</div>';
 }
 
