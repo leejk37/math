@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🚦 전교 연산 현황판</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<script src="config.js"></script>
+<script src="api.js"></script>
+<!--
+  board.html — 🚦 전교 연산 현황판 (선생님 전용, 2026-12-20)
+  - 국회 전광판처럼 전교생 이름 옆에 신호등: [단계 진단] [100칸] [구구단]
+  - 서버(gas/전교현황.gs)가 1시간마다 계산해 '전교현황' 탭에 저장한 표를 읽기만 함 → 화면을 열어도 서버 부담이 적음
+  - 이름을 누르면 영역·단계별 판정이 보임
+-->
+<style>
+  :root {
+    --bg: #0b1220; --panel: #111a2e; --line: #23304d; --ink: #e8eefc; --sub: #93a4c7; --muted: #5d6f94;
+    --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --gray: #3b4a6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  .hidden { display: none !important; }
+  header { position: sticky; top: 0; z-index: 5; background: #0d1528; border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 16px; }
+  h1 { font-size: 20px; margin: 0; white-space: nowrap; }
+  h1 a { color: var(--sub); font-size: 13px; font-weight: 500; margin-left: 8px; text-decoration: none; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; color: var(--sub); }
+  .seg button.on { background: #2b3d66; color: #fff; font-weight: 700; }
+  button, select { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--panel); color: var(--ink); cursor: pointer; }
+  button.primary { background: #2e6be6; border-color: #2e6be6; color: #fff; font-weight: 700; }
+  label.chk { color: var(--sub); display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .who { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--sub); }
+  .meta { color: var(--sub); font-size: 13px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 16px; font-size: 13px; color: var(--sub);
+    border-bottom: 1px solid var(--line); }
+  .legend b { color: var(--ink); }
+  .notice { max-width: 640px; margin: 60px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 28px; text-align: center; color: var(--sub); line-height: 1.8; }
+  .notice b { color: var(--ink); }
+
+  /* 전광판 */
+  main { padding: 10px 12px 40px; }
+  /* 학년별 요약 줄 + 학급 상자를 한 화면에 빽빽하게 (학급 상자는 학년 순서로 흘러감) */
+  .gsum { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--sub); margin: 0 4px 8px; }
+  .gsum b { color: var(--ink); }
+  .classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+  .cls { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; }
+  .cls.g1, .cls.g3, .cls.g5 { background: #121d33; }
+  .cls > .ch { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 14px; margin: 0 2px 6px; }
+  .cnt { font-size: 12px; font-weight: 500; color: var(--sub); display: flex; gap: 8px; }
+  .cnt i { font-style: normal; }
+  .plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .pl { display: flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 6px; background: #0e1628;
+    border: 1px solid #1b2742; cursor: pointer; font-size: 13px; min-height: 24px; }
+  .pl:hover { border-color: #4b6aa8; }
+  .pl .no { color: var(--muted); font-size: 11px; min-width: 16px; text-align: right; }
+  .pl .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lamps { display: flex; gap: 3px; }
+  .lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--gray); }
+  .lamp.레드 { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .lamp.앰버 { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .lamp.그린 { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .lamp.기록없음 { background: transparent; border: 1.5px solid var(--gray); }
+  .lamp.해당없음 { background: transparent; border: 1.5px dashed #2a3654; }
+  /* 신호 하나만 볼 때: 이름판 전체가 켜짐 */
+  body.one .pl .lamps { display: none; }
+  body.one .pl.레드 { background: rgba(239,68,68,.85); border-color: #f87171; color: #fff; }
+  body.one .pl.앰버 { background: rgba(245,158,11,.85); border-color: #fbbf24; color: #1a1205; }
+  body.one .pl.그린 { background: rgba(34,197,94,.8); border-color: #4ade80; color: #04150a; }
+  body.one .pl.레드 .no, body.one .pl.앰버 .no, body.one .pl.그린 .no { color: inherit; opacity: .7; }
+  body.one .pl.해당없음 { opacity: .35; }
+  .pl.dim { opacity: .18; }
+
+  /* 상세 */
+  dialog { background: #f8fafc; color: #1d2433; border: 0; border-radius: 14px; width: min(960px, 96vw); max-height: 92vh; padding: 0; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  .dh { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #e3e7ef; padding: 12px 18px; display: flex; align-items: center; gap: 12px; }
+  .dh h3 { margin: 0; font-size: 18px; }
+  .dh button { margin-left: auto; background: #fff; color: #1d2433; border-color: #d5dae3; }
+  .db { padding: 14px 18px 20px; overflow: auto; }
+  .db h4 { margin: 16px 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+  .db h4:first-child { margin-top: 0; }
+  .sum { font-size: 14px; line-height: 1.7; background: #fff; border: 1px solid #e3e7ef; border-radius: 10px; padding: 8px 12px; }
+  .sum b { display: inline-block; min-width: 150px; color: #475467; }
+  .ar { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px dashed #e3e7ef; }
+  .ar .an { width: 120px; flex: none; font-weight: 700; font-size: 14px; padding-top: 3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .cp { min-width: 30px; text-align: center; padding: 3px 6px; border-radius: 6px; font-size: 13px; border: 1px solid transparent; }
+  .cp.통과 { background: #16a34a; color: #fff; }
+  .cp.상위 { background: #bbf7d0; color: #14532d; }
+  .cp.미통과 { background: #dc2626; color: #fff; }
+  .cp.미응시 { background: #fff; color: #667085; border-color: #c5ccd8; }
+  .cp.진행중 { background: #fef3c7; color: #92400e; }
+  .cp.미진단 { background: repeating-linear-gradient(45deg, #f1f5f9, #f1f5f9 4px, #e2e8f0 4px, #e2e8f0 8px); color: #94a3b8; }
+  .cp.now { outline: 2px solid #2e6be6; outline-offset: 1px; }
+  .sep { width: 1px; background: #cbd5e1; margin: 0 4px; }
+  table.t { border-collapse: collapse; font-size: 14px; background: #fff; }
+  table.t th, table.t td { border: 1px solid #e3e7ef; padding: 5px 10px; text-align: center; }
+  table.t th { background: #f1f5f9; }
+  .key { font-size: 12px; color: #667085; display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; }
+  .key .cp { min-width: 0; padding: 1px 6px; }
+  .dl { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚦 전교 연산 현황판<a href="./">← 진단시스템</a></h1>
+  <div class="ctl hidden" id="ctl">
+    <span class="seg" id="view">
+      <button data-v="all" class="on" title="이름 옆에 신호 3개: 단계 진단 · 100칸 · 구구단">신호 3개</button>
+      <button data-v="diag">단계 진단</button>
+      <button data-v="h100">100칸</button>
+      <button data-v="gugu">구구단</button>
+    </span>
+    <select id="gradeSel"><option value="">전 학년</option></select>
+    <select id="only">
+      <option value="">모든 학생</option>
+      <option value="레드">🔴 레드만</option>
+      <option value="앰버">🟠 앰버만</option>
+      <option value="그린">🟢 그린만</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="hideName"> 이름 가리기</label>
+    <button id="refresh" class="hidden" title="전교 선생님만: 지금 기록으로 다시 계산 (마지막 계산 5분 뒤부터)">🔄 지금 계산</button>
+    <span class="meta" id="meta"></span>
+  </div>
+  <div class="who">
+    <span id="who"></span>
+    <button id="loginBtn" class="primary hidden">선생님 로그인</button>
+    <button id="logoutBtn" class="hidden">로그아웃</button>
+  </div>
+</header>
+<div class="legend hidden" id="legend">
+  <span>신호 순서: <b>단계 진단 · 100칸 · 구구단</b></span>
+  <span><span class="dl" style="background:var(--green)"></span> <b>그린</b> 도달 단계 모두 통과</span>
+  <span><span class="dl" style="background:var(--amber)"></span> <b>앰버</b> 이번 학기 단계가 남음, 또는 안 푼 필수 단계</span>
+  <span><span class="dl" style="background:var(--red)"></span> <b>레드</b> 앞 학기 필수 단계를 풀었지만 통과 못 함</span>
+  <span><span class="dl" style="border:1.5px solid var(--gray)"></span> 기록 없음</span>
+  <span><span class="dl" style="border:1.5px dashed #2a3654"></span> 해당 없음(아직 배울 때가 아님)</span>
+</div>
+<div id="msg" class="notice">불러오는 중입니다…</div>
+<main id="board"></main>
+
+<dialog id="dlg">
+  <div class="dh"><h3 id="dTitle"></h3><span id="dLamps"></span><button id="dClose">닫기 ✕</button></div>
+  <div class="db" id="dBody"></div>
+</dialog>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('board_' + k); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('board_' + k, v); } catch (e) {} }
+};
+function msg(html) { $('msg').innerHTML = html; $('msg').classList.remove('hidden'); }
+
+let auth = null, am = null, data = null;
+let view = store.get('view', 'all');
+const LAMPS = ['diag', 'h100', 'gugu'];
+const LAMP_NAME = { diag: '단계 진단', h100: '100칸', gugu: '구구단' };
+
+/* ---------- 로그인 (진단분석보고서와 같은 방식) ---------- */
+async function boot() {
+  const cfg = window.APP_CONFIG && window.APP_CONFIG.FIREBASE;
+  if (!cfg || !cfg.apiKey) { msg('<b>config.js의 FIREBASE 설정이 비어 있습니다.</b>'); return; }
+  const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [appm, authm] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]);
+  am = authm;
+  auth = am.getAuth(appm.initializeApp(cfg));
+  am.onAuthStateChanged(auth, (u) => {
+    const user = (u && !u.isAnonymous) ? u : null;
+    $('who').textContent = user ? user.email : '';
+    $('loginBtn').classList.toggle('hidden', !!user);
+    $('logoutBtn').classList.toggle('hidden', !user);
+    $('ctl').classList.add('hidden'); $('legend').classList.add('hidden'); $('board').innerHTML = '';
+    if (user) load(false);
+    else msg('<b>선생님 계정으로 로그인해 주세요.</b><br>교사학급 시트에 등록된 선생님만 볼 수 있습니다.');
+  });
+  $('loginBtn').onclick = () => {
+    const p = new am.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    am.signInWithPopup(auth, p).catch((e) => msg('<b>로그인하지 못했습니다.</b><br>' + esc(e.message)));
+  };
+  $('logoutBtn').onclick = () => am.signOut(auth);
+}
+
+async function load(refresh) {
+  if (!data) msg('전교 현황을 불러오는 중입니다… (처음 한 번은 계산하느라 1분쯤 걸릴 수 있어요)');
+  $('refresh').disabled = true;
+  try {
+    const u = auth.currentUser;
+    const res = await window.callApi('getSchoolBoard', [{ idToken: await u.getIdToken() }, { refresh: !!refresh }]);
+    if (res && res.status === 'error') throw new Error(res.message);
+    data = res;
+  } catch (e) { msg('<b>' + esc(e.message) + '</b>'); $('refresh').disabled = false; return; }
+  $('refresh').disabled = false;
+  $('msg').classList.add('hidden');
+  $('ctl').classList.remove('hidden'); $('legend').classList.remove('hidden');
+  $('refresh').classList.toggle('hidden', !data.all);
+  const m = data.meta || {};
+  $('meta').textContent = (m.at ? '계산: ' + m.at : '') + (m.sem ? ` · ${m.sem}학기 기준` : '') + ' · 1시간마다 저절로 새로 계산';
+  const grades = [...new Set(data.students.map((s) => s.g))].sort((a, b) => a - b);
+  $('gradeSel').innerHTML = '<option value="">전 학년</option>' + grades.map((g) => `<option value="${esc(g)}">${esc(g)}학년</option>`).join('');
+  $('gradeSel').value = grades.includes(store.get('grade', '')) ? store.get('grade', '') : '';
+  draw();
+}
+
+/* ---------- 전광판 ---------- */
+const lampOf = (s, v) => s[v] || '기록없음';
+function draw() {
+  if (!data) return;
+  document.body.classList.toggle('one', view !== 'all');
+  [...$('view').children].forEach((b) => b.classList.toggle('on', b.dataset.v === view));
+  const gSel = $('gradeSel').value, only = $('only').value, hide = $('hideName').checked;
+  const by = {};
+  data.students.forEach((s) => {
+    if (gSel && s.g !== gSel) return;
+    ((by[s.g] = by[s.g] || {})[s.c] = by[s.g][s.c] || []).push(s);
+  });
+  const shown = view === 'all' ? LAMPS : [view];
+  // 「~만」 거르기: 신호 3개 보기에서는 셋 중 하나라도 그 색이면 보임
+  const match = (s) => !only || shown.some((v) => lampOf(s, v) === only);
+  const count = (list) => {
+    const c = { 그린: 0, 앰버: 0, 레드: 0 };
+    list.forEach((s) => {
+      const ls = shown.map((v) => lampOf(s, v));
+      const worst = ls.includes('레드') ? '레드' : ls.includes('앰버') ? '앰버' : ls.includes('그린') ? '그린' : '';
+      if (worst) c[worst]++;
+    });
+    return c;
+  };
+  let sum = '', html = '';
+  Object.keys(by).sort((a, b) => a - b).forEach((g) => {
+    const all = Object.values(by[g]).flat(), c = count(all);
+    sum += `<span><b>${esc(g)}학년</b> ${all.length}명 · 🟢 ${c.그린} 🟠 ${c.앰버} 🔴 ${c.레드}</span>`;
+    Object.keys(by[g]).sort((a, b) => a.localeCompare(b, 'ko')).forEach((cls) => {
+      const list = by[g][cls], cc = count(list);
+      html += `<div class="cls g${esc(g)}"><div class="ch"><span>${esc(g)}-${esc(cls)}</span>
+        <span class="cnt"><i>🟢 ${cc.그린}</i><i>🟠 ${cc.앰버}</i><i>🔴 ${cc.레드}</i></span></div><div class="plates">`;
+      list.forEach((s) => {
+        const one = view === 'all' ? '' : lampOf(s, view);
+        const lamps = LAMPS.map((v) => `<span class="lamp ${esc(lampOf(s, v))}" title="${LAMP_NAME[v]}: ${esc(lampOf(s, v))}"></span>`).join('');
+        html += `<div class="pl ${esc(one)} ${match(s) ? '' : 'dim'}" data-k="${esc(s.g + '|' + s.c + '|' + s.n)}">
+          <span class="no">${esc(s.n)}</span><span class="nm">${hide ? '' : esc(s.name)}</span><span class="lamps">${lamps}</span></div>`;
+      });
+      html += '</div></div>';
+    });
+  });
+  $('board').innerHTML = html ? `<div class="gsum">${sum}${view === 'all' ? '<span>(학년·학급 수는 세 신호 가운데 가장 나쁜 신호로 셈)</span>' : ''}</div><div class="classes">${html}</div>`
+    : '<div class="notice">보여 줄 학생이 없습니다.</div>';
+}
+
+/* ---------- 학생 상세 ---------- */
+const STATE_CLASS = { '통과': '통과', '통과(상위)': '상위', '미통과': '미통과', '미응시': '미응시', '미진단': '미진단', '진행 중': '진행중' };
+function chip(label, state, tip, now) {
+  return `<span class="cp ${STATE_CLASS[state] || '미응시'} ${now ? 'now' : ''}" title="${esc(tip)}">${esc(label)}</span>`;
+}
+function openStudent(key) {
+  const s = data.students.find((x) => x.g + '|' + x.c + '|' + x.n === key);
+  if (!s) return;
+  const d = s.d || {};
+  $('dTitle').textContent = `${s.g}학년 ${s.c} ${s.n}번 ${$('hideName').checked ? '' : s.name}`;
+  $('dLamps').innerHTML = LAMPS.map((v) => `<span style="margin-right:10px;font-size:13px"><span class="lamp ${esc(lampOf(s, v))}" style="display:inline-block;vertical-align:-1px"></span> ${LAMP_NAME[v]}</span>`).join('');
+  let h = `<div class="sum">
+    <div><b>필수 미통과</b>${esc(s.gap) || '없음'}</div>
+    <div><b>이번 학기 남은 단계</b>${esc(s.todo) || '없음'}</div>
+    <div><b>미진단 영역</b>${esc(s.none) || '없음'} <span style="color:#98a2b3;font-size:12px">(기록이 하나도 없는 앞 학기 영역 — 신호에는 넣지 않음)</span></div>
+    <div><b>마지막 학습일</b>${esc(s.last) || '-'}</div></div>`;
+
+  h += `<h4>📘 단계 진단 <span style="font-weight:400;font-size:12px;color:#667085">통과 점수 ${data.rules.reach}점 (${esc(data.rules.basis)}점 기준)</span></h4>`;
+  (d.a || []).forEach((a) => {
+    const past = a.s.filter((x) => x[1] === 0), now = a.s.filter((x) => x[1] === 1);
+    const one = (x) => chip(x[0], x[2], `${a.area} ${x[0]}단계 · ${x[1] ? '이번 학기' : '필수'} · ${x[2]}${x[3] != null ? ' · ' + x[3] + '점' : ''}${x[4] ? ' · ' + x[4] + '회' : ''}`, x[1] === 1);
+    h += `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${past.map(one).join('')}${past.length && now.length ? '<span class="sep"></span>' : ''}${now.map(one).join('')}</div></div>`;
+  });
+  if (!(d.a || []).length) h += '<div style="color:#667085">이 학년에 정해진 단계가 없습니다.</div>';
+  h += `<div class="key">${chip('통과', '통과', '')}${chip('상위 단계로 인정', '통과(상위)', '')}${chip('미통과', '미통과', '')}${chip('안 풂', '미응시', '')}${chip('미진단 영역', '미진단', '')}${chip('파란 테두리 = 이번 학기', '미응시', '', true)}</div>`;
+
+  h += `<h4>💯 100칸 계산 <span style="font-weight:400;font-size:12px;color:#667085">기준: ${esc(data.rules.h100)}초 안, 정답률 95% 이상</span></h4>`;
+  if (d.h && d.h.length) {
+    h += '<table class="t"><tr><th>계산</th><th>구분</th><th>판정</th><th>가장 빠른 기록<br><small>(정답률 95% 이상)</small></th><th>기준 시간</th><th>100칸 시도</th></tr>';
+    d.h.forEach((x) => { h += `<tr><td>${esc(x[0])}</td><td>${x[1] ? '이번 학기' : '필수'}</td><td>${chip(x[2], x[2], '')}</td><td>${x[3] != null ? x[3] + '초' : '-'}</td><td>${x[4] != null ? x[4] + '초' : '-'}</td><td>${x[5]}회</td></tr>`; });
+    h += '</table>';
+  } else h += '<div style="color:#667085">아직 배울 때가 아닙니다 (2학년 1학기부터).</div>';
+
+  h += `<h4>✖️ 구구단 <span style="font-weight:400;font-size:12px;color:#667085">단마다 최근 ${data.rules.guguN}문항이 모두 정답이면 통과</span></h4>`;
+  if (d.gg) {
+    h += '<div class="chips">' + Object.keys(d.gg.d).map((k) => {
+      const x = d.gg.d[k];
+      return chip(`${k}단 ${x[1] ? x[0] + '/' + x[1] : '-'}`, x[2], `${k}단 · ${x[2]}`);
+    }).join('') + '</div>';
+  } else h += '<div style="color:#667085">아직 배울 때가 아닙니다 (2학년 2학기부터).</div>';
+  $('dBody').innerHTML = h;
+  $('dlg').showModal();
+}
+
+/* ---------- 이벤트 ---------- */
+$('view').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; store.set('view', view); draw(); };
+$('gradeSel').onchange = () => { store.set('grade', $('gradeSel').value); draw(); };
+$('only').onchange = draw;
+$('hideName').onchange = draw;
+$('refresh').onclick = () => load(true);
+$('board').onclick = (e) => { const p = e.target.closest('.pl'); if (p) openStudent(p.dataset.k); };
+$('dClose').onclick = () => $('dlg').close();
+$('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) $('dlg').close(); });
+// 화면을 켜 둔 채로 두면 10분마다 새 표를 읽음 (서버는 계산하지 않고 표만 읽음)
+setInterval(() => { if (auth && auth.currentUser && !document.hidden) load(false); }, 10 * 60 * 1000);
+boot();
+</script>
+</body>
+</html>
