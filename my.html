@@ -131,15 +131,15 @@ const KIND = ['아래 학년', '이번 학년', '이번 학기', '그 밖'];
 const LAMP_WORD = { 그린: '초록불', 앰버: '주황불', 레드: '빨간불', 기록없음: '아직 기록 없음', 해당없음: '아직 배울 때가 아니에요' };
 // 한 단계를 어떻게 하면 초록불이 되는지
 function advice(x) {
-  // x = [단계, 구분, 색, 80점 이상 횟수, 최근 5회 평균, 내 평균 시간, 반 평균 시간, 시도, 최근]
+  // x = [단계, 구분, 색, 80점 이상 횟수, 최근 5회 평균, 내 잘 푼 시간(빠른 3번 평균), 반 평균 시간, 시도, 최근, 느림 기준 시간]
   if (!x[7]) return '아직 안 풀었어요. 한번 도전해 보세요!';
   const out = [];
   const need = Math.max(0, R.times - x[3]);
-  const slow = x[5] != null && x[6] != null && x[5] > x[6] + R.margin;
+  const slow = x[5] != null && x[9] != null && x[5] > x[9];
   if (x[2] === '그린') return `잘했어요! ${R.reach}점 이상을 ${x[3]}번 받았고, 시간도 반 평균 수준이에요.`;
   if (x[4] != null && x[4] < R.amber) out.push(`최근 점수 평균이 ${x[4]}점이에요. 틀린 문제의 풀이 과정을 다시 살펴보세요.`);
   if (need > 0) out.push(`${R.reach}점 이상을 ${need}번 더 받으면 돼요. (지금 ${x[3]}번)`);
-  if (slow) out.push(`풀이 시간이 반 평균(${x[6]}초)보다 ${x[5] - x[6]}초 느려요. 정확하게, 조금 더 빠르게 연습해요.`);
+  if (slow) out.push(`가장 잘 푼 3번의 시간(${x[5]}초)이 ${x[9]}초 안에 들어오면 돼요. 정확하게, 조금 더 빠르게 연습해요.`);
   if (!out.length) out.push('조금만 더 연습하면 초록불이에요.');
   return out.join(' ');
 }
@@ -161,7 +161,7 @@ function draw(res) {
       ${light('100칸 계산', ME.h100, hList.length ? `${hList.length}가지 중 ${hPass}가지 통과` : '')}
       ${light('구구단', ME.gugu, gg ? `2~9단 중 ${ggPass}개 단 통과` : '')}
     </div>
-    <div class="rule">🟢 <b>초록불</b>: 한 단계에서 <b>${R.reach}점 이상을 ${R.times}번</b> 받고, 풀이 시간이 반 평균과 비슷하면 그 단계는 초록불이에요.
+    <div class="rule">🟢 <b>초록불</b>: 한 단계에서 <b>${R.reach}점 이상을 ${R.times}번</b> 받고, 가장 잘 푼 3번의 시간이 반 평균에서 많이 늦지 않으면 그 단계는 초록불이에요.
       <b>${esc(ME.g)}학년 모든 단계</b>가 초록불이면 단계 진단도 초록불! (${esc(ME.g)}학년을 다 통과하면 아래 학년 내용도 이해한 거예요)<br>
       🔴 <b>빨간불</b>: 최근 점수 평균이 ${R.amber}점보다 낮거나, 주황불인데 시간도 많이 느린 단계가 있어요.</div></div>`;
 
@@ -202,7 +202,7 @@ function draw(res) {
   if (hList.length) {
     h += `<div class="card"><h2>💯 100칸 계산</h2><table class="t"><tr><th>계산</th><th>결과</th><th>나의 가장 빠른 기록<br><small>(정답률 95% 이상)</small></th><th>통과 시간</th></tr>`
       + hList.map((x) => `<tr><td>${esc(x[0])}</td><td>${x[2] === '통과' ? '🟢 통과' : x[2] === '미통과' ? '🔴 아직' : '⚪ 안 풂'}</td><td>${x[3] != null ? x[3] + '초' : '-'}</td><td>${x[4] != null ? x[4] + '초 안' : '-'}</td></tr>`).join('')
-      + `</table><div class="rule">통과 시간 = 우리 반 평균 시간 + ${R.margin}초</div></div>`;
+      + `</table><div class="rule">통과 시간 = 우리 반 평균 시간 + ${esc(String(R.h100 || '').replace(/[^0-9]/g, '') || '30')}초</div></div>`;
   }
   if (gg) {
     h += `<div class="card"><h2>✖️ 구구단</h2><div class="chips">`
@@ -232,7 +232,7 @@ $('view').addEventListener('click', (e) => {
   const box = $('why');
   c.closest('.ar').after(box);   // 누른 단계 줄 바로 아래에 보여 줌
   box.innerHTML = `<b>${esc(a.area)} ${x[0]}단계</b> (${KIND[x[1]]}) — ${advice(x)}`
-    + (x[7] ? `<br><small style="color:#667085">푼 횟수 ${x[7]}번 · ${R.reach}점 이상 ${x[3]}번 · 최근 평균 ${x[4]}점${x[5] != null ? ` · 내 평균 시간 ${x[5]}초` : ''}${x[6] != null ? ` · 반 평균 ${x[6]}초` : ''}</small>` : '');
+    + (x[7] ? `<br><small style="color:#667085">푼 횟수 ${x[7]}번 · ${R.reach}점 이상 ${x[3]}번 · 최근 평균 ${x[4]}점${x[5] != null ? ` · 내가 잘 푼 3번의 시간 ${x[5]}초` : ''}${x[9] != null ? ` · 목표 ${x[9]}초 안` : ''}${x[6] != null ? ` (반 평균 ${x[6]}초)` : ''}</small>` : '');
   box.classList.remove('hidden');
 });
 

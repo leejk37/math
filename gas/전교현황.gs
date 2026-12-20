@@ -16,7 +16,7 @@
  *   단계 색 (2026-12-20 바꿈 — 푼 단계만 판정):
  *     🟢 그 단계에서 통과점수(80) 이상이 3번 이상 = 그 단계를 이해함
  *     🔴 최근 5번 평균이 60점 미만 / 🟠 그 밖
- *     유창성: 그 단계 내 평균 시간이 반평균+30초보다 느리면 한 칸 내림(그린→앰버, 앰버→레드)
+ *     유창성: 그 단계의 「잘 푼 시간」(80점 이상 가운데 가장 빠른 3번 평균)이 반평균의 130%(적어도 +15초)보다 느리면 한 칸 내림
  *             (반에서 그 단계를 푼 학생이 5명 미만이면 같은 학년 평균과 비교)
  *   자기 학년보다 높은 학년의 단계(단계 코드 첫 숫자로 앎)를 푼 기록은 넣지 않음 (2026-12-20)
  *   단계 진단 신호 (2026-12-20 바꿈): 이 학년(1·2학기) 단계가 모두 그린이면 🟢
@@ -38,7 +38,7 @@ var SHEET_BOARD_DB = '전교현황_단계';
 var HEADERS_BOARD = ['학년', '반', '번호', '이름', '단계 진단', '100칸', '구구단', '이 학년 레드 단계', '이 학년 남은 단계', '미진단 영역',
   '마지막 학습일', '상세'];
 var HEADERS_BOARD_DB = ['학년', '반', '번호', '이름', '영역', '단계', '구분', '판정', '80점 이상 횟수', '최근 5회 평균',
-  '내 평균 시간(초)', '반 평균 시간(초)', '시도', '마지막 학습일'];
+  '내 잘 푼 시간(초)', '반 평균 시간(초)', '시도', '마지막 학습일'];
 var BOARD_HANDLER = '전교현황계산';
 var BOARD_PROP_AT = 'BOARD_AT';
 
@@ -47,7 +47,8 @@ var BOARD_CONFIG_DEFAULTS = [
   ['현황판_통과점수', '80', '🚦 전교 현황판: 단계 진단에서 이 점수 이상을 「이해」로 셈'],
   ['현황판_이해횟수', '3', '🚦 전교 현황판: 한 단계에서 통과점수 이상이 이 횟수 이상이면 그린'],
   ['현황판_앰버점수', '60', '🚦 전교 현황판: 최근 5회 평균이 이 점수 미만이면 레드, 이상이면 앰버'],
-  ['현황판_유창성여유', '30', '🚦 전교 현황판: 그 단계 내 평균 시간이 반평균+이 초보다 느리면 한 칸 내림(그린→앰버, 앰버→레드). 0이면 반평균보다 빨라야 함'],
+  ['현황판_유창성비율', '130', '🚦 전교 현황판: 그 단계의 「잘 푼 시간」(80점 이상 가운데 가장 빠른 3번 평균)이 반평균의 이 %보다 느리면 한 칸 내림(그린→앰버, 앰버→레드)'],
+  ['현황판_유창성최소초', '15', '🚦 전교 현황판: 짧은 단계를 위한 최소 여유 — 반평균+이 초까지는 느려도 봐줌'],
   ['현황판_100칸기준', '반평균+30', '🚦 전교 현황판: 100칸 통과 시간 — 반평균+30(반 평균 시간+30초 안) 또는 목표시간(100칸기준 탭)'],
   ['현황판_제외학급', '2-2반', '🚦 전교 현황판: 보이지 않게 뺄 학급 — 학년-반, 쉼표로 여러 개 (예: 2-2반, 6-달반)'],
   ['현황판_구구단문항', '9', '🚦 전교 현황판: 단마다 최근 몇 문항이 모두 정답이면 그 단 통과']
@@ -94,7 +95,7 @@ function 전교현황계산() {
     reach: Number(cfg['현황판_통과점수']) || Number(cfg['보고서_도달기준']) || 80,
     times: Number(cfg['현황판_이해횟수']) || 3,
     amberScore: Number(cfg['현황판_앰버점수']) || 60,
-    margin: cfg['현황판_유창성여유'] === '' || cfg['현황판_유창성여유'] == null ? 30 : Number(cfg['현황판_유창성여유']) || 0,
+    ratio: Number(cfg['현황판_유창성비율']) || 130, minSec: cfg['현황판_유창성최소초'] === '' || cfg['현황판_유창성최소초'] == null ? 15 : Number(cfg['현황판_유창성최소초']) || 0,
     h100Mode: String(cfg['현황판_100칸기준'] || '반평균+30').trim(),
     h100Std: std,
     guguN: Number(cfg['현황판_구구단문항']) || 9,
@@ -218,7 +219,7 @@ function getSchoolBoard(auth, opts) {
     return { status: 'success', email: email, all: scope.all, meta: meta, students: students, refresh: refresh, waitSec: waitSec,
       rules: { reach: Number(cfg['현황판_통과점수']) || Number(cfg['보고서_도달기준']) || 80,
         times: Number(cfg['현황판_이해횟수']) || 3, amber: Number(cfg['현황판_앰버점수']) || 60,
-        margin: cfg['현황판_유창성여유'] === '' || cfg['현황판_유창성여유'] == null ? 30 : Number(cfg['현황판_유창성여유']) || 0, h100: String(cfg['현황판_100칸기준'] || '반평균+30'),
+        ratio: Number(cfg['현황판_유창성비율']) || 130, minSec: cfg['현황판_유창성최소초'] === '' || cfg['현황판_유창성최소초'] == null ? 15 : Number(cfg['현황판_유창성최소초']) || 0, h100: String(cfg['현황판_100칸기준'] || '반평균+30'),
         guguN: Number(cfg['현황판_구구단문항']) || 9 },
       req: BOARD_REQ, h100Req: BOARD_H100, guguReq: BOARD_GUGU,
       schoolName: cfg['학교명'] || '' };
@@ -263,8 +264,8 @@ function getMyBoard(auth, req) {
       meta: JSON.parse(props.getProperty(BOARD_PROP_AT) || 'null'),
       rules: { reach: Number(cfg['현황판_통과점수']) || Number(cfg['보고서_도달기준']) || 80,
         times: Number(cfg['현황판_이해횟수']) || 3, amber: Number(cfg['현황판_앰버점수']) || 60,
-        margin: cfg['현황판_유창성여유'] === '' || cfg['현황판_유창성여유'] == null ? 30 : Number(cfg['현황판_유창성여유']) || 0,
-        guguN: Number(cfg['현황판_구구단문항']) || 9 } };
+        ratio: Number(cfg['현황판_유창성비율']) || 130, minSec: cfg['현황판_유창성최소초'] === '' || cfg['현황판_유창성최소초'] == null ? 15 : Number(cfg['현황판_유창성최소초']) || 0,
+        guguN: Number(cfg['현황판_구구단문항']) || 9, h100: String(cfg['현황판_100칸기준'] || '반평균+30') } };
   });
 }
 
@@ -293,7 +294,7 @@ function boardRanges_(list) {
 function boardT_(v) { var t = v instanceof Date ? v.getTime() : new Date(v).getTime(); return isNaN(t) ? 0 : t; }
 
 /**
- * o = { roster, results, h100, gugu (시트 값 2차원 배열), sem, reach, times, amberScore, margin, h100Mode, h100Std, guguN, dayOf }
+ * o = { roster, results, h100, gugu (시트 값 2차원 배열), sem, reach, times, amberScore, ratio, minSec, h100Mode, h100Std, guguN, dayOf }
  * 돌려줌 { sem, rows: 전교현황 줄들, db: 전교현황_단계 줄들 }
  */
 function boardBuild_(o) {
@@ -324,34 +325,46 @@ function boardBuild_(o) {
       if (t >= x.t) { x.t = t; x.day = day; }
       if (sec > 0) {
         [G0 + '|' + C0 + '|' + op + '|' + no, G0 + '|*|' + op + '|' + no].forEach(function (sk) {
-          ((secBy[sk] = secBy[sk] || {})[k] = secBy[sk][k] || []).push(sec);
+          ((secBy[sk] = secBy[sk] || {})[k] = secBy[sk][k] || []).push({ sec: sec, score: sc });
         });
       }
       seen(k, day);
     }
   }
-  var clsAvg = {};   // 학년|반|영역|단계 → { avg, n }
+  /** 학생 한 명의 「잘 푼 시간」: 통과점수 이상 시도 가운데 가장 빠른 3번의 평균 (통과점수 이상이 없으면 모든 시도 가운데 가장 빠른 3번)
+   *  — 연습해서 빨라진 학생이 예전 느린 기록 때문에 계속 느리게 잡히지 않게 (2026-12-20) */
+  function best3(list) {
+    var good = list.filter(function (q) { return q.sec > 0 && q.score >= reach; });
+    if (!good.length) good = list.filter(function (q) { return q.sec > 0; });
+    if (!good.length) return null;
+    var xs = good.map(function (q) { return q.sec; }).sort(function (a, b) { return a - b; }).slice(0, 3);
+    return xs.reduce(function (p, v) { return p + v; }, 0) / xs.length;
+  }
+  var clsAvg = {};   // 학년|반|영역|단계 → { avg: 학생마다 「잘 푼 시간」의 평균, n }
   Object.keys(secBy).forEach(function (sk) {
-    var means = Object.keys(secBy[sk]).map(function (kk) { var a = secBy[sk][kk]; return a.reduce(function (p, v) { return p + v; }, 0) / a.length; });
-    clsAvg[sk] = { avg: means.reduce(function (p, v) { return p + v; }, 0) / means.length, n: means.length };
+    var vals = Object.keys(secBy[sk]).map(function (kk) { return best3(secBy[sk][kk]); }).filter(function (v) { return v != null; });
+    if (vals.length) clsAvg[sk] = { avg: vals.reduce(function (p, v) { return p + v; }, 0) / vals.length, n: vals.length };
   });
-  var times = o.times || 3, amberScore = o.amberScore || 60, margin = o.margin == null ? 30 : o.margin, MIN_CLS = 5;
+  var times = o.times || 3, amberScore = o.amberScore || 60, MIN_CLS = 5;
+  var ratio = o.ratio || 130, minSec = o.minSec == null ? 15 : o.minSec;
   var RANK = {}; RANK[BOARD_GREEN] = 1; RANK[BOARD_AMBER] = 2; RANK[BOARD_RED] = 3;
   /** 한 단계의 색: 80점 이상 3번 → 그린 / 최근 5번 평균 60점 미만 → 레드 / 그 밖 앰버
-   *  내 평균 시간이 반평균+여유초보다 느리면 한 칸 내림 (반에서 그 단계를 푼 학생이 5명 미만이면 학년 평균) */
+   *  내 「잘 푼 시간」이 반평균의 130%(적어도 반평균+15초)보다 느리면 한 칸 내림
+   *  (반에서 그 단계를 푼 학생이 5명 미만이면 학년 평균) */
   function stageInfo(x, G, C, op, no) {
     var tr = x.tries.slice().sort(function (a, b) { return a.t - b.t; });
     var n80 = tr.filter(function (q) { return q.score >= reach; }).length;
     var rec = tr.slice(-5), ravg = Math.round(rec.reduce(function (p, q) { return p + q.score; }, 0) / rec.length);
     var color = n80 >= times ? BOARD_GREEN : ravg < amberScore ? BOARD_RED : BOARD_AMBER;
-    var secs = tr.filter(function (q) { return q.sec; }).map(function (q) { return q.sec; });
-    var my = secs.length ? Math.round(secs.reduce(function (p, v) { return p + v; }, 0) / secs.length) : null;
+    var b3 = best3(tr), my = b3 == null ? null : Math.round(b3);
     var ca = clsAvg[G + '|' + C + '|' + op + '|' + no];
     if (!ca || ca.n < MIN_CLS) ca = clsAvg[G + '|*|' + op + '|' + no] || ca;
-    var avg = ca ? Math.round(ca.avg) : null, slow = my != null && avg != null && my > avg + margin;
+    var avg = ca ? Math.round(ca.avg) : null;
+    var limit = avg == null ? null : Math.round(Math.max(avg * ratio / 100, avg + minSec));
+    var slow = my != null && limit != null && my > limit;
     if (slow && color === BOARD_GREEN) color = BOARD_AMBER;
     else if (slow && color === BOARD_AMBER) color = BOARD_RED;
-    return { color: color, n80: n80, ravg: ravg, my: my, avg: avg, slow: slow, tries: tr.length, t: x.t, day: x.day };
+    return { color: color, n80: n80, ravg: ravg, my: my, avg: avg, limit: limit, slow: slow, tries: tr.length, t: x.t, day: x.day };
   }
 
   // 2) 100칸 기록 → 학생 → 단계 이름 → [{ score, sec, t }], 반 평균 시간
@@ -454,7 +467,7 @@ function boardBuild_(o) {
             }
             var isRecent = recent3.some(function (s) { return s.op === an && s.no === x.no; });
             out.s.push([x.no, KIND_NO[x.kind], state,
-              z ? z.n80 : 0, z ? z.ravg : null, z ? z.my : null, z ? z.avg : null, z ? z.tries : 0, isRecent ? 1 : 0]);
+              z ? z.n80 : 0, z ? z.ravg : null, z ? z.my : null, z ? z.avg : null, z ? z.tries : 0, isRecent ? 1 : 0, z ? z.limit : null]);
             db.push(base([an, x.no, x.kind, state, z ? z.n80 : '', z ? z.ravg : '', z ? z.my || '' : '', z ? z.avg || '' : '',
               z ? z.tries : 0, z ? z.day : '']));
           });

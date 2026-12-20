@@ -313,20 +313,20 @@ function openStudent(key) {
     <div><b>마지막 학습일</b>${esc(s.last) || '-'}</div></div>`;
 
   const R = data.rules;
-  h += `<h4>📘 단계 진단 <span style="font-weight:400;font-size:12px;color:#667085">그린 = ${R.reach}점 이상 ${R.times}번 · 레드 = 최근 5번 평균 ${R.amber}점 미만 · 반평균+${R.margin}초보다 느리면 한 칸 내림 · 칸에 마우스를 올리면 자세히</span></h4>`;
+  h += `<h4>📘 단계 진단 <span style="font-weight:400;font-size:12px;color:#667085">그린 = ${R.reach}점 이상 ${R.times}번 · 레드 = 최근 5번 평균 ${R.amber}점 미만 · 잘 푼 시간이 반평균의 ${R.ratio}%(적어도 +${R.minSec}초)보다 느리면 한 칸 내림 · 칸에 마우스를 올리면 자세히</span></h4>`;
   (d.a || []).forEach((a) => {
     const kinds = [0, 1, 2, 3].map((k) => a.s.filter((x) => x[1] === k)).filter((l) => l.length);
     const one = (x) => {
-      // x = [단계, 구분(0 필수·1 이번 학기·2 그 밖), 색, 80점 이상 횟수, 최근 5회 평균, 내 평균 시간, 반 평균 시간, 시도, 최근 3단계]
-      const tip = x[7] ? `${a.area} ${x[0]}단계 · ${KIND[x[1]]} · ${x[2]}\n${R.reach}점 이상 ${x[3]}번 / 시도 ${x[7]}번 · 최근 5회 평균 ${x[4]}점\n내 평균 ${x[5] != null ? x[5] + '초' : '-'} / 비교 평균 ${x[6] != null ? x[6] + '초' : '-'}`
+      // x = [단계, 구분(0 아래 학년·1 이번 학년·2 이번 학기·3 그 밖), 색, 80점 이상 횟수, 최근 5회 평균, 내 잘 푼 시간, 반 평균 시간, 시도, 최근 3단계, 느림 기준 시간]
+      const tip = x[7] ? `${a.area} ${x[0]}단계 · ${KIND[x[1]]} · ${x[2]}\n${R.reach}점 이상 ${x[3]}번 / 시도 ${x[7]}번 · 최근 5회 평균 ${x[4]}점\n내 잘 푼 시간(빠른 3번) ${x[5] != null ? x[5] + '초' : '-'} / 느림 기준 ${x[9] != null ? x[9] + '초' : '-'} / 비교 평균 ${x[6] != null ? x[6] + '초' : '-'}`
         : `${a.area} ${x[0]}단계 · 안 풂`;
-      const slow = x[7] && x[5] != null && x[6] != null && x[5] > x[6] + R.margin;
+      const slow = x[7] && x[5] != null && x[9] != null && x[5] > x[9];
       return chip(x[0] + (x[7] ? ` <small>${x[3]}/${R.times}</small>` : '') + (slow ? '🐢' : '') + (x[8] ? '★' : ''), x[2], tip, x[1] === 2 ? 'now' : x[1] === 1 ? 'yr' : '');
     };
     h += `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${kinds.map((l) => l.map(one).join('')).join('<span class="sep"></span>')}</div></div>`;
   });
   if (!(d.a || []).length) h += '<div style="color:#667085">이 학년에 정해진 단계가 없습니다.</div>';
-  h += `<div class="key">${chip('그린', '그린', '')}${chip('앰버', '앰버', '')}${chip('레드', '레드', '')}${chip('안 풂', '미응시', '')}${chip('굵은 파란 실선 = 이번 학기', '미응시', '', 'now')}${chip('자주색 점선 = 이번 학년 다른 학기', '미응시', '', 'yr')}<span>테두리 없음 = 아래 학년(신호에 넣지 않음) · 숫자 옆 「2/3」 = ${R.reach}점 이상 횟수 · 🐢 = 반평균+${R.margin}초보다 느림 · ★ = 최근에 푼 3개 단계 · 칸 사이 세로줄 = 아래 학년 | 이번 학년 | 이번 학기 | 그 밖</span></div>`;
+  h += `<div class="key">${chip('그린', '그린', '')}${chip('앰버', '앰버', '')}${chip('레드', '레드', '')}${chip('안 풂', '미응시', '')}${chip('굵은 파란 실선 = 이번 학기', '미응시', '', 'now')}${chip('자주색 점선 = 이번 학년 다른 학기', '미응시', '', 'yr')}<span>테두리 없음 = 아래 학년(신호에 넣지 않음) · 숫자 옆 「2/3」 = ${R.reach}점 이상 횟수 · 🐢 = 잘 푼 시간이 반평균의 ${R.ratio}%보다 느림 · ★ = 최근에 푼 3개 단계 · 칸 사이 세로줄 = 아래 학년 | 이번 학년 | 이번 학기 | 그 밖</span></div>`;
 
   h += `<h4>💯 100칸 계산 <span style="font-weight:400;font-size:12px;color:#667085">기준: ${esc(data.rules.h100)}초 안, 정답률 95% 이상</span></h4>`;
   if (d.h && d.h.length) {
