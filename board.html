@@ -49,20 +49,22 @@
   /* 학년별 요약 줄 + 학급 상자를 한 화면에 빽빽하게 (학급 상자는 학년 순서로 흘러감) */
   .gsum { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--sub); margin: 0 4px 8px; }
   .gsum b { color: var(--ink); }
-  .classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+  .classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 6px; }
   .cls { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; }
   .cls.g1, .cls.g3, .cls.g5 { background: #121d33; }
   .cls > .ch { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 14px; margin: 0 2px 6px; }
   .cnt { font-size: 12px; font-weight: 500; color: var(--sub); display: flex; gap: 8px; }
   .cnt i { font-style: normal; }
   .plates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
-  .pl { display: flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 6px; background: #0e1628;
+  .pl { display: flex; align-items: center; gap: 3px; padding: 2px 4px; letter-spacing: -0.3px; border-radius: 6px; background: #0e1628;
     border: 1px solid #1b2742; cursor: pointer; font-size: 13px; min-height: 24px; }
   .pl:hover { border-color: #4b6aa8; }
-  .pl .no { color: var(--muted); font-size: 11px; min-width: 16px; text-align: right; }
+  .pl .no { color: var(--muted); font-size: 10px; min-width: 13px; text-align: right; }
   .pl .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lamps { display: flex; gap: 3px; }
-  .lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--gray); }
+  .pl .td { font-size: 9px; color: var(--sub); text-align: right; }
+  body.one .pl .td { color: inherit; opacity: .75; }
+  .lamps { display: flex; gap: 2px; }
+  .lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--gray); }
   .lamp.레드 { background: var(--red); box-shadow: 0 0 6px var(--red); }
   .lamp.앰버 { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
   .lamp.그린 { background: var(--green); box-shadow: 0 0 6px var(--green); }
@@ -96,7 +98,8 @@
   .cp.상위 { background: #bbf7d0; color: #14532d; }
   .cp.미통과 { background: #dc2626; color: #fff; }
   .cp.미응시 { background: #fff; color: #667085; border-color: #c5ccd8; }
-  .cp.진행중 { background: #fef3c7; color: #92400e; }
+  .cp.진행중 { background: #f59e0b; color: #1a1205; }
+  .cp small { font-size: 10px; opacity: .85; }
   .cp.미진단 { background: repeating-linear-gradient(45deg, #f1f5f9, #f1f5f9 4px, #e2e8f0 4px, #e2e8f0 8px); color: #94a3b8; }
   .cp.now { outline: 2px solid #2e6be6; outline-offset: 1px; }
   .sep { width: 1px; background: #cbd5e1; margin: 0 4px; }
@@ -137,9 +140,11 @@
 </header>
 <div class="legend hidden" id="legend">
   <span>신호 순서: <b>단계 진단 · 100칸 · 구구단</b></span>
-  <span><span class="dl" style="background:var(--green)"></span> <b>그린</b> 도달 단계 모두 통과</span>
-  <span><span class="dl" style="background:var(--amber)"></span> <b>앰버</b> 이번 학기 단계가 남음, 또는 안 푼 필수 단계</span>
-  <span><span class="dl" style="background:var(--red)"></span> <b>레드</b> 앞 학기 필수 단계를 풀었지만 통과 못 함</span>
+  <span>단계 진단 = <b>최근에 푼 3개 단계</b> 중 가장 나쁜 색</span>
+  <span><span class="dl" style="background:var(--green)"></span> <b>그린</b> <span id="lgG">80점 이상 3번, 시간도 반평균 수준</span></span>
+  <span><span class="dl" style="background:var(--amber)"></span> <b>앰버</b> 아직 3번이 안 됨, 또는 느려서 한 칸 내림</span>
+  <span><span class="dl" style="background:var(--red)"></span> <b>레드</b> <span id="lgR">최근 5번 평균 60점 미만, 또는 앰버인데 느림</span></span>
+  <span>이름 뒤 작은 숫자 = 이번 학기 남은 단계 수</span>
   <span><span class="dl" style="border:1.5px solid var(--gray)"></span> 기록 없음</span>
   <span><span class="dl" style="border:1.5px dashed #2a3654"></span> 해당 없음(아직 배울 때가 아님)</span>
 </div>
@@ -213,6 +218,7 @@ async function load(refresh) {
 
 /* ---------- 전광판 ---------- */
 const lampOf = (s, v) => s[v] || '기록없음';
+const todoCount = (s) => ((s.d && s.d.a) || []).reduce((t, a) => t + a.s.filter((x) => x[1] === 1 && x[2] !== '그린').length, 0);
 function draw() {
   if (!data) return;
   document.body.classList.toggle('one', view !== 'all');
@@ -247,7 +253,7 @@ function draw() {
         const one = view === 'all' ? '' : lampOf(s, view);
         const lamps = LAMPS.map((v) => `<span class="lamp ${esc(lampOf(s, v))}" title="${LAMP_NAME[v]}: ${esc(lampOf(s, v))}"></span>`).join('');
         html += `<div class="pl ${esc(one)} ${match(s) ? '' : 'dim'}" data-k="${esc(s.g + '|' + s.c + '|' + s.n)}">
-          <span class="no">${esc(s.n)}</span><span class="nm">${hide ? '' : esc(s.name)}</span><span class="lamps">${lamps}</span></div>`;
+          <span class="no">${esc(s.n)}</span><span class="nm">${hide ? '' : esc(s.name)}</span><span class="td" title="이번 학기 남은 단계(그린이 아닌 단계) 수">${/기록없음|해당없음/.test(lampOf(s, 'diag')) ? '' : (todoCount(s) || '')}</span><span class="lamps">${lamps}</span></div>`;
       });
       html += '</div></div>';
     });
@@ -257,9 +263,9 @@ function draw() {
 }
 
 /* ---------- 학생 상세 ---------- */
-const STATE_CLASS = { '통과': '통과', '통과(상위)': '상위', '미통과': '미통과', '미응시': '미응시', '미진단': '미진단', '진행 중': '진행중' };
+const STATE_CLASS = { '통과': '통과', '그린': '통과', '앰버': '진행중', '레드': '미통과', '미통과': '미통과', '미응시': '미응시', '진행 중': '진행중' };
 function chip(label, state, tip, now) {
-  return `<span class="cp ${STATE_CLASS[state] || '미응시'} ${now ? 'now' : ''}" title="${esc(tip)}">${esc(label)}</span>`;
+  return `<span class="cp ${STATE_CLASS[state] || '미응시'} ${now ? 'now' : ''}" title="${esc(tip).replace(/\n/g, '&#10;')}">${label}</span>`;
 }
 function openStudent(key) {
   const s = data.students.find((x) => x.g + '|' + x.c + '|' + x.n === key);
@@ -268,19 +274,27 @@ function openStudent(key) {
   $('dTitle').textContent = `${s.g}학년 ${s.c} ${s.n}번 ${$('hideName').checked ? '' : s.name}`;
   $('dLamps').innerHTML = LAMPS.map((v) => `<span style="margin-right:10px;font-size:13px"><span class="lamp ${esc(lampOf(s, v))}" style="display:inline-block;vertical-align:-1px"></span> ${LAMP_NAME[v]}</span>`).join('');
   let h = `<div class="sum">
-    <div><b>필수 미통과</b>${esc(s.gap) || '없음'}</div>
-    <div><b>이번 학기 남은 단계</b>${esc(s.todo) || '없음'}</div>
+    <div><b>최근에 푼 3개 단계</b>${((d.r) || []).map((x) => `${esc(x[0])} ${x[1]}단계 ${x[2] === '그린' ? '🟢' : x[2] === '레드' ? '🔴' : '🟠'}`).join(' · ') || '없음'}</div>
+    <div><b>앞 학기 레드 단계</b>${esc(s.gap) || '없음'}</div>
+    <div><b>이번 학기 남은 단계</b>${esc(s.todo) || '없음'} <span style="color:#98a2b3;font-size:12px">(그린이 아닌 이번 학기 단계)</span></div>
     <div><b>미진단 영역</b>${esc(s.none) || '없음'} <span style="color:#98a2b3;font-size:12px">(기록이 하나도 없는 앞 학기 영역 — 신호에는 넣지 않음)</span></div>
     <div><b>마지막 학습일</b>${esc(s.last) || '-'}</div></div>`;
 
-  h += `<h4>📘 단계 진단 <span style="font-weight:400;font-size:12px;color:#667085">통과 점수 ${data.rules.reach}점 (${esc(data.rules.basis)}점 기준)</span></h4>`;
+  const R = data.rules;
+  h += `<h4>📘 단계 진단 <span style="font-weight:400;font-size:12px;color:#667085">그린 = ${R.reach}점 이상 ${R.times}번 · 레드 = 최근 5번 평균 ${R.amber}점 미만 · 반평균+${R.margin}초보다 느리면 한 칸 내림 · 칸에 마우스를 올리면 자세히</span></h4>`;
   (d.a || []).forEach((a) => {
-    const past = a.s.filter((x) => x[1] === 0), now = a.s.filter((x) => x[1] === 1);
-    const one = (x) => chip(x[0], x[2], `${a.area} ${x[0]}단계 · ${x[1] ? '이번 학기' : '필수'} · ${x[2]}${x[3] != null ? ' · ' + x[3] + '점' : ''}${x[4] ? ' · ' + x[4] + '회' : ''}`, x[1] === 1);
-    h += `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${past.map(one).join('')}${past.length && now.length ? '<span class="sep"></span>' : ''}${now.map(one).join('')}</div></div>`;
+    const kinds = [0, 1, 2].map((k) => a.s.filter((x) => x[1] === k)).filter((l) => l.length);
+    const one = (x) => {
+      // x = [단계, 구분(0 필수·1 이번 학기·2 그 밖), 색, 80점 이상 횟수, 최근 5회 평균, 내 평균 시간, 반 평균 시간, 시도, 최근 3단계]
+      const tip = x[7] ? `${a.area} ${x[0]}단계 · ${['필수', '이번 학기', '그 밖'][x[1]]} · ${x[2]}\n${R.reach}점 이상 ${x[3]}번 / 시도 ${x[7]}번 · 최근 5회 평균 ${x[4]}점\n내 평균 ${x[5] != null ? x[5] + '초' : '-'} / 비교 평균 ${x[6] != null ? x[6] + '초' : '-'}`
+        : `${a.area} ${x[0]}단계 · 안 풂`;
+      const slow = x[7] && x[5] != null && x[6] != null && x[5] > x[6] + R.margin;
+      return chip(x[0] + (x[7] ? ` <small>${x[3]}/${R.times}</small>` : '') + (slow ? '🐢' : '') + (x[8] ? '★' : ''), x[2], tip, x[1] === 1);
+    };
+    h += `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${kinds.map((l) => l.map(one).join('')).join('<span class="sep"></span>')}</div></div>`;
   });
   if (!(d.a || []).length) h += '<div style="color:#667085">이 학년에 정해진 단계가 없습니다.</div>';
-  h += `<div class="key">${chip('통과', '통과', '')}${chip('상위 단계로 인정', '통과(상위)', '')}${chip('미통과', '미통과', '')}${chip('안 풂', '미응시', '')}${chip('미진단 영역', '미진단', '')}${chip('파란 테두리 = 이번 학기', '미응시', '', true)}</div>`;
+  h += `<div class="key">${chip('그린', '그린', '')}${chip('앰버', '앰버', '')}${chip('레드', '레드', '')}${chip('안 풂', '미응시', '')}${chip('파란 테두리 = 이번 학기', '미응시', '', true)}<span>숫자 옆 「2/3」 = ${R.reach}점 이상 횟수 · 🐢 = 반평균+${R.margin}초보다 느림 · ★ = 최근에 푼 3개 단계 · 칸 사이 세로줄 = 필수 | 이번 학기 | 그 밖</span></div>`;
 
   h += `<h4>💯 100칸 계산 <span style="font-weight:400;font-size:12px;color:#667085">기준: ${esc(data.rules.h100)}초 안, 정답률 95% 이상</span></h4>`;
   if (d.h && d.h.length) {
