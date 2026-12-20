@@ -101,6 +101,26 @@ const withSem = (list, render, area) => {
     return (cut ? '<span class="dv"></span>' : '') + render(x);
   }).join('');
 };
+// 한 단계를 쉬운 말로 풀어 줌 — 전교 현황판 말풍선·내 신호등 설명 상자가 같이 씀 (2026-12-20)
+// x = [단계, 구분, 색, 80점 이상 횟수, 최근 5회 평균, 내 잘 푼 시간, 반 평균 시간, 시도, 최근, 느림 기준 시간]
+const LAMP_KO = { 그린: '🟢 초록불', 앰버: '🟠 주황불', 레드: '🔴 빨간불', 미응시: '⚪ 아직 안 풂' };
+const KIND_KO = ['아래 학년 단계 (신호등에는 안 들어가요)', '이번 학년 단계', '이번 학기 단계', '그 밖의 단계'];
+function explainLines(x, area) {
+  const head = `${area} ${x[0]}단계 — ${LAMP_KO[x[2]] || x[2]}`;
+  if (!x[7]) return [head, KIND_KO[x[1]], '아직 안 풀었어요.'];
+  const okScore = x[3] >= R.times, low = x[4] != null && x[4] < R.amber;
+  const slow = x[5] != null && x[9] != null && x[5] > x[9];
+  const why = x[2] === '그린' ? '점수도 빠르기도 충분해요!'
+    : low ? `최근 점수가 낮아서 ${LAMP_KO[x[2]]}이에요.`
+    : okScore && slow ? `점수는 충분한데, 시간이 오래 걸려서 ${LAMP_KO[x[2]]}이에요.`
+    : !okScore && slow ? `80점 이상 횟수도 모자라고, 시간도 오래 걸려요.`
+    : `80점 이상을 ${R.times - x[3]}번 더 받으면 초록불이에요.`;
+  return [head, KIND_KO[x[1]], '👉 ' + why,
+    `${okScore ? '✔' : '✘'} ${R.reach}점 이상: ${x[3]}번 (${R.times}번이면 통과)`,
+    x[5] == null ? '' : `${slow ? '✘' : '✔'} 빠르기: ${x[5]}초 — ${x[9]}초 안이면 통과 (반 친구들은 보통 ${x[6]}초)`,
+    `${low ? '✘' : '·'} 최근 5번 점수 평균: ${x[4]}점${low ? ` (${R.amber}점보다 낮아요)` : ''}`,
+    `· 지금까지 ${x[7]}번 풀었어요. 빠르기 = 80점 이상 받은 때 가운데 가장 빨랐던 3번의 평균 시간`].filter(Boolean);
+}
 const GAP_BEFORE = { '3학년 분수·소수': [7, 10], '4학년 분수·소수': [8] };
 const gapCls = () => '';   // (예전 여백 — 이제 세로줄로 대신함)
 const $ = (id) => document.getElementById(id);
@@ -246,8 +266,9 @@ $('view').addEventListener('click', (e) => {
   if (!x) return;
   const box = $('why');
   c.closest('.ar').after(box);   // 누른 단계 줄 바로 아래에 보여 줌
-  box.innerHTML = `<b>${esc(a.area)} ${x[0]}단계</b> (${KIND[x[1]]}) — ${advice(x)}`
-    + (x[7] ? `<br><small style="color:#667085">푼 횟수 ${x[7]}번 · ${R.reach}점 이상 ${x[3]}번 · 최근 평균 ${x[4]}점${x[5] != null ? ` · 내가 잘 푼 3번의 시간 ${x[5]}초` : ''}${x[9] != null ? ` · 목표 ${x[9]}초 안` : ''}${x[6] != null ? ` (반 평균 ${x[6]}초)` : ''}</small>` : '');
+  const L = explainLines(x, a.area);
+  box.innerHTML = `<b>${esc(L[0])}</b> <small style="color:#667085">${esc(L[1])}</small>`
+    + L.slice(2).map((t, i) => `<div style="${i === 0 ? 'font-weight:700;margin:4px 0' : 'font-size:13px'}">${esc(t)}</div>`).join('');
   box.classList.remove('hidden');
 });
 
