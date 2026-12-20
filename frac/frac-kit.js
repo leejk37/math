@@ -49,7 +49,9 @@
     if (window.MathWork) return;
     var me = document.currentScript;
     var sc = document.createElement('script');
-    sc.src = new URL('../mathwork.js', me ? me.src : location.href).href;
+    // ?v=10분 단위 번호 (2026-12-20): 브라우저에 저장해 둔 예전 파일을 쓰지 않고, 배포하면 늦어도 10분 안에 새 파일을 받음
+    //   (GitHub Pages는 파일을 10분 동안 저장해 두게 해서, 배포 직후에 연 문제 화면이 예전 풀이 전송 파일을 쓰던 일이 있었음)
+    sc.src = new URL('../mathwork.js?v=' + Math.floor(Date.now() / 600000), me ? me.src : location.href).href;
     document.head.appendChild(sc);
   })();
   var work = null;   // { cards, ids: { 칸 id: [문항, 칸 이름] } }
