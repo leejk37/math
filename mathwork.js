@@ -138,6 +138,8 @@
             if (n.classList.contains('selected')) {
               // 단추 안의 분수는 '1/12'처럼 빗금으로 (글자만 이으면 '112'가 됨, 2026-12-18)
               var cl = n.cloneNode(true);
+              // 말풍선 고르기(4234 문제 5 등)의 말한 사람 이름 뒤에 「: 」 — 그전에는 '하준0.45의 10배야.'처럼 붙어 보였음 (2026-12-20)
+              cl.querySelectorAll('.who').forEach(function (w) { w.textContent = w.textContent.trim() + ': '; });
               cl.querySelectorAll(FR_SEL).forEach(function (f) {
                 var p = fracParts(f);
                 f.replaceWith(' ' + (p[0] ? p[0].textContent.trim() : '') + '/' + (p[1] ? p[1].textContent.trim() : ''));

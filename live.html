@@ -272,6 +272,10 @@
   .wki .mx { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
   /* 식 한 줄 안에서 「=」와 「=」 사이는 한 덩어리 — 줄이 바뀌면 「=」 앞에서만 (2026-12-20) */
   .wki .seg { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+  .wki .seg { flex-shrink: 0; }
+  .wki .ln { max-width: 100%; }   /* 가운데 맞춤 세로 줄에서도 카드 폭 안에서 줄이 바뀌게 */
+  .wki .in.long { white-space: normal; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
+  .wki .seg:has(> .in.long) { white-space: normal; flex-shrink: 1; min-width: 0; }
   .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .wkgrid.frac .wki { font-size: 15px; }
   .wkgrid.frac .wki .ln + .ln { margin-top: 4px; }
@@ -361,6 +365,14 @@
   .mlist .x { flex: 1; min-width: 0; }
   .medit textarea { width: 100%; height: 150px; font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; line-height: 1.5; }
   .mhint { font-size: 12px; color: var(--sub); margin-top: 6px; }
+  /* 🎙️ 음성 메시지 (2026-12-20) */
+  .mrec { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; padding: 8px 10px; border: 1px dashed #f5b400; border-radius: 10px; background: #fffdf5; }
+  .mrec button { font-size: 14px; padding: 6px 12px; border-radius: 10px; }
+  .mrec button.rec { background: #d92d20; border-color: #d92d20; color: #fff; font-weight: 700; }
+  .mrec button.go { background: #16a34a; border-color: #16a34a; color: #fff; font-weight: 700; }
+  .mrec .ri { font-size: 13px; color: var(--sub); }
+  .mrec .ri.on { color: #d92d20; font-weight: 700; }
+  .mlist .pv { flex: none; padding: 0 8px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -1118,10 +1130,27 @@ function normSnap(g) {
 function mixHtml(l, tok) {
   // (2026-12-20) 식이 길어 줄이 바뀔 때는 「=」 앞에서만 바뀌게: 「=」부터 다음 「=」 앞까지를 한 덩어리(.seg)로 묶음
   //   그전에는 「4 −」와 「2/5」처럼 자연수와 분수 사이에서 줄이 바뀌기도 했음
+  //   (2026-12-20 덧붙임) 한글 문장(문제 지시문·「~이고, ~입니다」 같은 문장형 식)은 낱말 사이에서도 줄이 바뀌게 함
+  //   그전에는 문장 전체가 한 덩어리라 카드 밖으로 넘쳐 잘렸음(4학년 분수·소수 11단계 문제 4·5)
+  //   고른 말풍선처럼 학생 칸(파랑)에 긴 문장이 들어가면 칸 안에서 줄을 바꿈(.in.long)
   const segs = [[]];
+  const HAN = /[가-힣]/;
+  let cut = false;          // 바로 앞 낱말이 「,」로 끝남 → 다음 것부터 새 덩어리
   const put = (html, raw) => {
-    if (raw && !raw[1] && /^=/.test(String(raw[0]).trim()) && segs[segs.length - 1].length) segs.push([]);
+    const cur = segs[segs.length - 1];
+    if (cur.length && (cut || (raw && !raw[1] && /^=/.test(String(raw[0]).trim())))) segs.push([]);
+    cut = false;
     segs[segs.length - 1].push(html);
+  };
+  // 한글 낱말: 두 글자 이상이면 그 앞에서 줄이 바뀔 수 있음(「은」「의」 같은 한 글자 토씨, 「이고,」「입니다.」처럼 문장부호로 끝나는 말은 앞에 붙임)
+  const putText = (t) => {
+    const s = String(t[0]).trim();
+    if (!HAN.test(s)) { put(tok(t), t); return; }
+    s.split(/\s+/).forEach((w) => {
+      if (segs[segs.length - 1].length && w.length >= 2 && !/[,.!?]$/.test(w)) segs.push([]);
+      put(tok([w]), [w]);
+      if (/,$/.test(w)) cut = true;
+    });
   };
   for (let i = 0; i < l.length; i++) {
     const t = l[i], nx = l[i + 1];
@@ -1133,9 +1162,16 @@ function mixHtml(l, tok) {
         put(`<span class="mx">${tok([m[2]])}${tok(nx)}</span>`); i++; continue;
       }
     }
+    if (!t[1]) { putText(t); continue; }
+    if ((t[1] & 4) && HAN.test(String(t[0])) && String(t[0]).length > 6) {   // 긴 문장이 든 학생 칸(고른 말풍선 등)은 따로 한 덩어리
+      if (segs[segs.length - 1].length) segs.push([]);
+      put(tok(t).replace('class="in', 'class="in long'), t);
+      segs.push([]);
+      continue;
+    }
     put(tok(t), t);
   }
-  return segs.map((g) => `<span class="seg">${g.join('')}</span>`).join('');
+  return segs.filter((g) => g.length).map((g) => `<span class="seg">${g.join('')}</span>`).join('');
 }
 // 분수 그림(mathwork.js가 보낸 작은 svg 글자) → 화면용 svg (2026-12-18)
 //   학생 브라우저에서 온 글자라 그대로 넣지 않고, 정해진 도형·속성만 골라 새로 만들어 넣음(스크립트·링크 차단)
@@ -1383,6 +1419,7 @@ function openMsg(num, q) {
     <div class="mq">문제 <button data-q="0">고르지 않음</button>${qs.map((x) => `<button data-q="${x}">${x}</button>`).join('')}</div>
     <div class="mpre" id="mPre"></div>
     <div class="mrow"><input id="mText" maxlength="200" placeholder="직접 쓰기 (Enter로 보내기)" autocomplete="off"><button id="mSend" class="primary">보내기</button></div>
+    <div class="mrec" id="mRec"></div>
     <div class="mhint">자주 쓰는 말 단추는 누르면 바로 보냅니다. <a href="#" id="mEdit">자주 쓰는 말 고치기</a></div>
     <div class="medit hidden" id="mEditBox"><textarea id="mPresetText"></textarea>
       <div class="mhint">한 줄에 하나씩. 비우고 저장하면 처음 문구로 돌아갑니다. <button id="mPresetSave">저장</button></div></div>
@@ -1399,6 +1436,7 @@ function openMsg(num, q) {
   $('mText').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); sendMsg(num, uid, $('mText').value); } };
   $('mEdit').onclick = (ev) => { ev.preventDefault(); $('mPresetText').value = msgPresets().join('\n'); $('mEditBox').classList.toggle('hidden'); };
   $('mPresetSave').onclick = () => { store.set('msgPresets', $('mPresetText').value.trim()); $('mEditBox').classList.add('hidden'); drawPre(); };
+  recSetup(num, uid);
   renderMsgList();
   $('msgDim').classList.add('show');
   setTimeout(() => $('mText') && $('mText').focus(), 50);
@@ -1409,26 +1447,166 @@ function renderMsgList() {
   const l = msgsOf(msgNum).slice().reverse();
   el.innerHTML = l.length ? `<b>오늘 보낸 메시지</b>` + l.map((m) => {
     const st = msgStatus(m);
-    return `<div><span class="t">${clock(m.at)}</span><span class="x">${m.q ? `<small>[문제 ${m.q}]</small> ` : ''}${esc(m.text)}</span><span class="mstate ${st.cls}">${esc(st.text)}${m.seenAt ? ' ' + clock(m.seenAt) : ''}</span></div>`;
+    const pv = m.voice ? `<button class="pv" data-pv="${esc(m.uid)}/${esc(m.id)}" title="보낸 녹음 들어 보기">▶ ${m.voice}초</button>` : '';
+    return `<div><span class="t">${clock(m.at)}</span>${pv}<span class="x">${m.q ? `<small>[문제 ${m.q}]</small> ` : ''}${esc(m.text)}</span><span class="mstate ${st.cls}">${esc(st.text)}${m.seenAt ? ' ' + clock(m.seenAt) : ''}</span></div>`;
   }).join('') : '<span style="color:var(--sub)">오늘 이 학생에게 보낸 메시지가 없습니다.</span>';
+  el.querySelectorAll('[data-pv]').forEach((b) => { b.onclick = () => playSent(b, b.dataset.pv); });
 }
-function sendMsg(num, uid, text) {
+function sendMsg(num, uid, text, voice) {
   text = String(text || '').trim().slice(0, 200);
+  if (!text && voice) text = VOICE_TEXT;
   if (!text) { $('mText').focus(); return; }
   const cls = `${window.liveKey($('grade').value)}_${window.liveKey($('classNum').value)}`;
   const m = { cls, num: String(num), text, at: dbm.serverTimestamp() };
   if (msgQ) m.q = msgQ;
   $('msgModal').querySelectorAll('button').forEach((b) => { b.disabled = true; });
-  dbm.set(dbm.push(dbm.ref(db, `msg/${$('day').value}/${uid}`)), m)
-    .then(() => { $('msgDim').classList.remove('show'); msgNum = null; })
+  const day = $('day').value;
+  const id = dbm.push(dbm.ref(db, `msg/${day}/${uid}`)).key;
+  const up = {};
+  if (voice) {               // 🎙️ 녹음은 voice/ 에 따로 저장 → 현황판 목록(msg/)을 읽을 때 소리 파일까지 받지 않음
+    m.voice = voice.sec;
+    up[`voice/${day}/${uid}/${id}`] = voice.data;
+  }
+  up[`msg/${day}/${uid}/${id}`] = m;   // 녹음과 메시지를 한 번에(둘 다 되거나 둘 다 안 됨)
+  dbm.update(dbm.ref(db), up)
+    .then(() => { recReset(); $('msgDim').classList.remove('show'); msgNum = null; })
     .catch((e) => {
       $('msgModal').querySelectorAll('button').forEach((b) => { b.disabled = false; });
       alert(String(e && e.message).includes('permission')
-        ? '보내지 못했습니다: Firebase 규칙에 msg 항목이 아직 없습니다. firebase.rules.json을 Firebase 콘솔에 다시 올려 주세요.'
+        ? (voice ? '보내지 못했습니다: Firebase 규칙에 음성 메시지(voice) 항목이 아직 없거나 녹음이 너무 깁니다. firebase.rules.json을 Firebase 콘솔에 다시 올려 주세요.'
+          : '보내지 못했습니다: Firebase 규칙에 msg 항목이 아직 없습니다. firebase.rules.json을 Firebase 콘솔에 다시 올려 주세요.')
         : '보내지 못했습니다: ' + (e && e.message));
     });
 }
 $('msgDim').addEventListener('click', (ev) => { if (ev.target === $('msgDim')) { $('msgDim').classList.remove('show'); msgNum = null; } });
+
+/* ---------- 🎙️ 음성 메시지 (2026-12-20) ----------
+   메시지 창의 [🎙️ 녹음하기] → 말하기(최대 20초) → [▶ 들어 보기]로 확인 → [🎤 음성 보내기]
+   녹음은 voice/날짜/학생uid/메시지id 에 글자(data:audio…base64)로 저장, msg/ 에는 voice: 초만 적음.
+   학생 화면(msg.js)은 말풍선이 뜰 때 녹음을 받아 저절로 한 번 틀고, [🔊 다시 듣기]로 또 들을 수 있음.
+   입력 칸에 쓴 글이 말풍선에 함께 뜸(비우면 VOICE_TEXT). 마이크는 처음 한 번 브라우저가 허락을 물어봄. */
+const VOICE_MAX = 20;                         // 초
+const VOICE_TEXT = '🎤 선생님 음성 메시지';
+const VOICE_LIMIT = 290000;                   // 글자 수 (규칙 300000보다 조금 작게)
+let rec = { st: 'idle', mr: null, stream: null, chunks: [], blob: null, url: '', sec: 0, t0: 0, timer: 0, audio: null };
+function recMime() {
+  if (!window.MediaRecorder) return null;
+  const c = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm'];   // mp4(AAC)는 아이패드에서도 재생됨
+  for (const t of c) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) { /* 다음 */ } }
+  return '';
+}
+function recStopMic() {
+  if (rec.stream) rec.stream.getTracks().forEach((t) => t.stop());
+  rec.stream = null;
+}
+function recReset() {
+  clearInterval(rec.timer);
+  if (rec.mr && rec.mr.state !== 'inactive') { rec.mr.onstop = null; try { rec.mr.stop(); } catch (e) { /* 무시 */ } }
+  recStopMic();
+  if (rec.audio) { rec.audio.pause(); rec.audio = null; }
+  if (rec.url) URL.revokeObjectURL(rec.url);
+  rec = { st: 'idle', mr: null, stream: null, chunks: [], blob: null, url: '', sec: 0, t0: 0, timer: 0, audio: null };
+}
+function recSetup(num, uid) {
+  recReset();
+  const box = $('mRec');
+  if (!box) return;
+  if (recMime() === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    box.innerHTML = '<span class="ri">이 브라우저에서는 녹음할 수 없습니다. 크롬에서 열어 주세요.</span>';
+    return;
+  }
+  const draw = () => {
+    if (rec.st === 'idle') {
+      box.innerHTML = `<button id="rStart" class="rec">🎙️ 녹음하기</button><span class="ri">말로 설명하기 · 최대 ${VOICE_MAX}초 · 들어 보고 보냅니다</span>`;
+      $('rStart').onclick = start;
+    } else if (rec.st === 'rec') {
+      box.innerHTML = `<button id="rStop" class="rec">⏹ 멈추기</button><span class="ri on" id="rTime">● 녹음 중 ${rec.sec}초 / ${VOICE_MAX}초</span>`;
+      $('rStop').onclick = stop;
+    } else if (rec.st === 'done') {
+      box.innerHTML = `<button id="rPlay">▶ 들어 보기</button><button id="rAgain">🔁 다시 녹음</button><button id="rSend" class="go">🎤 음성 보내기 (${rec.sec}초)</button>
+        <span class="ri">입력 칸에 쓴 글이 함께 뜹니다${$('mText') && $('mText').value.trim() ? '' : ` (비우면 「${VOICE_TEXT}」)`}</span>`;
+      $('rPlay').onclick = () => {
+        if (rec.audio) { rec.audio.pause(); rec.audio = null; $('rPlay').textContent = '▶ 들어 보기'; return; }
+        rec.audio = new Audio(rec.url);
+        rec.audio.onended = () => { rec.audio = null; if ($('rPlay')) $('rPlay').textContent = '▶ 들어 보기'; };
+        rec.audio.play().catch(() => { rec.audio = null; });
+        $('rPlay').textContent = '⏸ 멈추기';
+      };
+      $('rAgain').onclick = () => { recReset(); draw(); };
+      $('rSend').onclick = send;
+    } else if (rec.st === 'busy') {
+      box.innerHTML = '<span class="ri">⏳ 준비 중…</span>';
+    }
+  };
+  const start = () => {
+    rec.st = 'busy'; draw();
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then((stream) => {
+      if ($('mRec') !== box || !$('msgDim').classList.contains('show')) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const mime = recMime();
+      const opt = { audioBitsPerSecond: 32000 };
+      if (mime) opt.mimeType = mime;
+      rec.stream = stream; rec.chunks = [];
+      rec.mr = new MediaRecorder(stream, opt);
+      rec.mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
+      rec.mr.onstop = () => {
+        clearInterval(rec.timer);
+        recStopMic();
+        rec.sec = Math.max(1, Math.min(VOICE_MAX, Math.round((Date.now() - rec.t0) / 1000)));
+        rec.blob = new Blob(rec.chunks, { type: (rec.mr && rec.mr.mimeType) || mime || 'audio/webm' });
+        rec.url = URL.createObjectURL(rec.blob);
+        rec.st = 'done'; draw();
+      };
+      rec.mr.start(500);
+      rec.t0 = Date.now(); rec.sec = 0; rec.st = 'rec'; draw();
+      rec.timer = setInterval(() => {
+        rec.sec = Math.floor((Date.now() - rec.t0) / 1000);
+        if ($('rTime')) $('rTime').textContent = `● 녹음 중 ${rec.sec}초 / ${VOICE_MAX}초`;
+        if (Date.now() - rec.t0 >= VOICE_MAX * 1000) stop();
+      }, 250);
+    }).catch((e) => {
+      recReset(); draw();
+      const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+      alert(denied ? '마이크를 쓸 수 없습니다. 주소창 왼쪽 자물쇠(사이트 정보)에서 마이크를 「허용」으로 바꾼 뒤 다시 눌러 주세요.'
+        : '마이크를 찾지 못했습니다. 마이크(또는 헤드셋)가 연결되어 있는지 확인해 주세요.');
+    });
+  };
+  const stop = () => {
+    clearInterval(rec.timer);
+    if (rec.mr && rec.mr.state !== 'inactive') rec.mr.stop();
+  };
+  const send = () => {
+    if (!rec.blob) return;
+    if (rec.audio) { rec.audio.pause(); rec.audio = null; }
+    const fr = new FileReader();
+    fr.onload = () => {
+      const data = String(fr.result || '');
+      if (!data.startsWith('data:audio/')) { alert('녹음을 읽지 못했습니다. 다시 녹음해 주세요.'); return; }
+      if (data.length > VOICE_LIMIT) { alert('녹음이 너무 깁니다. 조금 짧게 다시 녹음해 주세요.'); return; }
+      sendMsg(num, uid, $('mText').value, { data, sec: rec.sec });
+    };
+    fr.onerror = () => alert('녹음을 읽지 못했습니다. 다시 녹음해 주세요.');
+    fr.readAsDataURL(rec.blob);
+  };
+  draw();
+}
+// 메시지 창이 닫히면(닫기 단추·바깥 누르기 모두) 녹음과 마이크를 정리
+new MutationObserver(() => { if (!$('msgDim').classList.contains('show')) recReset(); })
+  .observe($('msgDim'), { attributes: true, attributeFilter: ['class'] });
+let sentAudio = null;
+function playSent(btn, key) {      // 오늘 보낸 메시지 목록의 ▶ : 보낸 녹음 다시 듣기
+  if (sentAudio) { sentAudio.pause(); sentAudio = null; }
+  const label = btn.textContent;
+  btn.disabled = true;
+  dbm.get(dbm.ref(db, `voice/${$('day').value}/${key}`)).then((snap) => {
+    btn.disabled = false;
+    const d = snap.val();
+    if (typeof d !== 'string') { alert('녹음을 찾지 못했습니다.'); return; }
+    sentAudio = new Audio(d);
+    sentAudio.play().catch(() => {});
+    btn.textContent = '🔊';
+    sentAudio.onended = () => { btn.textContent = label; sentAudio = null; };
+  }).catch((e) => { btn.disabled = false; alert('녹음을 불러오지 못했습니다: ' + (e && e.message)); });
+}
 
 /* ---------- 📌 나란히 보기 ---------- */
 function nameOfNum(n) {
@@ -1896,7 +2074,9 @@ async function cleanOld() {
     const updates = {}; days.forEach((d) => { updates[d] = null; });
     await Promise.all([dbm.update(dbm.ref(db, 'live'), updates), dbm.update(dbm.ref(db, 'help'), updates),
       snapW ? dbm.update(dbm.ref(db, 'work'), updates) : Promise.resolve(),
-      snapM ? dbm.update(dbm.ref(db, 'msg'), updates) : Promise.resolve()]);
+      snapM ? dbm.update(dbm.ref(db, 'msg'), updates) : Promise.resolve(),
+      // 🎙️ 녹음은 메시지와 같은 날에만 생기므로 미리 읽지 않고(소리 파일이 커서) 같은 날짜를 지움. 규칙에 voice가 없으면 넘어감
+      snapM ? dbm.update(dbm.ref(db, 'voice'), updates).catch(() => {}) : Promise.resolve()]);
     alert('지웠습니다.');
   } catch (e) { alert('지우지 못했습니다: ' + e.message); }
 }

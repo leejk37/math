@@ -6,6 +6,8 @@
  *  - 학생은 답장하지 않고 [확인]만 누릅니다 → seenAt이 기록되어 현황판에 ✓ 확인함으로 보입니다.
  *  - 30분이 지난 메시지는 띄우지 않습니다(같은 기기를 나중에 다른 학생이 쓸 때를 생각해서).
  *  - 규칙(firebase.rules.json)에 msg 노드가 아직 없으면 권한 오류 → 조용히 아무 일도 하지 않습니다.
+ *  - 🎙️ 음성 메시지(2026-12-20): 메시지에 voice(초)가 있으면 'voice/날짜/uid/id'에서 녹음을 받아 말풍선이 뜰 때 한 번 틀고,
+ *    [🔊 다시 듣기]로 또 들을 수 있습니다. 브라우저가 저절로 틀기를 막으면 단추가 깜박이며 누르기를 기다립니다.
  */
 (function () {
   if (window.__msgJs) return;
@@ -23,6 +25,10 @@
     '.tmsg .who{display:block;font-size:13px;color:#92400e;font-weight:bold;margin-bottom:2px}' +
     '.tmsg button{flex:none;font:inherit;font-size:16px;font-weight:bold;padding:8px 16px;border-radius:12px;border:none;background:#16a34a;color:#fff;cursor:pointer}' +
     '.tmsg button:disabled{opacity:.6;cursor:wait}' +
+    '.tmsg button.play{background:#f5b400;color:#3b2a00}' +
+    '.tmsg button.play.wait{animation:tmsgPulse 1s ease-in-out infinite}' +
+    '.tmsg .bts{display:flex;flex-direction:column;gap:6px;flex:none}' +
+    '@keyframes tmsgPulse{0%,100%{box-shadow:0 0 0 0 rgba(245,180,0,.7)}50%{box-shadow:0 0 0 8px rgba(245,180,0,0)}}' +
     '@keyframes tmsgIn{0%{transform:translateY(-20px);opacity:0}60%{transform:translateY(3px);opacity:1}100%{transform:none}}';
   (document.head || document.documentElement).appendChild(css);
 
@@ -39,20 +45,52 @@
   function show(fb, path, id, m) {
     var el = document.createElement('div');
     el.className = 'tmsg';
-    el.innerHTML = '<span class="ic">👩‍🏫</span><span class="tx"><span class="who">선생님 메시지 · ' + esc(m.num) + '번' +
-      (m.q ? ' · 문제 ' + esc(m.q) : '') + '</span>' + esc(m.text) + '</span><button type="button">확인</button>';
-    var btn = el.querySelector('button');
+    el.innerHTML = '<span class="ic">' + (m.voice ? '🎤' : '👩‍🏫') + '</span><span class="tx"><span class="who">선생님 ' + (m.voice ? '음성 ' : '') + '메시지 · ' + esc(m.num) + '번' +
+      (m.q ? ' · 문제 ' + esc(m.q) : '') + '</span>' + esc(m.text) + '</span><span class="bts">' +
+      (m.voice ? '<button type="button" class="play wait" disabled>⏳ 받는 중</button>' : '') +
+      '<button type="button" class="ok">확인</button></span>';
+    var btn = el.querySelector('button.ok');
     btn.onclick = function () {
       btn.disabled = true;
+      if (el._audio) { try { el._audio.pause(); } catch (e) { /* 무시 */ } }
       fb.d.set(fb.d.ref(fb.db, path + '/' + id + '/seenAt'), fb.d.serverTimestamp())
         .catch(function (e) { if (window.console) console.warn('메시지 확인 기록 실패:', e && e.message); })
         .then(function () { remove(id); });
     };
     ensureBox().appendChild(el);
     shown[id] = el;
+    if (m.voice) voice(fb, path.replace(/^msg\//, 'voice/') + '/' + id, el);
+  }
+  // 🎙️ 녹음 받아서 한 번 틀기 → [🔊 다시 듣기]
+  function voice(fb, vpath, el) {
+    var pb = el.querySelector('button.play');
+    fb.d.get(fb.d.ref(fb.db, vpath)).then(function (snap) {
+      var d = snap.val();
+      if (typeof d !== 'string' || d.indexOf('data:audio/') !== 0) { pb.textContent = '소리 없음'; return; }
+      var a = new Audio(d);
+      el._audio = a;
+      var mime = d.slice(5, d.indexOf(';base64') > 0 ? d.indexOf(';base64') : d.indexOf(','));
+      if (a.canPlayType && !a.canPlayType(mime.split(';')[0]) && !a.canPlayType(mime)) {
+        pb.textContent = '이 기기는 재생 못 함'; return;
+      }
+      var idle = function () { pb.disabled = false; pb.classList.remove('wait'); pb.textContent = '🔊 다시 듣기'; };
+      var play = function () {
+        try { a.currentTime = 0; } catch (e) { /* 무시 */ }
+        pb.disabled = true; pb.classList.remove('wait'); pb.textContent = '🔊 듣는 중';
+        var p = a.play();
+        if (p && p.catch) p.catch(function () {          // 저절로 틀기가 막힘 → 학생이 누르면 틈
+          pb.disabled = false; pb.classList.add('wait'); pb.textContent = '▶ 눌러서 듣기';
+        });
+      };
+      a.onended = idle;
+      a.onerror = function () { pb.disabled = true; pb.classList.remove('wait'); pb.textContent = '재생 오류'; };
+      pb.onclick = play;
+      play();
+    }).catch(function () { pb.textContent = '소리를 못 받음'; pb.classList.remove('wait'); });
   }
   function remove(id) {
     var el = shown[id];
+    if (el && el._audio) { try { el._audio.pause(); } catch (e) { /* 무시 */ } }
     if (el && el.parentNode) el.parentNode.removeChild(el);
     delete shown[id];
   }
