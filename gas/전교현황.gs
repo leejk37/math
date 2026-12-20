@@ -444,7 +444,7 @@ function boardBuild_(o) {
           if (q[1] > Gn) return;
           var kind = q[1] < Gn ? '아래 학년' : q[2] === SEM ? '이번 학기' : '이번 학년';
           var A = byArea[q[0]] = byArea[q[0]] || { stages: [] };
-          for (var s = q[3]; s <= q[4]; s++) { A.stages.push({ no: s, kind: kind }); reqd[q[0] + '|' + s] = kind; }
+          for (var s = q[3]; s <= q[4]; s++) { A.stages.push({ no: s, kind: kind, gs: q[1] * 10 + q[2] }); reqd[q[0] + '|' + s] = kind; }
         });
         // 정해진 단계가 아니어도 푼 단계(아래 학년 다른 영역 등)는 상세에 보임
         solved.forEach(function (s) {
@@ -467,7 +467,7 @@ function boardBuild_(o) {
             }
             var isRecent = recent3.some(function (s) { return s.op === an && s.no === x.no; });
             out.s.push([x.no, KIND_NO[x.kind], state,
-              z ? z.n80 : 0, z ? z.ravg : null, z ? z.my : null, z ? z.avg : null, z ? z.tries : 0, isRecent ? 1 : 0, z ? z.limit : null]);
+              z ? z.n80 : 0, z ? z.ravg : null, z ? z.my : null, z ? z.avg : null, z ? z.tries : 0, isRecent ? 1 : 0, z ? z.limit : null, x.gs || null]);   // 마지막: 학년·학기(예: 41 = 4학년 1학기)
             db.push(base([an, x.no, x.kind, state, z ? z.n80 : '', z ? z.ravg : '', z ? z.my || '' : '', z ? z.avg || '' : '',
               z ? z.tries : 0, z ? z.day : '']));
           });
