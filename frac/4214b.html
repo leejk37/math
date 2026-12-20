@@ -16,9 +16,12 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <style>
 /* (2026-12-20) 문제 4: 대분수의 분자 위에 「가분수로 바꾼 분자」를 적는 보조칸 (채점함) */
-.auxm{display:inline-flex;flex-direction:column;align-items:flex-end;vertical-align:middle}
-.auxm>.aux{margin:0 2px 2px 0}
-.auxm>.aux .ans-box{width:34px;height:24px;font-size:15px;background:#fefce8;border-color:#facc15}
+.auxm{display:inline-flex;align-items:center;vertical-align:middle;position:relative}
+/* 보조칸은 대분수 위에 떠 있게 해서(자리를 차지하지 않음) 빼기 기호가 대분수 가운데 높이에 오게 함 */
+.auxm>.aux{position:absolute;bottom:100%;right:0;margin-bottom:1px}
+.auxm>.aux .ans-box{width:30px;height:20px;font-size:13px;font-weight:normal;color:#64748b;background:transparent;border:1.5px dashed #cbd5e1;border-radius:4px}
+.auxm>.aux .ans-box:focus{border-color:#3b82f6;border-style:dashed;background:#f0f9ff}
+.qbox:has(.auxm){padding-top:20px}
 </style>
 </head>
 <body class="row-cards">
