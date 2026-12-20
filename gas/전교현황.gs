@@ -18,6 +18,7 @@
  *     🔴 최근 5번 평균이 60점 미만 / 🟠 그 밖
  *     유창성: 그 단계 내 평균 시간이 반평균+30초보다 느리면 한 칸 내림(그린→앰버, 앰버→레드)
  *             (반에서 그 단계를 푼 학생이 5명 미만이면 같은 학년 평균과 비교)
+ *   자기 학년보다 높은 학년의 단계(단계 코드 첫 숫자로 앎)를 푼 기록은 넣지 않음 (2026-12-20)
  *   단계 진단 신호: 최근에 푼 3개 단계 가운데 가장 나쁜 색 / ⚪ 단계 진단 기록 없음
  *     - 안 푼 단계는 색에 넣지 않고 「이번 학기 남은 단계」(그린이 아닌 이번 학기 단계)로 따로 적음
  *     - 「필수 레드 단계」: 앞 학기 단계 가운데 레드인 단계
@@ -264,6 +265,9 @@ function boardBuild_(o) {
       var no = parseInt(String(r[cLv]).split('단계')[0], 10), op = String(r[cOp]).trim(), sc = Number(r[cSc]);
       if (!no || !op || isNaN(sc)) continue;
       var G0 = normGrade_(r[cG]), C0 = String(r[cC]).trim();
+      // 자기 학년보다 높은 학년 단계(단계 코드 첫 숫자 = 학년, 예: 4134 → 4학년)를 푼 기록은 판정·반 평균에서 뺌
+      var cg = String(r[cLv]).match(/\((\d)\d{3}\)/);
+      if (cg && Number(cg[1]) > (parseInt(G0, 10) || 9)) continue;
       var k = boardKey_(G0, C0, n), t = boardT_(r[cAt]), day = o.dayOf(r[cAt]), sec = Number(r[cSec]);
       var st = ((diag[k] = diag[k] || {})[op] = diag[k][op] || {});
       var x = st[no] = st[no] || { tries: [], day: '', t: -1 };
