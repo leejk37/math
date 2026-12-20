@@ -37,8 +37,9 @@
     '.qbox{padding:4px 14px}' +
     '.word{padding:6px 14px!important;font-size:15px}' +
     // (2026-12-20) <body class="row-cards"> 페이지(4214a·4214b): 6·7단계처럼 카드 한 줄 — 왼쪽 문제 번호, 가운데 식, 오른쪽 힌트·도움
-    '.row-cards .top-row{display:flex;align-items:center;justify-content:center;gap:8px 16px;flex-wrap:wrap;margin-bottom:6px}' +
-    '.row-cards .top-row .header-text{margin:0}' +
+    // 제목 옆 [📘 규칙 보기] (4211~4214b 모두)
+    '.top-row{display:flex;align-items:center;justify-content:center;gap:8px 16px;flex-wrap:wrap;margin-bottom:6px}' +
+    '.top-row .header-text{margin:0}' +
     '.rule-fold>summary{cursor:pointer;font-size:14px;font-weight:bold;color:#1d4ed8;background:#eff6ff;border:1.5px solid #93c5fd;border-radius:999px;padding:3px 12px;list-style:none}' +
     '.rule-fold>summary::-webkit-details-marker{display:none}' +
     '.rule-fold[open]{flex-basis:100%;text-align:center}.rule-fold[open]>summary{display:inline-block;margin-bottom:4px}' +

@@ -9,7 +9,7 @@
 <script src="frac-kit.js"></script>
 <script src="m423-common.js?v=20261220-1"></script>
 <script src="m5f-common.js?v=20261217-1"></script>
-<script src="m421-common.js?v=20261220-1"></script>
+<script src="m421-common.js?v=20261220-5"></script>
 <!-- 🤔 도움: 진단 모드에서 문제마다 선생님 호출 버튼(교사 현황판 live.html 알림 + 평가데이터 '도움요청' 탭 기록) -->
 <script src="../help.js"></script>
 <title>진분수의 덧셈</title>
@@ -17,13 +17,15 @@
 </head>
 <body>
 
+<div class="top-row">
 <div class="header-text">진분수의 덧셈</div>
-<div class="sub-text"><div class="rule-box">
+<details class="rule-fold"><summary>📘 규칙 보기</summary><div class="rule-box">
   <div class="rule-title">🔎 분모가 같은 분수의 덧셈: 분모는 그대로, 분자끼리 더해요</div>
   <div class="rule-line"><span class="rule-tag">순서</span> 2/7 + 3/7 = (2 + 3)/7 = <b>5/7</b> (1/7이 2개 + 3개 = 5개)</div>
   <div class="rule-line"><span class="rule-tag t2">대분수</span> 합이 가분수이면 대분수로 나타내요. 3/7 + 5/7 = 8/7 = <b>1 1/7</b></div>
   <div class="rule-line"><span class="rule-tag t3">주의</span> 2/7 + 3/7 ≠ 5/14 (분모끼리 더하면 안 돼요)</div>
-</div></div>
+</div></details>
+</div>
 
 <div class="quiz-container" id="quiz"></div>
 
