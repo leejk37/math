@@ -276,6 +276,7 @@
   .wki .ln { max-width: 100%; }   /* 가운데 맞춤 세로 줄에서도 카드 폭 안에서 줄이 바뀌게 */
   .wki .in.long, .wki .opt.long { white-space: normal; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
   .wki .seg:has(> .long) { white-space: normal; flex-shrink: 1; min-width: 0; }
+  .wki .seg.row { flex-basis: 100%; justify-content: center; }   /* 고르기 보기: 한 줄에 하나씩 */
   /* 고르기 보기 (2026-12-20): 고르지 않은 보기는 회색 점선, 정답 보기는 초록 점선(선생님만) */
   .wki .opt { min-width: 17px; padding: 1px 6px; border: 1.5px dashed #d0d5dd; border-radius: 6px; color: #667085; background: #fff; font-weight: 600; text-align: center; }
   .wki .opt.ok { border-color: #12b76a; color: #067647; background: #ecfdf3; }
@@ -1182,15 +1183,20 @@ function mixHtml(l, tok) {
       segs.push([]);
       continue;
     }
-    if ((t[1] & (4 | 4096)) && HAN.test(String(t[0])) && String(t[0]).length > 6) {   // 긴 문장이 든 학생 칸·보기(말풍선 등)는 따로 한 덩어리
+    // 고르기 보기(고른 것·고르지 않은 것)가 문장이나 식(「3/5 + 4/5 = 1 2/5」)이면 한 줄에 하나씩 세로로 (2026-12-20)
+    //   그전에는 식 보기가 한 줄로 이어져 카드 밖으로 넘쳤음(4학년 분수·소수 1단계 문제 5)
+    const tx = String(t[0]);
+    const choiceLike = (t[1] & 4096) || ((t[1] & 4) && (HAN.test(tx) || /\s[=+\-−×÷]\s/.test(tx)));
+    if (choiceLike && tx.length > 6) {
       if (segs[segs.length - 1].length) segs.push([]);
       put(tok(t).replace(/class="(in|opt)/, 'class="$1 long'), t);
+      segs[segs.length - 1].row = true;
       segs.push([]);
       continue;
     }
     put(tok(t), t);
   }
-  return segs.filter((g) => g.length).map((g) => `<span class="seg">${g.join('')}</span>`).join('');
+  return segs.filter((g) => g.length).map((g) => `<span class="seg${g.row ? ' row' : ''}">${g.join('')}</span>`).join('');
 }
 // 분수 그림(mathwork.js가 보낸 작은 svg 글자) → 화면용 svg (2026-12-18)
 //   학생 브라우저에서 온 글자라 그대로 넣지 않고, 정해진 도형·속성만 골라 새로 만들어 넣음(스크립트·링크 차단)
