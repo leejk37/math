@@ -24,7 +24,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            min-height: 100vh; /* height: 100vh에서 변경하여 스크롤 가능하게 함 */
+            /* (2026-12-20) min-height: 100vh 뺌 — 첫 화면 안(iframe)에서 화면 높이가 내용보다 커지지 않게 */
             padding: 8px 20px; 
             overflow-y: auto; /* ★ 스마트폰 크롬 등에서 위아래 세로 스크롤이 가능하도록 변경 */
         }
@@ -191,6 +191,15 @@
         }
 
         .hidden { display: none !important; }
+        /* (2026-12-20) 문제 5개가 한 화면에: 제목과 방법 고르기를 한 줄로, 문제 번호 칸은 힌트·도움 단추를 나란히 */
+        .top-row { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
+        .top-row .header-text, .top-row .global-selector { margin-bottom: 0; }
+        .quiz-card .quiz-number { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 4px; padding: 4px 6px; }
+        .quiz-card .quiz-number > span { flex-basis: 100%; }
+        .quiz-card .quiz-number .mh-btn { display: inline-block; margin: 0 !important; }
+        .quiz-card .quiz-number > .help-bar { margin: 0 !important; }
+        .quiz-card { grid-template-columns: 136px 1fr auto; }
+        .quiz-card .quiz-number > .help-bar { flex: 0 0 auto; }
 
         /* ★ 방법 선택 토글 버튼: 우측 여백이 불필요하게 넓어지지 않도록 너비와 패딩 균등 조정 */
         .method-selector {
@@ -248,8 +257,8 @@
 </head>
 <body>
 
+<div class="top-row">
 <div class="header-text">자연수 - 분수의 뺄셈</div>
-
 <div class="global-selector">
     <div class="global-title">풀이 방법 일괄 선택 :</div>
     <div class="global-options">
@@ -258,6 +267,7 @@
     </div>
 </div>
 
+</div>
 <div class="quiz-container" id="quiz-container">
     </div>
 

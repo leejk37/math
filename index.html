@@ -285,6 +285,8 @@
     @media (max-width: 700px) { .nav-group { flex-direction: column; gap: 4px; } .nav-label { flex: none; padding: 4px; } #nav-menu .nav-btn { flex-basis: 30%; font-size: 14px; } }
     /* 100칸 계산을 푸는 동안: 제목·위쪽 링크·학생 정보 줄 등을 감추고 문제 화면만 보이게 (단계 선택으로 돌아가면 다시 보임) — 2026-12-20 */
     body.quiz-focus .container > :not(.screen) { display: none !important; }
+    body.quiz-focus { padding-top: 4px; padding-bottom: 4px; }
+    body.quiz-focus .container { padding-top: 6px; padding-bottom: 6px; }
   </style>
 </head>
 <body>
