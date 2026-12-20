@@ -93,6 +93,12 @@
       p.setCustomParameters({ prompt: 'select_account' });
       am.signInWithPopup(auth, p).catch(function (e) {
         if (e && e.code === 'auth/popup-closed-by-user') return;
+        // 홈 화면에 설치한 앱 창에서 로그인 창이 막힐 때 (2026-12-20)
+        var app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+        if (app && e && /popup-blocked|operation-not-supported|web-storage-unsupported/.test(e.code || '')) {
+          alert('앱 창에서 로그인 창을 열지 못했어요.\n앱을 닫고 다시 열어 로그인해 보세요. 그래도 안 되면 크롬(아이패드는 사파리)에서 열어 로그인해 주세요.\n(' + e.code + ')');
+          return;
+        }
         alert('로그인하지 못했습니다. 평가자를 직접 골라 주세요.\n(' + (e && e.message) + ')');
       });
     };
