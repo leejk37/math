@@ -53,8 +53,8 @@
 
   .ar { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px dashed var(--line); }
   .ar .an { width: 118px; flex: none; font-weight: 700; font-size: 14px; padding-top: 4px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 11px 6px; padding-bottom: 5px; }
-  .cp { min-width: 34px; text-align: center; padding: 4px 7px; border-radius: 7px; font-size: 14px; cursor: pointer; border: 1px solid transparent; }
+  .chips { display: flex; flex-wrap: nowrap; gap: 4px; padding-bottom: 7px; overflow-x: auto; }   /* 모든 단계를 한 줄로 */
+  .cp { flex: none; min-width: 26px; text-align: center; padding: 3px 4px; border-radius: 6px; font-size: 13px; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
   .cp.그린 { background: var(--green); color: #fff; }
   .cp.앰버 { background: var(--amber); color: #1a1205; }
   .cp.레드 { background: var(--red); color: #fff; }
@@ -62,13 +62,12 @@
   /* 단계 아래 굵은 밑줄: 이번 학기 = 파랑, 이번 학년 다른 학기 = 자주 (2026-12-20) */
   .cp.now { box-shadow: 0 5px 0 #1d4ed8; }
   .cp.yr { box-shadow: 0 5px 0 #db2777; }
-  .cp.gapL { margin-left: 16px; }
-  .semtag { align-self: center; font-size: 11px; font-weight: 700; color: #64748b; background: #f1f5f9; border-radius: 5px; padding: 1px 5px; margin-left: 8px; }
-  .semtag:first-child { margin-left: 0; }
-  .semtag + .cp.gapL { margin-left: 0; }   /* 분수 ↔ 소수가 바뀌는 단계 앞 여백 */
+  /* 학년·학기가 바뀌는 곳, 분수 ↔ 소수가 바뀌는 곳: 단계 사이 여백의 2배 + 세로줄 */
+  .dv { flex: none; align-self: stretch; width: 2px; background: #94a3b8; margin: 0 4px; border-radius: 1px; }
   .cp.sel { outline: 3px solid #facc15; outline-offset: 1px; }
-  .cp small { font-size: 11px; opacity: .85; }
+  .cp small { font-size: 10px; opacity: .85; }
   .why { margin-top: 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  .key .cp { flex: initial; }
   .key { font-size: 12px; color: var(--sub); display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; align-items: center; }
   table.t { border-collapse: collapse; font-size: 14px; width: 100%; }
   table.t th, table.t td { border: 1px solid var(--line); padding: 6px 8px; text-align: center; }
@@ -93,12 +92,17 @@
 
 <script type="module">
 // 분수와 소수가 바뀌는 단계 앞에 여백 (3학년: 1~6 분수 | 7~9 소수 | 10~16 분수, 4학년: 1~7 분수 | 8~15 소수)
-// 학년·학기가 바뀌는 곳에 작은 표시(예: 「1-2」) — x[10] = 학년×10+학기 (2026-12-20)
-const semTag = (x, prev) => (x[10] && x[10] !== prev
-  ? `<span class="semtag" title="${Math.floor(x[10] / 10)}학년 ${x[10] % 10}학기">${Math.floor(x[10] / 10)}-${x[10] % 10}</span>` : '');
-const withSem = (list, render) => { let prev = null; return list.map((x) => { const t = semTag(x, prev); prev = x[10] || prev; return t + render(x); }).join(''); };
+// 학년·학기가 바뀌는 곳, 분수 ↔ 소수가 바뀌는 곳에 세로줄 — x[10] = 학년×10+학기 (2026-12-20)
+const withSem = (list, render, area) => {
+  let prev = null;
+  return list.map((x, i) => {
+    const cut = i > 0 && ((x[10] && prev && x[10] !== prev) || (GAP_BEFORE[area] || []).includes(Number(x[0])));
+    prev = x[10] || prev;
+    return (cut ? '<span class="dv"></span>' : '') + render(x);
+  }).join('');
+};
 const GAP_BEFORE = { '3학년 분수·소수': [7, 10], '4학년 분수·소수': [8] };
-const gapCls = (area, no) => ((GAP_BEFORE[area] || []).includes(Number(no)) ? 'gapL' : '');
+const gapCls = () => '';   // (예전 여백 — 이제 세로줄로 대신함)
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function msg(html) { $('msg').innerHTML = html; $('msg').classList.remove('hidden'); $('view').classList.add('hidden'); }
@@ -197,7 +201,7 @@ function draw(res) {
   const chipsOf = (list, area) => withSem(list, (x) => {
     const b = x[1] === 2 ? 'now' : x[1] === 1 ? 'yr' : '';
     return `<span class="cp ${esc(x[2])} ${b} ${gapCls(area, x[0])}" data-a="${esc(area)}" data-no="${x[0]}">${x[0]}${x[7] ? ` <small>${x[3]}/${R.times}</small>` : ''}</span>`;
-  });
+  }, area);
   const now = areas.map((a) => ({ area: a.area, s: a.s.filter((x) => x[1] === 1 || x[1] === 2) })).filter((a) => a.s.length);
   const low = areas.map((a) => ({ area: a.area, s: a.s.filter((x) => x[1] === 0 || x[1] === 3) })).filter((a) => a.s.length);
   h += `<div class="card"><h2>🗺️ ${esc(ME.g)}학년 단계 지도 <span style="font-size:13px;font-weight:400;color:#667085">— 단계를 누르면 어떻게 하면 초록불이 되는지 알려 줘요</span></h2>`
