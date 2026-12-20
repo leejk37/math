@@ -19,9 +19,10 @@
  *     유창성: 그 단계 내 평균 시간이 반평균+30초보다 느리면 한 칸 내림(그린→앰버, 앰버→레드)
  *             (반에서 그 단계를 푼 학생이 5명 미만이면 같은 학년 평균과 비교)
  *   자기 학년보다 높은 학년의 단계(단계 코드 첫 숫자로 앎)를 푼 기록은 넣지 않음 (2026-12-20)
- *   단계 진단 신호: 최근에 푼 3개 단계 가운데 가장 나쁜 색 / ⚪ 단계 진단 기록 없음
- *     - 안 푼 단계는 색에 넣지 않고 「이번 학기 남은 단계」(그린이 아닌 이번 학기 단계)로 따로 적음
- *     - 「필수 레드 단계」: 앞 학기 단계 가운데 레드인 단계
+ *   단계 진단 신호 (2026-12-20 바꿈): 이 학년(1·2학기) 단계가 모두 그린이면 🟢
+ *     - 이 학년 단계를 모두 통과했다면 아래 학년·학기를 이해한 것으로 봄 → 아래 학년 단계는 신호에 넣지 않음
+ *     - 🔴 이 학년 단계 가운데 레드가 있음 / 🟠 그 밖 / ⚪ 단계 진단 기록 없음
+ *     - 「이 학년 남은 단계」: 그린이 아닌 이 학년 단계, 「이 학년 레드 단계」: 레드인 이 학년 단계
  *   100칸 신호: 덧셈(9단계)·뺄셈(12단계)은 2학년 1학기, 곱셈(3단계)·나눗셈(6단계)은 3학년 1학기 도달
  *               100칸 단계를 정답률(100칸기준 탭, 기본 95%) 이상, 시간 반평균+30초 안에 풀면 통과
  *   구구단 신호: 2학년 2학기 도달. 단마다 최근 9문항이 모두 정답이면 그 단 통과, 2~9단 모두 통과면 🟢
@@ -34,7 +35,7 @@
 
 var SHEET_BOARD = '전교현황';
 var SHEET_BOARD_DB = '전교현황_단계';
-var HEADERS_BOARD = ['학년', '반', '번호', '이름', '단계 진단', '100칸', '구구단', '필수 레드 단계', '이번 학기 남은 단계', '미진단 영역',
+var HEADERS_BOARD = ['학년', '반', '번호', '이름', '단계 진단', '100칸', '구구단', '이 학년 레드 단계', '이 학년 남은 단계', '미진단 영역',
   '마지막 학습일', '상세'];
 var HEADERS_BOARD_DB = ['학년', '반', '번호', '이름', '영역', '단계', '구분', '판정', '80점 이상 횟수', '최근 5회 평균',
   '내 평균 시간(초)', '반 평균 시간(초)', '시도', '마지막 학습일'];
@@ -205,7 +206,7 @@ function getSchoolBoard(auth, opts) {
       try { d = JSON.parse(r[at('상세')] || 'null'); } catch (e) { d = null; }
       students.push({ g: String(r[at('학년')]), c: String(r[at('반')]), n: String(r[at('번호')]), name: String(r[at('이름')]),
         diag: r[at('단계 진단')], h100: r[at('100칸')], gugu: r[at('구구단')],
-        gap: String(r[at('필수 레드 단계')] || ''), todo: String(r[at('이번 학기 남은 단계')] || ''),
+        gap: String(r[at('이 학년 레드 단계')] || ''), todo: String(r[at('이 학년 남은 단계')] || ''),
         none: String(r[at('미진단 영역')] || ''), last: String(r[at('마지막 학습일')] || ''), d: d });
     }
     var cfg = getConfig();
@@ -362,7 +363,9 @@ function boardBuild_(o) {
         var mine = diag[k] || {};
         function base(x) { return [G, C, N, name].concat(x); }
 
-        // 4-1) 단계 진단 — 푼 단계마다 색을 정하고, 최근에 푼 3개 단계 가운데 가장 나쁜 색이 학생 신호
+        // 4-1) 단계 진단 (2026-12-20 바꿈) — 이 학년(1·2학기)의 모든 단계가 그린이어야 학생 신호 그린
+        //   이 학년 단계를 모두 통과했다면 아래 학년·학기 내용을 이해한 것으로 봄 → 아래 학년 단계는 신호에 넣지 않고 상세에만 보임
+        //   🔴 이 학년 단계 가운데 레드가 있음 / 🟠 그 밖(그린이 아닌 단계·안 푼 단계가 남음) / ⚪ 단계 진단 기록 없음
         var info = {}, solved = [];
         Object.keys(mine).forEach(function (op) {
           Object.keys(mine[op]).forEach(function (no) {
@@ -371,38 +374,46 @@ function boardBuild_(o) {
           });
         });
         solved.sort(function (a, b) { return b.z.t - a.z.t; });
-        var recent3 = solved.slice(0, 3);
-        var diagLamp = !recent3.length ? BOARD_GRAY : recent3.reduce(function (w, s) { return RANK[s.z.color] > RANK[w] ? s.z.color : w; }, BOARD_GREEN);
+        var recent3 = solved.slice(0, 3);   // 상세 화면의 ★ 표시용
 
+        var Gn = parseInt(G, 10) || 0;
         var byArea = {}, reqd = {}, gaps = [], todo = [], noRec = [], areas = [];
+        var gradeAll = 0, gradeGreen = 0, gradeRed = false;
         BOARD_REQ.forEach(function (q) {
-          var rs = q[1] * 10 + q[2]; if (rs > GS) return;
-          var kind = rs < GS ? '필수' : '이번 학기';
+          if (q[1] > Gn) return;
+          var kind = q[1] < Gn ? '아래 학년' : q[2] === SEM ? '이번 학기' : '이번 학년';
           var A = byArea[q[0]] = byArea[q[0]] || { stages: [] };
           for (var s = q[3]; s <= q[4]; s++) { A.stages.push({ no: s, kind: kind }); reqd[q[0] + '|' + s] = kind; }
         });
-        // 정해진 단계가 아니어도 푼 단계(다른 학년 영역 등)는 상세에 보임
+        // 정해진 단계가 아니어도 푼 단계(아래 학년 다른 영역 등)는 상세에 보임
         solved.forEach(function (s) {
           if (reqd[s.op + '|' + s.no]) return;
           (byArea[s.op] = byArea[s.op] || { stages: [] }).stages.push({ no: s.no, kind: '그 밖' });
         });
+        var KIND_NO = { '아래 학년': 0, '이번 학년': 1, '이번 학기': 2, '그 밖': 3 };
         Object.keys(byArea).forEach(function (an) {
           var A = byArea[an], touched = !!mine[an];
           A.stages.sort(function (a, b) { return a.no - b.no; });
-          if (!touched && A.stages.some(function (x) { return x.kind === '필수'; })) noRec.push(an);
+          if (!touched && A.stages.some(function (x) { return x.kind === '아래 학년'; })) noRec.push(an);
           var out = { area: an, s: [] };
           A.stages.forEach(function (x) {
             var z = info[an + '|' + x.no], state = z ? z.color : '미응시';
-            if (z && x.kind === '필수' && z.color === BOARD_RED) gaps.push([an, x.no]);
-            if (x.kind === '이번 학기' && (!z || z.color !== BOARD_GREEN)) todo.push([an, x.no]);
+            if (x.kind === '이번 학년' || x.kind === '이번 학기') {
+              gradeAll++;
+              if (state === BOARD_GREEN) gradeGreen++;
+              else todo.push([an, x.no]);
+              if (state === BOARD_RED) { gradeRed = true; gaps.push([an, x.no]); }
+            }
             var isRecent = recent3.some(function (s) { return s.op === an && s.no === x.no; });
-            out.s.push([x.no, x.kind === '필수' ? 0 : x.kind === '이번 학기' ? 1 : 2, state,
+            out.s.push([x.no, KIND_NO[x.kind], state,
               z ? z.n80 : 0, z ? z.ravg : null, z ? z.my : null, z ? z.avg : null, z ? z.tries : 0, isRecent ? 1 : 0]);
             db.push(base([an, x.no, x.kind, state, z ? z.n80 : '', z ? z.ravg : '', z ? z.my || '' : '', z ? z.avg || '' : '',
               z ? z.tries : 0, z ? z.day : '']));
           });
           areas.push(out);
         });
+        var diagLamp = !gradeAll ? BOARD_NA : !solved.length ? BOARD_GRAY
+          : gradeGreen === gradeAll ? BOARD_GREEN : gradeRed ? BOARD_RED : BOARD_AMBER;
 
         // 4-2) 100칸
         var hs = h100[k] || {}, hOut = [], hApplicable = false, hFail = false, hAmber = false, hAny = Object.keys(hs).length > 0;
