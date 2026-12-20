@@ -53,15 +53,17 @@
 
   .ar { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px dashed var(--line); }
   .ar .an { width: 118px; flex: none; font-weight: 700; font-size: 14px; padding-top: 4px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 11px 6px; padding-bottom: 5px; }
   .cp { min-width: 34px; text-align: center; padding: 4px 7px; border-radius: 7px; font-size: 14px; cursor: pointer; border: 1px solid transparent; }
   .cp.그린 { background: var(--green); color: #fff; }
   .cp.앰버 { background: var(--amber); color: #1a1205; }
   .cp.레드 { background: var(--red); color: #fff; }
   .cp.미응시 { background: #fff; color: #667085; border-color: #c5ccd8; }
-  .cp.now { outline: 3px solid #1d4ed8; outline-offset: 2px; }   /* 이번 학기: 굵은 파란 실선 */
-  .cp.yr { outline: 2px dashed #c026d3; outline-offset: 2px; }   /* 이번 학년 다른 학기: 자주색 점선 */
-  .cp.sel { box-shadow: 0 0 0 4px #fde047; }
+  /* 단계 아래 굵은 밑줄: 이번 학기 = 파랑, 이번 학년 다른 학기 = 자주 (2026-12-20) */
+  .cp.now { box-shadow: 0 5px 0 #1d4ed8; }
+  .cp.yr { box-shadow: 0 5px 0 #db2777; }
+  .cp.gapL { margin-left: 16px; }   /* 분수 ↔ 소수가 바뀌는 단계 앞 여백 */
+  .cp.sel { outline: 3px solid #facc15; outline-offset: 1px; }
   .cp small { font-size: 11px; opacity: .85; }
   .why { margin-top: 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
   .key { font-size: 12px; color: var(--sub); display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; align-items: center; }
@@ -87,6 +89,9 @@
 </main>
 
 <script type="module">
+// 분수와 소수가 바뀌는 단계 앞에 여백 (3학년: 1~6 분수 | 7~9 소수 | 10~16 분수, 4학년: 1~7 분수 | 8~15 소수)
+const GAP_BEFORE = { '3학년 분수·소수': [7, 10], '4학년 분수·소수': [8] };
+const gapCls = (area, no) => ((GAP_BEFORE[area] || []).includes(Number(no)) ? 'gapL' : '');
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function msg(html) { $('msg').innerHTML = html; $('msg').classList.remove('hidden'); $('view').classList.add('hidden'); }
@@ -184,7 +189,7 @@ function draw(res) {
   // 단계 지도
   const chipsOf = (list, area) => list.map((x) => {
     const b = x[1] === 2 ? 'now' : x[1] === 1 ? 'yr' : '';
-    return `<span class="cp ${esc(x[2])} ${b}" data-a="${esc(area)}" data-no="${x[0]}">${x[0]}${x[7] ? ` <small>${x[3]}/${R.times}</small>` : ''}</span>`;
+    return `<span class="cp ${esc(x[2])} ${b} ${gapCls(area, x[0])}" data-a="${esc(area)}" data-no="${x[0]}">${x[0]}${x[7] ? ` <small>${x[3]}/${R.times}</small>` : ''}</span>`;
   }).join('');
   const now = areas.map((a) => ({ area: a.area, s: a.s.filter((x) => x[1] === 1 || x[1] === 2) })).filter((a) => a.s.length);
   const low = areas.map((a) => ({ area: a.area, s: a.s.filter((x) => x[1] === 0 || x[1] === 3) })).filter((a) => a.s.length);
@@ -192,7 +197,7 @@ function draw(res) {
     + now.map((a) => `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${chipsOf(a.s, a.area)}</div></div>`).join('')
     + `<div id="why" class="why hidden"></div>
       <div class="key"><span class="cp 그린">초록</span><span class="cp 앰버">주황</span><span class="cp 레드">빨강</span><span class="cp 미응시">안 풂</span>
-        <span class="cp 미응시 now">굵은 파란 실선 = 이번 학기</span><span class="cp 미응시 yr">자주색 점선 = 이번 학년 다른 학기</span>
+        <span class="cp 미응시 now">파란 밑줄 = 이번 학기</span><span class="cp 미응시 yr">자주 밑줄 = 이번 학년 다른 학기</span>
         <span>「2/${R.times}」 = ${R.reach}점 이상 받은 횟수</span></div>`
     + (low.length ? `<details style="margin-top:12px"><summary>아래 학년 단계 (참고용 — 신호등에는 들어가지 않아요)</summary>`
       + low.map((a) => `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${chipsOf(a.s, a.area)}</div></div>`).join('') + '</details>' : '')
