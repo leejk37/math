@@ -349,7 +349,10 @@ function boardBuild_(o) {
   // 4) 학생마다 판정
   var rows = [], db = [], roster = o.roster || {};
   Object.keys(roster).sort(boardNum_).forEach(function (G) {
-    Object.keys(roster[G]).sort(function (a, b) { return a.localeCompare(b, 'ko'); }).forEach(function (C) {
+    Object.keys(roster[G]).sort(function (a, b) {   // 반 순서: 해반 → 달반 → 그 밖
+      var x = ['해반', '달반'].indexOf(a), y = ['해반', '달반'].indexOf(b);
+      return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || a.localeCompare(b, 'ko');
+    }).forEach(function (C) {
       Object.keys(roster[G][C]).filter(function (n) { return n !== '0'; }).sort(boardNum_).forEach(function (N) {
         var name = roster[G][C][N], k = boardKey_(G, C, N), GS = (parseInt(G, 10) || 0) * 10 + SEM;
         var mine = diag[k] || {};

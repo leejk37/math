@@ -212,6 +212,12 @@ async function load(refresh) {
 }
 
 /* ---------- 전광판 ---------- */
+// 반 순서: 해반 → 달반 → 그 밖(가나다순)
+const CLS_FIRST = ['해반', '달반'];
+const clsOrder = (a, b) => {
+  const x = CLS_FIRST.indexOf(a), y = CLS_FIRST.indexOf(b);
+  return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || a.localeCompare(b, 'ko');
+};
 const lampOf = (s, v) => {
   if (v !== 'all') return s[v] || '기록없음';
   // 종합: 세 신호 가운데 가장 나쁜 색 (기록없음·해당없음은 빼고 셈)
@@ -240,7 +246,7 @@ function draw() {
   Object.keys(by).sort((a, b) => a - b).forEach((g) => {
     const all = Object.values(by[g]).flat(), c = count(all);
     sum += `<span><b>${esc(g)}학년</b> ${all.length}명 · 🟢 ${c.그린} 🟠 ${c.앰버} 🔴 ${c.레드}</span>`;
-    Object.keys(by[g]).sort((a, b) => a.localeCompare(b, 'ko')).forEach((cls) => {
+    Object.keys(by[g]).sort(clsOrder).forEach((cls) => {
       const list = by[g][cls], cc = count(list);
       const cols = g === '1' ? 1 : 2, rows = Math.ceil(list.length / cols);
       html += `<div class="cls g${esc(g)} ${cols === 1 ? 'one' : ''}"><div class="ch"><span>${esc(g)}-${esc(cls)}</span>
