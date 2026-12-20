@@ -90,9 +90,10 @@ function generate() {
   hints.push('대분수를 가분수로 바꾸어 분자끼리 빼고, 결과를 대분수로 나타내요.');
 
   // 5번: 문장제
-  const p5 = mm();
+  // (2026-12-20) 답 앞에 가분수 칸(□/□)을 둠 → 결과가 가분수(분모보다 큰 수)가 되게
+  const p5 = mm(p => res(p) > p.d);
   cards.push(M.card(4, `<div class="word">밀가루가 ${G.t(p5.w1, p5.a, p5.d)} kg 있었습니다. 빵을 만드는 데 ${G.t(p5.w2, p5.b, p5.d)} kg을 사용했습니다. 남은 밀가루는 몇 kg인가요?</div>` +
-    `<div class="eq">${G.ans(res(p5), p5.d)} <span class="unit">kg</span></div>`, true));
+    `<div class="eq">${F.ff(res(p5), p5.d)}${G.EQ}${G.ans(res(p5), p5.d)} <span class="unit">kg</span></div>`, true));
   hints.push('"남은 양"은 처음 양에서 사용한 양을 빼요. 가분수로 바꾸어 계산해 봐요.');
   M.render(cards, hints);
 }
