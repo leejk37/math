@@ -200,6 +200,9 @@
         .quiz-card .quiz-number > .help-bar { margin: 0 !important; }
         .quiz-card { grid-template-columns: 136px 1fr auto; }
         .quiz-card .quiz-number > .help-bar { flex: 0 0 auto; }
+        /* (2026-12-20) 숫자 크기 줄임: 식 26px → 21px, 입력칸 글자 22px → 19px */
+        .whole-num, .frac-num, .frac-den, .op { font-size: 21px; }
+        .ans-box { width: 28px; height: 26px; font-size: 19px; }
 
         /* ★ 방법 선택 토글 버튼: 우측 여백이 불필요하게 넓어지지 않도록 너비와 패딩 균등 조정 */
         .method-selector {
