@@ -270,6 +270,8 @@
   .wcol-none { font-size: 13px; color: var(--sub); padding: 8px 0; }
   /* 분수·소수 풀이 (2026-12-17): 대분수(자연수+분수)는 한 덩어리로 묶어 줄이 바뀌어도 쪼개지지 않게, 카드는 넓게 */
   .wki .mx { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
+  /* 식 한 줄 안에서 「=」와 「=」 사이는 한 덩어리 — 줄이 바뀌면 「=」 앞에서만 (2026-12-20) */
+  .wki .seg { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
   .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .wkgrid.frac .wki { font-size: 15px; }
   .wkgrid.frac .wki .ln + .ln { margin-top: 4px; }
@@ -1114,20 +1116,26 @@ function normSnap(g) {
 // 한 줄의 칸들을 그리되, 자연수(숫자 글자나 입력칸) 바로 뒤에 분수가 오면 대분수로 보고 한 덩어리(.mx)로 묶음 (2026-12-17)
 //   글자 칸이 '− 1'처럼 앞에 기호가 붙어 있으면 끝의 숫자만 떼어 묶음
 function mixHtml(l, tok) {
-  const out = [];
+  // (2026-12-20) 식이 길어 줄이 바뀔 때는 「=」 앞에서만 바뀌게: 「=」부터 다음 「=」 앞까지를 한 덩어리(.seg)로 묶음
+  //   그전에는 「4 −」와 「2/5」처럼 자연수와 분수 사이에서 줄이 바뀌기도 했음
+  const segs = [[]];
+  const put = (html, raw) => {
+    if (raw && !raw[1] && /^=/.test(String(raw[0]).trim()) && segs[segs.length - 1].length) segs.push([]);
+    segs[segs.length - 1].push(html);
+  };
   for (let i = 0; i < l.length; i++) {
     const t = l[i], nx = l[i + 1];
     if (nx && (nx[1] & 256) && !(t[1] & 256)) {
-      if (t[1] & 4) { out.push(`<span class="mx">${tok(t)}${tok(nx)}</span>`); i++; continue; }
+      if (t[1] & 4) { put(`<span class="mx">${tok(t)}${tok(nx)}</span>`); i++; continue; }
       const m = !t[1] && String(t[0]).match(/^(.*?)(\d+)$/);
       if (m) {
-        if (m[1].trim()) out.push(tok([m[1].trim()]));
-        out.push(`<span class="mx">${tok([m[2]])}${tok(nx)}</span>`); i++; continue;
+        if (m[1].trim()) put(tok([m[1].trim()]), [m[1].trim()]);
+        put(`<span class="mx">${tok([m[2]])}${tok(nx)}</span>`); i++; continue;
       }
     }
-    out.push(tok(t));
+    put(tok(t), t);
   }
-  return out.join('');
+  return segs.map((g) => `<span class="seg">${g.join('')}</span>`).join('');
 }
 // 분수 그림(mathwork.js가 보낸 작은 svg 글자) → 화면용 svg (2026-12-18)
 //   학생 브라우저에서 온 글자라 그대로 넣지 않고, 정해진 도형·속성만 골라 새로 만들어 넣음(스크립트·링크 차단)

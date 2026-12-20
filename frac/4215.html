@@ -25,15 +25,15 @@
             flex-direction: column;
             align-items: center;
             min-height: 100vh; /* height: 100vh에서 변경하여 스크롤 가능하게 함 */
-            padding: 15px 20px; 
+            padding: 8px 20px; 
             overflow-y: auto; /* ★ 스마트폰 크롬 등에서 위아래 세로 스크롤이 가능하도록 변경 */
         }
 
         .header-text {
-            font-size: 24px;
+            font-size: 20px;
             font-weight: bold;
             color: #1e293b;
-            margin-bottom: 8px; 
+            margin-bottom: 4px; 
         }
 
         /* 일괄 선택 컨테이너 */
@@ -45,7 +45,7 @@
             display: flex;
             align-items: center;
             gap: 14px;
-            margin-bottom: 12px; 
+            margin-bottom: 6px; 
             box-shadow: 0 2px 4px rgba(0,0,0,0.02);
         }
         .global-title {
@@ -72,10 +72,10 @@
             display: flex;
             flex-direction: column;
             align-items: center; 
-            gap: 8px; 
+            gap: 6px; 
             width: 100%;
             max-width: 900px; 
-            margin-bottom: 12px;
+            margin-bottom: 8px;
             /* 세로 스크롤은 body가 담당하므로 여기선 가로 밀림만 유연하게 처리 */
         }
 
@@ -84,7 +84,7 @@
             background-color: #ffffff;
             border: 1px solid #cbd5e1;
             border-radius: 10px;
-            padding: 10px 16px; 
+            padding: 4px 16px; 
             box-shadow: 0 3px 6px rgba(0, 0, 0, 0.04);
             display: grid;
             grid-template-columns: 110px 1fr auto; /* ★ 방법 선택 영역(auto)이 필요한 만큼만 차지하도록 설정 */
@@ -170,11 +170,11 @@
 
         /* 정답 입력 상자 */
         .ans-box {
-            width: 34px; 
-            height: 36px;
+            width: 32px; 
+            height: 30px;
             border: 1px solid #94a3b8; 
             border-radius: 4px; 
-            font-size: 24px; 
+            font-size: 22px; 
             font-weight: normal; 
             text-align: center;
             outline: none;
@@ -226,7 +226,7 @@
             display: flex;
             gap: 12px;
             margin-top: 5px;
-            margin-bottom: 20px; /* 아래쪽 스크롤 시 여유 여백 추가 */
+            margin-bottom: 8px; /* 아래쪽 스크롤 시 여유 여백 추가 */
         }
         .action-btn {
             color: white;
@@ -298,7 +298,7 @@
     function renderInputMixedFrac(wAns, nAns, dStatic) {
         return `
             <div class="mixed-frac">
-                <input type="text" class="ans-box" data-ans="${wAns}" data-focus-order="4" maxlength="3">
+                <input type="text" class="ans-box whole-in" data-ans="${wAns}" data-focus-order="4" maxlength="3">
                 <div class="frac-part">
                     <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="5" maxlength="3">
                     <div class="frac-line"></div>
@@ -310,7 +310,7 @@
     function renderInputMixedFracFull(wAns, nAns, dAns) {
         return `
             <div class="mixed-frac">
-                <input type="text" class="ans-box" data-ans="${wAns}" data-focus-order="1" maxlength="3">
+                <input type="text" class="ans-box whole-in" data-ans="${wAns}" data-focus-order="1" maxlength="3">
                 <div class="frac-part">
                     <input type="text" class="ans-box" data-ans="${nAns}" data-focus-order="3" maxlength="3">
                     <div class="frac-line"></div>
@@ -549,7 +549,9 @@
                 const sorted = getSortedVisibleInputs();
                 const currentIndex = sorted.indexOf(this);
 
-                if (false) {   // (2026-12-17) 정답 자릿수를 드러내지 않도록 저절로 넘어가지 않음 — Enter·→로 다음 칸
+                // (2026-12-17) 정답 자릿수를 드러내지 않도록 저절로 넘어가지 않음 — Enter·→로 다음 칸
+                // (2026-12-20) 단, 대분수의 자연수 칸은 이 단계에서 늘 한 자리라 한 자리를 쓰면 바로 다음 칸(분모 또는 분자)으로
+                if (this.classList.contains('whole-in') && this.value.length >= 1) {
                     if (currentIndex > -1 && currentIndex < sorted.length - 1) {
                         sorted[currentIndex + 1].focus();
                     } else if (currentIndex === sorted.length - 1) {
@@ -630,6 +632,8 @@
 </script>
 <script>
 // 진단시스템 연결 (frac-kit.js)
+// (2026-12-20) 진단 모드로 열리면 첫 화면 위쪽(제목·학생 정보 줄)을 감춰 문제 5개가 한 화면에 들어오게 함
+if (FracKit.isDiagnostic && FracKit.embedded) try { window.parent.postMessage({ type: 'frac-play' }, location.origin); } catch (e) {}
 FracKit.init({ check: '#check-btn', newBtn: '.reset-btn', grade: () => FracKit.gradeCards('.quiz-card', 'data-ans', true), methods: () => FracKit.cardMethods('.quiz-card') });
 </script>
 </body>
