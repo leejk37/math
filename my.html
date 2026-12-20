@@ -59,9 +59,9 @@
   .cp.앰버 { background: var(--amber); color: #1a1205; }
   .cp.레드 { background: var(--red); color: #fff; }
   .cp.미응시 { background: #fff; color: #667085; border-color: #c5ccd8; }
-  /* 단계 아래 굵은 밑줄: 이번 학기 = 파랑, 이번 학년 다른 학기 = 자주 (2026-12-20) */
+  /* 단계 아래 굵은 밑줄: 이번 학기 = 파랑, 이번 학년 다른 학기 = 검정 (2026-12-20) */
   .cp.now { box-shadow: 0 5px 0 #1d4ed8; }
-  .cp.yr { box-shadow: 0 5px 0 #db2777; }
+  .cp.yr { box-shadow: 0 5px 0 #1f2937; }   /* 검정: 빨강·주황·초록·파랑 어느 칸과도 겹쳐 보이지 않게 */
   /* 학년·학기가 바뀌는 곳, 분수 ↔ 소수가 바뀌는 곳: 단계 사이 여백의 2배 + 세로줄 */
   .dv { flex: none; align-self: stretch; width: 2px; background: #94a3b8; margin: 0 4px; border-radius: 1px; }
   .cp.sel { outline: 3px solid #facc15; outline-offset: 1px; }
@@ -229,7 +229,7 @@ function draw(res) {
     + all.map((a) => `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${chipsOf(a.s, a.area)}</div></div>`).join('')
     + `<div id="why" class="why hidden"></div>
       <div class="key"><span class="cp 그린">초록</span><span class="cp 앰버">주황</span><span class="cp 레드">빨강</span><span class="cp 미응시">안 풂</span>
-        <span class="cp 미응시 now">파란 밑줄 = 이번 학기</span><span class="cp 미응시 yr">자주 밑줄 = 이번 학년 다른 학기</span>
+        <span class="cp 미응시 now">파란 밑줄 = 이번 학기</span><span class="cp 미응시 yr">검정 밑줄 = 이번 학년 다른 학기</span>
         <span>밑줄 없음 = 아래 학년(신호등에는 들어가지 않아요) · 「2/${R.times}」 = ${R.reach}점 이상 받은 횟수 · 🐢 = 시간이 많이 느림 · ★ = 최근에 푼 단계</span></div>`
     + '</div>';
 
