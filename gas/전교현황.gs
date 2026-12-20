@@ -191,8 +191,10 @@ function getSchoolBoard(auth, opts) {
       catch (e) { /* 트리거를 못 만들어도 화면은 보여 줌 */ }
     }
     var stale = !meta || Date.now() - (meta.ms || 0) > 5 * 60 * 1000;
+    var recomputed = false;
     if (!sh || sh.getLastRow() < 2 || (opts.refresh && scope.all && stale)) {
       전교현황계산();
+      recomputed = true;
       meta = JSON.parse(props.getProperty(BOARD_PROP_AT) || 'null');
       sh = SpreadsheetApp.getActive().getSheetByName(SHEET_BOARD);
     }
@@ -210,7 +212,10 @@ function getSchoolBoard(auth, opts) {
         none: String(r[at('미진단 영역')] || ''), last: String(r[at('마지막 학습일')] || ''), d: d });
     }
     var cfg = getConfig();
-    return { status: 'success', email: email, all: scope.all, meta: meta, students: students,
+    // refresh: 'done'(방금 다시 계산) · 'recent'(마지막 계산 5분 안이라 건너뜀, waitSec 뒤 가능) · ''(새로 고침 요청 아님)
+    var refresh = !opts.refresh ? '' : recomputed ? 'done' : 'recent';
+    var waitSec = refresh === 'recent' && meta ? Math.max(0, Math.round((meta.ms + 5 * 60 * 1000 - Date.now()) / 1000)) : 0;
+    return { status: 'success', email: email, all: scope.all, meta: meta, students: students, refresh: refresh, waitSec: waitSec,
       rules: { reach: Number(cfg['현황판_통과점수']) || Number(cfg['보고서_도달기준']) || 80,
         times: Number(cfg['현황판_이해횟수']) || 3, amber: Number(cfg['현황판_앰버점수']) || 60,
         margin: cfg['현황판_유창성여유'] === '' || cfg['현황판_유창성여유'] == null ? 30 : Number(cfg['현황판_유창성여유']) || 0, h100: String(cfg['현황판_100칸기준'] || '반평균+30'),

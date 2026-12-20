@@ -194,22 +194,47 @@ async function boot() {
 async function load(refresh) {
   if (!data) msg('전교 현황을 불러오는 중입니다… (처음 한 번은 계산하느라 1분쯤 걸릴 수 있어요)');
   $('refresh').disabled = true;
+  // [지금 계산]을 누르면 끝날 때까지 단추와 옆 글자로 알려 줌 (전교 기록을 다시 읽어 30초~1분쯤 걸림)
+  let tick = null;
+  if (refresh) {
+    const t0 = Date.now();
+    const show = () => {
+      const sec = Math.round((Date.now() - t0) / 1000);
+      $('refresh').textContent = `⏳ 계산 중… ${sec}초`;
+      $('meta').innerHTML = '<b style="color:#fbbf24">전교 기록을 다시 계산하고 있습니다. 30초~1분쯤 걸려요. 창을 닫지 말고 기다려 주세요.</b>';
+    };
+    show(); tick = setInterval(show, 1000);
+  }
+  const doneBtn = () => { if (tick) clearInterval(tick); $('refresh').textContent = '🔄 지금 계산'; $('refresh').disabled = false; };
   try {
     const u = auth.currentUser;
     const res = await window.callApi('getSchoolBoard', [{ idToken: await u.getIdToken() }, { refresh: !!refresh }]);
     if (res && res.status === 'error') throw new Error(res.message);
     data = res;
-  } catch (e) { msg('<b>' + esc(e.message) + '</b>'); $('refresh').disabled = false; return; }
-  $('refresh').disabled = false;
+  } catch (e) {
+    doneBtn();
+    if (data) { $('meta').innerHTML = '<b style="color:#f87171">계산하지 못했습니다: ' + esc(e.message) + '</b>'; return; }
+    msg('<b>' + esc(e.message) + '</b>'); return;
+  }
+  doneBtn();
   $('msg').classList.add('hidden');
   $('ctl').classList.remove('hidden'); $('legend').classList.remove('hidden');
   $('refresh').classList.toggle('hidden', !data.all);
   const m = data.meta || {};
   $('meta').textContent = (m.at ? '계산: ' + m.at : '') + (m.sem ? ` · ${m.sem}학기 기준` : '') + ' · 1시간마다 저절로 새로 계산';
+  if (data.refresh === 'done') flash(`✅ 계산을 마쳤습니다 (${m.at || ''}${m.sec ? ', ' + m.sec + '초 걸림' : ''})`, '#4ade80');
+  else if (data.refresh === 'recent') flash(`ℹ️ 방금(5분 안) 계산한 결과입니다. ${Math.ceil((data.waitSec || 0) / 60)}분쯤 뒤에 다시 누를 수 있어요`, '#93c5fd');
   const grades = [...new Set(data.students.map((s) => s.g))].sort((a, b) => a - b);
   $('gradeSel').innerHTML = '<option value="">전 학년</option>' + grades.map((g) => `<option value="${esc(g)}">${esc(g)}학년</option>`).join('');
   $('gradeSel').value = grades.includes(store.get('grade', '')) ? store.get('grade', '') : '';
   draw();
+}
+
+/* 계산 결과 알림: 10초 동안 계산 시각 앞에 보임 */
+function flash(text, color) {
+  const keep = $('meta').textContent;
+  $('meta').innerHTML = `<b style="color:${color}">${esc(text)}</b> · ${esc(keep)}`;
+  setTimeout(() => { if ($('meta').innerHTML.includes(esc(text))) $('meta').textContent = keep; }, 10000);
 }
 
 /* ---------- 전광판 ---------- */
