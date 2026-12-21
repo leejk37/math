@@ -116,10 +116,11 @@
   <h1>🚦 전교 연산 현황판<a href="./">← 진단시스템</a></h1>
   <div class="ctl hidden" id="ctl">
     <span class="seg" id="view">
-      <button data-v="all" class="on" title="단계 진단 · 100칸 · 구구단 가운데 가장 나쁜 색 하나">종합</button>
+      <button data-v="all" class="on" title="지금은 단계 진단만 반영 (100칸·구구단은 아직 빼 둠)">종합</button>
       <button data-v="diag">단계 진단</button>
+      <!-- 2026-12-21: 100칸·구구단은 아직 신호등에 넣지 않음 (다시 넣을 때 아래 두 줄과 LAMPS를 되살림)
       <button data-v="h100">100칸</button>
-      <button data-v="gugu">구구단</button>
+      <button data-v="gugu">구구단</button> -->
     </span>
     <select id="gradeSel"><option value="">전 학년</option></select>
     <select id="only">
@@ -139,7 +140,7 @@
   </div>
 </header>
 <div class="legend hidden" id="legend">
-  <span>이름 옆 신호 하나 = <b id="lgView">종합</b><span id="lgAll">(단계 진단·100칸·구구단 가운데 가장 나쁜 색)</span></span>
+  <span>이름 옆 신호 하나 = <b id="lgView">종합</b><span id="lgAll">(지금은 단계 진단만 반영 — 100칸·구구단은 아직 빼 둠)</span></span>
   <span>단계 진단: <span class="dl" style="background:var(--green)"></span> <b>그린</b> 이 학년(1·2학기) 모든 단계 통과
     (단계 통과 = 80점 이상 3번 + 시간 반평균 수준)</span>
   <span><span class="dl" style="background:var(--amber)"></span> <b>앰버</b> 아직 통과 못 한 이 학년 단계가 남음</span>
@@ -200,7 +201,9 @@ function msg(html) { $('msg').innerHTML = html; $('msg').classList.remove('hidde
 
 let auth = null, am = null, data = null;
 let view = store.get('view', 'all');
-const LAMPS = ['diag', 'h100', 'gugu'];
+if (view === 'h100' || view === 'gugu') view = 'all';   // 빼 둔 신호를 기억하고 있으면 종합으로
+// 2026-12-21: 100칸·구구단은 아직 신호등에 넣지 않음. 다시 넣으려면 ['diag', 'h100', 'gugu']
+const LAMPS = ['diag'];
 const LAMP_NAME = { diag: '단계 진단', h100: '100칸', gugu: '구구단' };
 
 /* ---------- 로그인 (진단분석보고서와 같은 방식) ---------- */
