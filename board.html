@@ -74,7 +74,7 @@
   .lamp.해당없음 { background: transparent; border: 1.5px dashed #2a3654; }
   /* 100칸 작은 불 4개(덧셈·뺄셈·곱셈·나눗셈) — H100_DOTS에 적은 학급만 (2026-12-23) */
   .cls.h4 { width: 292px; }
-  .h4d { display: flex; gap: 2px; flex: none; }
+  .h4d { display: flex; gap: 2px; flex: none; margin-left: 3px; }
   .h4d i { width: 5px; height: 5px; border-radius: 50%; background: #2a3654; }
   .h4d i.on { background: var(--green); box-shadow: 0 0 3px var(--green); }
   .pl.dim { opacity: .18; }
@@ -338,7 +338,7 @@ function draw() {
         const tip = LAMPS.map((v) => `${LAMP_NAME[v]}: ${lampOf(s, v)}`).join(' · ');
         const lamps = `<span class="lamp ${esc(lampOf(s, view))}" title="${esc(tip)}"></span>`;
         html += `<div class="pl ${match(s) ? '' : 'dim'}" data-k="${esc(s.g + '|' + s.c + '|' + s.n)}">
-          <span class="no">${esc(s.n)}</span><span class="nm">${hide ? '' : esc(s.name)}</span><span class="td" title="이 학년 남은 단계(그린이 아닌 단계) 수">${/기록없음|해당없음/.test(lampOf(s, 'diag')) ? '' : (todoCount(s) || '')}</span>${h100Dots(s)}<span class="lamps">${lamps}</span></div>`;
+          <span class="no">${esc(s.n)}</span><span class="nm">${hide ? '' : esc(s.name)}</span><span class="td" title="이 학년 남은 단계(그린이 아닌 단계) 수">${/기록없음|해당없음/.test(lampOf(s, 'diag')) ? '' : (todoCount(s) || '')}</span><span class="lamps">${lamps}</span>${h100Dots(s)}</div>`;
       });
       html += '</div></div>';
     });
