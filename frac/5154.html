@@ -62,19 +62,19 @@ function generate() {
     M.line(...C3.map(([x, y]) => `<div class="qbox">${F.calc(F.fr(x.n, x.d) + F.OP['-'] + F.fr(y.n, y.d), F.sub(x, y))}</div>`)), true));
   hints.push('통분 → 분자끼리 빼기 → 약분할 수 있으면 약분해요.');
 
-  // 4번: 문장제
+  // 4번: 계산 (3번과 같은 유형 2문제, 3번과 다른 수) — 2026-12-22 예전 5번(고르기·비교)을 빼고 넣음, 문장제는 5번으로: 찍어서 맞히지 않고 정확히 계산하는지 진단
+  const key = l => ft(l[0]) + ft(l[1]);
+  const C4 = F.gen(() => [two(big), two(big)], l => new Set(C3.concat(l).map(key)).size === new Set(C3.map(key)).size + 2);
+  cards.push(M.card(3, `<div class="q-text">계산해 보세요.</div>` +
+    M.line(...C4.map(([x, y]) => `<div class="qbox">${F.calc(F.fr(x.n, x.d) + F.OP['-'] + F.fr(y.n, y.d), F.sub(x, y))}</div>`)), true));
+  hints.push('통분 → 분자끼리 빼기 → 약분할 수 있으면 약분해요.');
+
+  // 5번: 문장제
   const [x4, y4] = two(big);
-  cards.push(M.card(3, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
+  cards.push(M.card(4, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
     `<div class="word">케이크를 만드는 데 우유를 다연이는 ${ft(x4)} L, 시우는 ${ft(y4)} L 사용했습니다. 다연이는 시우보다 우유를 몇 L 더 많이 사용했나요?</div>` +
     `<div class="eq">${F.ans(F.sub(x4, y4))} L</div>`, true));
   hints.push('더 많이 사용한 양에서 적게 사용한 양을 빼요.');
-
-  // 5번: 바르게 계산한 것 고르기
-  const [x5, y5] = two((x, y) => big(x, y) && x.n > y.n && x.d > y.d), d5 = F.sub(x5, y5), L5 = L(x5, y5), raw5 = x5.n * L5 / x5.d - y5.n * L5 / y5.d;
-  const w5 = [`${ft(x5)} − ${ft(y5)} = ${x5.n - y5.n}/${x5.d - y5.d}`];
-  if (raw5 !== d5.n || L5 !== d5.d) w5.push(`${ft(x5)} − ${ft(y5)} = ${raw5}/${L5 + 1}`); else w5.push(`${ft(x5)} − ${ft(y5)} = ${raw5 + 1}/${L5}`);
-  cards.push(M.card(4, `<div class="q-text">바르게 계산한 것을 골라 보세요.</div>` + F.one(`${ft(x5)} − ${ft(y5)} = ${ft(d5)}`, w5), true));
-  hints.push('통분한 다음에는 분모는 그대로 두고 분자끼리만 빼요.');
   M.render(cards, hints);
 }
 document.addEventListener('DOMContentLoaded', generate);

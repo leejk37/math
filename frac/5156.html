@@ -63,23 +63,19 @@ function generate() {
     M.line(...C3.map(([[x, y], a, b]) => `<div class="qbox">${F.calc(F.mx(a, x.n, x.d) + F.OP['-'] + F.mx(b, y.n, y.d), F.sub(F.v(a, x.n, x.d), F.v(b, y.n, y.d)))}</div>`)), true));
   hints.push('통분 → 분수 부분끼리 뺄 수 없으면 1 받아내림 → 자연수끼리, 분수끼리 빼기');
 
-  // 4번: 문장제
+  // 4번: 계산 (3번과 같은 유형 2문제, 3번과 다른 수) — 2026-12-22 예전 5번(고르기·비교)을 빼고 넣음, 문장제는 5번으로: 찍어서 맞히지 않고 정확히 계산하는지 진단
+  const key = l => ft(l[0][0]) + ft(l[0][1]);
+  const C4 = F.gen(() => [[two(need), ...ws()], [two(need), ...ws()]], l => new Set(C3.concat(l).map(key)).size === new Set(C3.map(key)).size + 2);
+  cards.push(M.card(3, `<div class="q-text">계산해 보세요.</div>` +
+    M.line(...C4.map(([[x, y], a, b]) => `<div class="qbox">${F.calc(F.mx(a, x.n, x.d) + F.OP['-'] + F.mx(b, y.n, y.d), F.sub(F.v(a, x.n, x.d), F.v(b, y.n, y.d)))}</div>`)), true));
+  hints.push('통분 → 분수 부분끼리 뺄 수 없으면 1 받아내림 → 자연수끼리, 분수끼리 빼기');
+
+  // 5번: 문장제
   const [x4, y4] = two(need), [a4, b4] = ws();
-  cards.push(M.card(3, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
+  cards.push(M.card(4, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
     `<div class="word">유기견 간식을 만드는 데 고구마를 소윤이는 ${a4} ${ft(x4)} kg, 지후는 ${b4} ${ft(y4)} kg 사용했습니다. 소윤이는 지후보다 고구마를 몇 kg 더 사용했나요?</div>` +
     `<div class="eq">${F.ans(F.sub(F.v(a4, x4.n, x4.d), F.v(b4, y4.n, y4.d)))} kg</div>`, true));
   hints.push('더 많이 사용한 양에서 적게 사용한 양을 빼요. 분수 부분끼리 뺄 수 있는지 먼저 확인해요.');
-
-  // 5번: 바르게 계산한 것 고르기 (함정: 분수 부분을 거꾸로 뺌, 자연수를 줄이지 않음)
-  const [x5, y5] = two(need), [a5, b5] = ws(), L5 = L(x5, y5);
-  const fx = x5.n * L5 / x5.d, fy = y5.n * L5 / y5.d;
-  const show = (w, n, d) => { const s = F.simp(n, d); return (w ? w + ' ' : '') + (s.n ? s.n + '/' + s.d : ''); };
-  const right5 = F.mixedOf(F.sub(F.v(a5, x5.n, x5.d), F.v(b5, y5.n, y5.d)));
-  const pre = `${a5} ${ft(x5)} − ${b5} ${ft(y5)} = `;
-  const R5 = pre + show(right5.w, right5.n, right5.d).trim();
-  const wr = [pre + show(a5 - b5, fy - fx, L5).trim(), pre + show(a5 - b5, fx + L5 - fy, L5).trim()].filter(s => s !== R5);
-  cards.push(M.card(4, `<div class="q-text">바르게 계산한 것을 골라 보세요.</div>` + F.one(R5, wr), true));
-  hints.push('받아내림을 하면 자연수 부분이 1 작아져요. 분수 부분은 큰 쪽에서 작은 쪽을 빼는 것이 아니라, 앞의 수에서 뒤의 수를 빼요.');
   M.render(cards, hints);
 }
 document.addEventListener('DOMContentLoaded', generate);

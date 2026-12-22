@@ -64,21 +64,20 @@ function generate() {
     M.line(...C3.map(([x, y, a, b]) => `<div class="qbox">${F.calc(F.mx(a, x.n, x.d) + F.OP['-'] + F.mx(b, y.n, y.d), F.sub(F.v(a, x.n, x.d), F.v(b, y.n, y.d)))}</div>`)), true));
   hints.push('통분 → 자연수끼리, 분수끼리 빼기 → 약분할 수 있으면 약분해요. 자연수 부분이 0이면 진분수로 써요.');
 
-  // 4번: 문장제
+  // 4번: 계산 (3번과 같은 유형 2문제, 3번과 다른 수) — 2026-12-22 예전 5번(고르기·비교)을 빼고 넣음, 문장제는 5번으로: 찍어서 맞히지 않고 정확히 계산하는지 진단
+  const key = l => ft(l[0]) + ft(l[1]);
+  const w4 = R(1, 4);
+  const C4 = F.gen(() => [[...two(ok), w4, w4], [...two(ok), ...ws()]], l => new Set(C3.concat(l).map(key)).size === new Set(C3.map(key)).size + 2);
+  cards.push(M.card(3, `<div class="q-text">계산해 보세요.</div>` +
+    M.line(...C4.map(([x, y, a, b]) => `<div class="qbox">${F.calc(F.mx(a, x.n, x.d) + F.OP['-'] + F.mx(b, y.n, y.d), F.sub(F.v(a, x.n, x.d), F.v(b, y.n, y.d)))}</div>`)), true));
+  hints.push('통분 → 자연수끼리, 분수끼리 빼기 → 약분할 수 있으면 약분해요. 자연수 부분이 0이면 진분수로 써요.');
+
+  // 5번: 문장제
   const [x4, y4] = two(ok), [a4, b4] = ws();
-  cards.push(M.card(3, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
+  cards.push(M.card(4, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
     `<div class="word">유기견들을 산책시키며 지후는 ${a4} ${ft(x4)} km, 소윤이는 ${b4} ${ft(y4)} km를 걸었습니다. 지후는 소윤이보다 몇 km 더 걸었나요?</div>` +
     `<div class="eq">${F.ans(F.sub(F.v(a4, x4.n, x4.d), F.v(b4, y4.n, y4.d)))} km</div>`, true));
   hints.push('더 많이 걸은 거리에서 적게 걸은 거리를 빼요.');
-
-  // 5번: 바르게 계산한 것 고르기 (함정: 분모끼리도 뺌, 통분하지 않고 분자만 뺌)
-  const [x5, y5] = two((x, y) => ok(x, y) && x.n > y.n && x.d > y.d), [a5, b5] = ws();
-  const d5 = F.mixedOf(F.sub(F.v(a5, x5.n, x5.d), F.v(b5, y5.n, y5.d)));
-  const mt = (w, n, d) => (w ? w + ' ' : '') + n + '/' + d;
-  const pre = `${a5} ${ft(x5)} − ${b5} ${ft(y5)} = `, R5 = pre + (d5.n ? mt(d5.w, d5.n, d5.d) : String(d5.w));
-  const W5 = Array.from(new Set([pre + mt(a5 - b5, x5.n - y5.n, x5.d - y5.d), pre + mt(a5 - b5, x5.n - y5.n, x5.d)])).filter(t => t !== R5);
-  cards.push(M.card(4, `<div class="q-text">바르게 계산한 것을 골라 보세요.</div>` + F.one(R5, W5), true));
-  hints.push('통분한 다음 분수 부분을 빼요. 분모끼리 빼거나, 통분하지 않고 분자만 빼면 안 돼요.');
   M.render(cards, hints);
 }
 document.addEventListener('DOMContentLoaded', generate);

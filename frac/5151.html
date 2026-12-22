@@ -62,19 +62,19 @@ function generate() {
     M.line(...C3.map(([x, y]) => `<div class="qbox">${F.calc(F.fr(x.n, x.d) + F.OP['+'] + F.fr(y.n, y.d), F.add(x, y))}</div>`)), true));
   hints.push('통분 → 분자끼리 더하기 → 약분할 수 있으면 약분해요.');
 
-  // 4번: 문장제
+  // 4번: 계산 (3번과 같은 유형 2문제, 3번과 다른 수) — 2026-12-22 예전 5번(고르기·비교)을 빼고 넣음, 문장제는 5번으로: 찍어서 맞히지 않고 정확히 계산하는지 진단
+  const key = l => ft(l[0]) + ft(l[1]);
+  const C4 = F.gen(() => [two(less), two(less)], l => new Set(C3.concat(l).map(key)).size === new Set(C3.map(key)).size + 2);
+  cards.push(M.card(3, `<div class="q-text">계산해 보세요.</div>` +
+    M.line(...C4.map(([x, y]) => `<div class="qbox">${F.calc(F.fr(x.n, x.d) + F.OP['+'] + F.fr(y.n, y.d), F.add(x, y))}</div>`)), true));
+  hints.push('통분 → 분자끼리 더하기 → 약분할 수 있으면 약분해요.');
+
+  // 5번: 문장제
   const [x4, y4] = two(less);
-  cards.push(M.card(3, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
+  cards.push(M.card(4, `<div class="q-text">문제를 읽고 답을 구해 보세요.</div>` +
     `<div class="word">유기견 보호 센터 입구에서 운동장까지는 ${ft(x4)} km이고, 운동장에서 상담소까지는 ${ft(y4)} km입니다. 입구에서 운동장을 지나 상담소까지는 몇 km인가요?</div>` +
     `<div class="eq">${F.ans(F.add(x4, y4))} km</div>`, true));
   hints.push('두 거리를 더해요. 분모가 다르니 먼저 통분해요.');
-
-  // 5번: 바르게 계산한 것 고르기
-  const [x5, y5] = two(less), L5 = L(x5, y5), s5 = F.add(x5, y5);
-  const raw5 = x5.n * L5 / x5.d + y5.n * L5 / y5.d;
-  cards.push(M.card(4, `<div class="q-text">바르게 계산한 것을 골라 보세요.</div>` +
-    F.one(`${ft(x5)} + ${ft(y5)} = ${ft(s5)}`, [`${ft(x5)} + ${ft(y5)} = ${x5.n + y5.n}/${x5.d + y5.d}`, `${ft(x5)} + ${ft(y5)} = ${raw5}/${L5 * 2}`]), true));
-  hints.push('통분한 다음에는 분모는 그대로 두고 분자끼리만 더해요.');
   M.render(cards, hints);
 }
 document.addEventListener('DOMContentLoaded', generate);
