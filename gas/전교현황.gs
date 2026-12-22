@@ -176,6 +176,15 @@ function boardSemester_(cfg, now) {
   return (m >= 3 && m <= 8) ? 1 : 2;
 }
 
+/** 마지막 학습일 → '2026년 12월 22일 14시 5분 9초'. 시각 없이 날짜만 저장된 값(0시 0분 0초)은 날짜까지만 */
+function boardLastText_(v, tz) {
+  if (!v) return '';
+  var d = v instanceof Date ? v : new Date(v);
+  if (isNaN(d.getTime())) return String(v);
+  var dateOnly = Utilities.formatDate(d, tz, 'HHmmss') === '000000';
+  return Utilities.formatDate(d, tz, dateOnly ? "yyyy'년' M'월' d'일'" : "yyyy'년' M'월' d'일' H'시' m'분' s'초'");
+}
+
 function boardWrite_(ss, name, headers, rows) {
   var sh = ss.getSheetByName(name) || ss.insertSheet(name);
   sh.clearContents();
@@ -211,7 +220,7 @@ function getSchoolBoard(auth, opts) {
       sh = SpreadsheetApp.getActive().getSheetByName(SHEET_BOARD);
     }
 
-    var data = sh.getDataRange().getValues(), h = data[0], students = [];
+    var data = sh.getDataRange().getValues(), h = data[0], students = [], tz = getTimeZone_();
     function at(name) { return h.indexOf(name); }
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
@@ -221,7 +230,7 @@ function getSchoolBoard(auth, opts) {
       students.push({ g: String(r[at('학년')]), c: String(r[at('반')]), n: String(r[at('번호')]), name: String(r[at('이름')]),
         diag: r[at('단계 진단')], h100: r[at('100칸')], gugu: r[at('구구단')],
         gap: String(r[at('이 학년 레드 단계')] || ''), todo: String(r[at('이 학년 남은 단계')] || ''),
-        none: String(r[at('미진단 영역')] || ''), last: String(r[at('마지막 학습일')] || ''), d: d });
+        none: String(r[at('미진단 영역')] || ''), last: boardLastText_(r[at('마지막 학습일')], tz), d: d });
     }
     var cfg = getConfig();
     // refresh: 'done'(방금 다시 계산) · 'recent'(마지막 계산 5분 안이라 건너뜀, waitSec 뒤 가능) · ''(새로 고침 요청 아님)
@@ -259,7 +268,7 @@ function getMyBoard(auth, req) {
 
     var sh = SpreadsheetApp.getActive().getSheetByName(SHEET_BOARD);
     if (!sh || sh.getLastRow() < 2) throw reportErr_('아직 신호등 계산이 되지 않았어요. 잠시 뒤에 다시 열어 주세요.');
-    var data = sh.getDataRange().getValues(), h = data[0], row = null;
+    var data = sh.getDataRange().getValues(), h = data[0], row = null, tz = getTimeZone_();
     function at(name) { return h.indexOf(name); }
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
@@ -271,7 +280,7 @@ function getMyBoard(auth, req) {
     var cfg = getConfig(), props = PropertiesService.getScriptProperties();
     return { status: 'success', asTeacher: asTeacher,
       me: { g: g, c: c, n: n, name: String(row[at('이름')]), diag: row[at('단계 진단')], h100: row[at('100칸')], gugu: row[at('구구단')],
-        last: String(row[at('마지막 학습일')] || ''), d: d },
+        last: boardLastText_(row[at('마지막 학습일')], tz), d: d },
       meta: JSON.parse(props.getProperty(BOARD_PROP_AT) || 'null'),
       rules: { reach: Number(cfg['현황판_통과점수']) || Number(cfg['보고서_도달기준']) || 80,
         times: Number(cfg['현황판_이해횟수']) || 3, amber: Number(cfg['현황판_앰버점수']) || 60,
@@ -310,11 +319,11 @@ function boardT_(v) { var t = v instanceof Date ? v.getTime() : new Date(v).getT
  */
 function boardBuild_(o) {
   var reach = o.reach || 80, guguN = o.guguN || 9, SEM = o.sem || 1;
-  var last = {};   // 학생 열쇠 → 마지막 학습일
+  var last = {};   // 학생 열쇠 → 마지막 학습 일시(밀리초)
   var from = o.from || '';
   /** 시작일 전 기록인가 (날짜를 못 읽은 기록도 시작일이 있으면 뺌) */
   function old(day) { return !!from && (!day || day < from); }
-  function seen(k, day) { if (day && (!last[k] || day > last[k])) last[k] = day; }
+  function seen(k, t) { if (t && (!last[k] || t > last[k])) last[k] = t; }
 
   // 1) 단계 진단 기록 → 학생 → 영역 → 단계 { tries: [{ t, score, sec }], day }
   //    반 평균 시간: 학년|반|영역|단계 → 학생마다 평균 시간을 먼저 내고 다시 평균 (학년 평균도 같은 방식)
@@ -333,7 +342,7 @@ function boardBuild_(o) {
       var cg = String(r[cLv]).match(/\((\d)\d{3}\)/);
       if (cg && Number(cg[1]) > (parseInt(G0, 10) || 9)) continue;
       var k = boardKey_(G0, C0, n), t = boardT_(r[cAt]), day = o.dayOf(r[cAt]), sec = Number(r[cSec]);
-      seen(k, day);
+      seen(k, t);
       if (old(day)) continue;
       var st = ((diag[k] = diag[k] || {})[op] = diag[k][op] || {});
       var x = st[no] = st[no] || { tries: [], day: '', t: -1 };
@@ -395,7 +404,7 @@ function boardBuild_(o) {
       var g = normGrade_(q[aG]), c = String(q[aC]).trim(), stg = String(q[aSt]).trim(), sec = Number(q[aSec]), qsc = Number(q[aSc]);
       if (!stg || !(sec > 0)) continue;
       var qk = boardKey_(g, c, qn), qday = o.dayOf(q[a0]);
-      seen(qk, qday);
+      seen(qk, boardT_(q[a0]));
       if (old(qday)) continue;
       ((h100[qk] = h100[qk] || {})[stg] = h100[qk][stg] || []).push({ score: qsc, sec: sec, op: String(q[aOp]).trim() });
       var ck = g + '|' + c + '|' + stg;
@@ -423,7 +432,7 @@ function boardBuild_(o) {
       while ((mm = re.exec(txt))) dans[mm[1]] = [Number(mm[2]), Number(mm[3])];
       if (!Object.keys(dans).length) continue;
       var wk = boardKey_(normGrade_(w[bG]), String(w[bC]).trim(), wn), wday = o.dayOf(w[b0]);
-      seen(wk, wday);
+      seen(wk, boardT_(w[b0]));
       if (old(wday)) continue;
       (gugu[wk] = gugu[wk] || []).push({ t: boardT_(w[b0]), dans: dans });
     }
@@ -538,7 +547,7 @@ function boardBuild_(o) {
           gLamp = !gRec.length ? BOARD_GRAY : gFail ? BOARD_RED : gAmber ? BOARD_AMBER : BOARD_GREEN;
         }
 
-        rows.push(base([diagLamp, hLamp, gLamp, boardRanges_(gaps), boardRanges_(todo), noRec.join(', '), last[k] || '',
+        rows.push(base([diagLamp, hLamp, gLamp, boardRanges_(gaps), boardRanges_(todo), noRec.join(', '), last[k] ? new Date(last[k]) : '',
           JSON.stringify({ a: areas, h: hOut, gg: gOut, r: recent3.map(function (s) { return [s.op, s.no, s.z.color]; }) })]));
       });
     });
