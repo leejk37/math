@@ -261,7 +261,7 @@ async function load(refresh) {
   $('ctl').classList.remove('hidden'); $('legend').classList.remove('hidden');
   $('refresh').classList.toggle('hidden', !data.all);
   const m = data.meta || {};
-  $('meta').textContent = (m.at ? '계산: ' + m.at : '') + (m.sem ? ` · ${m.sem}학기 기준` : '') + ' · 1시간마다 저절로 새로 계산';
+  $('meta').textContent = (m.at ? '계산: ' + m.at : '') + (m.sem ? ` · ${m.sem}학기 기준` : '') + (m.from ? ' · ' + m.from.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일') + '부터의 기록' : '') + ' · 1시간마다 저절로 새로 계산';
   if (data.refresh === 'done') flash(`✅ 계산을 마쳤습니다 (${m.at || ''}${m.sec ? ', ' + m.sec + '초 걸림' : ''})`, '#4ade80');
   else if (data.refresh === 'recent') flash(`ℹ️ 방금(5분 안) 계산한 결과입니다. ${Math.ceil((data.waitSec || 0) / 60)}분쯤 뒤에 다시 누를 수 있어요`, '#93c5fd');
   const grades = [...new Set(data.students.map((s) => s.g))].sort((a, b) => a - b);

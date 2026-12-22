@@ -26,6 +26,7 @@
  *   100칸 신호: 덧셈(9단계)·뺄셈(12단계)은 2학년 1학기, 곱셈(3단계)·나눗셈(6단계)은 3학년 1학기 도달
  *               100칸 단계를 정답률(100칸기준 탭, 기본 95%) 이상, 시간 반평균+30초 안에 풀면 통과
  *   구구단 신호: 2학년 2학기 도달. 단마다 최근 9문항이 모두 정답이면 그 단 통과, 2~9단 모두 통과면 🟢
+ *   시작일 (2026-12-22): 설정 '현황판_시작일' 전 기록은 판정·반 평균에서 뺌(비우면 모두 넣음). 마지막 학습일은 모든 기록에서 셈
  *   0번(담임이 학생 입장에서 시험해 보는 번호)은 빼고 계산합니다.
  *
  * 필요한 다른 파일: 보고서.gs(reportVerify_·reportScopeOf_·reportAllowed_·reportGuard_·reportErr_·reportReadSheet_),
@@ -44,6 +45,7 @@ var BOARD_PROP_AT = 'BOARD_AT';
 
 var BOARD_CONFIG_DEFAULTS = [
   ['현황판_학기', '', '🚦 전교 현황판: 지금 학기(1 또는 2). 비우면 저절로(3~8월 1학기, 그 밖 2학기)'],
+  ['현황판_시작일', '2026-11-01', '🚦 전교 현황판: 이 날짜(예: 2026-11-01)부터의 기록만 신호등에 넣음. 비우면 처음 기록부터 모두 넣음'],
   ['현황판_통과점수', '80', '🚦 전교 현황판: 단계 진단에서 이 점수 이상을 「이해」로 셈'],
   ['현황판_이해횟수', '3', '🚦 전교 현황판: 한 단계에서 통과점수 이상이 이 횟수 이상이면 그린'],
   ['현황판_앰버점수', '60', '🚦 전교 현황판: 최근 5회 평균이 이 점수 미만이면 레드, 이상이면 앰버'],
@@ -92,6 +94,7 @@ function 전교현황계산() {
     h100: reportReadSheet_('100칸계산'),
     gugu: reportReadSheet_('구구단'),
     sem: boardSemester_(cfg, new Date()),
+    from: boardFrom_(cfg['현황판_시작일'], tz),
     reach: Number(cfg['현황판_통과점수']) || Number(cfg['보고서_도달기준']) || 80,
     times: Number(cfg['현황판_이해횟수']) || 3,
     amberScore: Number(cfg['현황판_앰버점수']) || 60,
@@ -110,7 +113,7 @@ function 전교현황계산() {
   boardWrite_(ss, SHEET_BOARD_DB, HEADERS_BOARD_DB, out.db);
   var at = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
   PropertiesService.getScriptProperties().setProperty(BOARD_PROP_AT, JSON.stringify({
-    at: at, ms: Date.now(), sem: out.sem, sec: Math.round((Date.now() - t0) / 1000), students: out.rows.length }));
+    at: at, ms: Date.now(), sem: out.sem, from: boardFrom_(cfg['현황판_시작일'], tz), sec: Math.round((Date.now() - t0) / 1000), students: out.rows.length }));
   Logger.log('전교현황 계산 완료: 학생 ' + out.rows.length + '명, 단계 표 ' + out.db.length + '줄, ' + Math.round((Date.now() - t0) / 1000) + '초');
   return out.rows.length;
 }
@@ -155,6 +158,14 @@ function boardExclude_(roster, text) {
     if (!Object.keys(roster[m[1]]).length) delete roster[m[1]];
   });
   return roster;
+}
+
+/** 설정 '현황판_시작일' → 'yyyy-MM-dd' (비었거나 날짜가 아니면 '' = 모든 기록). 시트가 날짜로 바꾼 값(Sun Nov 01 2026 …)도 읽음 */
+function boardFrom_(v, tz) {
+  var s = String(v == null ? '' : v).trim(), m = s.match(/^(\d{4})\s*[-.\/]\s*(\d{1,2})\s*[-.\/]\s*(\d{1,2})/);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  var d = s ? new Date(s) : null;
+  return d && !isNaN(d.getTime()) ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : '';
 }
 
 /** 지금 학기: 설정값(1·2)이 있으면 그 값, 없으면 3~8월 1학기, 그 밖 2학기 */
@@ -294,12 +305,15 @@ function boardRanges_(list) {
 function boardT_(v) { var t = v instanceof Date ? v.getTime() : new Date(v).getTime(); return isNaN(t) ? 0 : t; }
 
 /**
- * o = { roster, results, h100, gugu (시트 값 2차원 배열), sem, reach, times, amberScore, ratio, minSec, h100Mode, h100Std, guguN, dayOf }
+ * o = { roster, results, h100, gugu (시트 값 2차원 배열), sem, from('yyyy-MM-dd' 또는 ''), reach, times, amberScore, ratio, minSec, h100Mode, h100Std, guguN, dayOf }
  * 돌려줌 { sem, rows: 전교현황 줄들, db: 전교현황_단계 줄들 }
  */
 function boardBuild_(o) {
   var reach = o.reach || 80, guguN = o.guguN || 9, SEM = o.sem || 1;
   var last = {};   // 학생 열쇠 → 마지막 학습일
+  var from = o.from || '';
+  /** 시작일 전 기록인가 (날짜를 못 읽은 기록도 시작일이 있으면 뺌) */
+  function old(day) { return !!from && (!day || day < from); }
   function seen(k, day) { if (day && (!last[k] || day > last[k])) last[k] = day; }
 
   // 1) 단계 진단 기록 → 학생 → 영역 → 단계 { tries: [{ t, score, sec }], day }
@@ -319,6 +333,8 @@ function boardBuild_(o) {
       var cg = String(r[cLv]).match(/\((\d)\d{3}\)/);
       if (cg && Number(cg[1]) > (parseInt(G0, 10) || 9)) continue;
       var k = boardKey_(G0, C0, n), t = boardT_(r[cAt]), day = o.dayOf(r[cAt]), sec = Number(r[cSec]);
+      seen(k, day);
+      if (old(day)) continue;
       var st = ((diag[k] = diag[k] || {})[op] = diag[k][op] || {});
       var x = st[no] = st[no] || { tries: [], day: '', t: -1 };
       x.tries.push({ t: t, score: sc, sec: sec > 0 ? sec : null });
@@ -328,7 +344,6 @@ function boardBuild_(o) {
           ((secBy[sk] = secBy[sk] || {})[k] = secBy[sk][k] || []).push({ sec: sec, score: sc });
         });
       }
-      seen(k, day);
     }
   }
   /** 학생 한 명의 「잘 푼 시간」: 통과점수 이상 시도 가운데 가장 빠른 3번의 평균 (통과점수 이상이 없으면 모든 시도 가운데 가장 빠른 3번)
@@ -379,11 +394,12 @@ function boardBuild_(o) {
       var qn = String(q[aN]).trim(); if (!qn || qn === '0') continue;
       var g = normGrade_(q[aG]), c = String(q[aC]).trim(), stg = String(q[aSt]).trim(), sec = Number(q[aSec]), qsc = Number(q[aSc]);
       if (!stg || !(sec > 0)) continue;
-      var qk = boardKey_(g, c, qn);
+      var qk = boardKey_(g, c, qn), qday = o.dayOf(q[a0]);
+      seen(qk, qday);
+      if (old(qday)) continue;
       ((h100[qk] = h100[qk] || {})[stg] = h100[qk][stg] || []).push({ score: qsc, sec: sec, op: String(q[aOp]).trim() });
       var ck = g + '|' + c + '|' + stg;
       ((perStu[ck] = perStu[ck] || {})[qn] = perStu[ck][qn] || []).push(sec);
-      seen(qk, o.dayOf(q[a0]));
     }
     Object.keys(perStu).forEach(function (ck) {
       var means = Object.keys(perStu[ck]).map(function (n) { var a = perStu[ck][n]; return a.reduce(function (s, v) { return s + v; }, 0) / a.length; });
@@ -406,9 +422,10 @@ function boardBuild_(o) {
       var dans = {}, mm, re = /(\d)단\s*(\d+)\s*\/\s*(\d+)/g, txt = String(w[bD] || '');
       while ((mm = re.exec(txt))) dans[mm[1]] = [Number(mm[2]), Number(mm[3])];
       if (!Object.keys(dans).length) continue;
-      var wk = boardKey_(normGrade_(w[bG]), String(w[bC]).trim(), wn);
+      var wk = boardKey_(normGrade_(w[bG]), String(w[bC]).trim(), wn), wday = o.dayOf(w[b0]);
+      seen(wk, wday);
+      if (old(wday)) continue;
       (gugu[wk] = gugu[wk] || []).push({ t: boardT_(w[b0]), dans: dans });
-      seen(wk, o.dayOf(w[b0]));
     }
   }
 
