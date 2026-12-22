@@ -6,6 +6,8 @@
  *  - 식 풀기(M5.solve): ( ) 안 → ×÷ 앞에서부터 → +− 앞에서부터. 나누어떨어지지 않거나 음수가 되면 null
  *  - 가장 먼저 계산하는 기호 누르기(M5.pickFirst)
  *  - 계산 순서 쓰기(M5.order): 기호 아래 칸에 순서 번호 + 순서대로 계산한 값(①②③…)
+ *  - 순서 확인 + 계산 문제 5개로 한 화면 만들기(M5.page) — 2026-12-22부터 5111~5115는 모두 이것만 씀
+ *  - (지금은 쓰지 않음, 나중을 위해 남겨 둠) M5.pickFirst · M5.calc · M5.exprChoices · M5.parenChoices · M5.compare
  *  - 식과 답(M5.calc), 하나의 식 고르기(M5.exprChoices), ( ) 넣기(M5.parenChoices)
  *
  * 식은 배열로 씁니다.  예) 43 − (24 + 8)  →  [43, '−', '(', 24, '+', 8, ')']
@@ -37,6 +39,14 @@
     // 좁은 화면(휴대폰): 식 글자를 줄이고, 넘치면 다음 줄로
     '@media (max-width:560px){.ex,.ex-pick,.ex-eq{font-size:19px;flex-wrap:wrap;justify-content:center}.ex .t.op{min-width:26px}' +
     '.ex .t .ans-box{width:26px}.ex-pick .choice-btn{min-width:30px;height:32px;font-size:18px;padding:0 5px}.qbox{padding:8px 10px}.steps{font-size:16px}}' +
+    // 순서 확인 + 계산 카드 (M5.page): 식과 계산 칸을 한 줄에, 문제 5개가 한 화면에
+    '.rule-fold>summary{display:inline-block;cursor:pointer;list-style:none;border:1.5px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:16px;padding:5px 16px;font-size:15px;font-weight:bold}.rule-fold>summary::-webkit-details-marker{display:none}.rule-fold[open]>summary{margin-bottom:10px}' +
+    '.sub-text:has(.rule-fold){margin-bottom:12px}' +
+    '.mx-guide{width:100%;max-width:1080px;margin:0 0 10px;text-align:center;font-size:16px;color:#334155;line-height:1.6}.mx-guide b{color:#7c3aed}' +
+    '.quiz-container:has(.mx){max-width:1080px;gap:10px}' +
+    '.quiz-card:has(.mx){padding:10px 190px 10px 84px;align-items:stretch;min-height:92px;justify-content:center}' +
+    '.mx{display:flex;flex-wrap:wrap;align-items:center;gap:8px 34px}.mx .ex{min-width:300px}.mx .steps{justify-content:flex-start;gap:6px 8px}' +
+    '@media (max-width:760px){.quiz-card:has(.mx){padding:44px 10px 12px}.mx,.mx .steps{justify-content:center}.mx .ex{min-width:0}}' +
     '.word{font-size:17px;color:#1e293b;line-height:1.75;text-align:left;max-width:760px;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 16px;word-break:keep-all}';
   var st = document.createElement('style');
   st.textContent = css;
@@ -140,18 +150,22 @@
    * 기호 아래 칸: 그 기호를 몇 번째로 계산하는지(1, 2, 3 …)
    * 아래 줄: ① 첫째 계산 값 → ② 둘째 계산 값 → … (마지막 값이 답)
    */
+  // 순서 칸: 한 자리만 쓰고 저절로 다음 칸으로. data-err = 현황판 '원인'에 보일 이름 (frac-kit.js cellType)
+  function orderBox(n) {
+    return '<input type="text" inputmode="numeric" autocomplete="off" class="ans-box" maxlength="1" data-kind="int" data-err="순서" data-ans="' + n + '">';
+  }
   M5.order = function (tk, unit) {
     var s = M5.solve(tk), rank = {};
     s.steps.forEach(function (st, k) { rank[st.i] = k + 1; });
     var h = '<div class="ex">';
     tk.forEach(function (t, k) {
-      if (isOp(t)) h += '<span class="t op">' + t + M.box(rank[k]) + '</span>';
+      if (isOp(t)) h += '<span class="t op">' + t + orderBox(rank[k]) + '</span>';
       else h += '<span class="t">' + t + '</span>';
     });
     h += '</div><div class="steps">';
     s.steps.forEach(function (st, k) {
       var last = k === s.steps.length - 1;
-      h += (k ? '<span class="arrow">→</span>' : '') + '<span class="sn"><b>' + CIRC[k] + '</b>' + M.box(st.v) + (last && unit ? unit : '') + (last ? ' (답)' : '') + '</span>';
+      h += (k ? '<span class="arrow">→</span>' : '') + '<span class="sn"><b>' + CIRC[k] + '</b>' + M.box(st.v).replace('<input ', '<input data-err="계산" ') + (last && unit ? unit : '') + (last ? ' (답)' : '') + '</span>';
     });
     return h + '</div>';
   };
@@ -216,5 +230,41 @@
     var v1 = M5.solve(t1).value, v2 = M5.solve(t2).value;
     return '<div class="cmp-row" style="flex-wrap:wrap;justify-content:center;gap:12px">' +
       '<div class="qbox">' + M5.calc(t1) + '</div>' + M.cmp(v1, v2) + '<div class="qbox">' + M5.calc(t2) + '</div></div>';
+  };
+
+  /* ---------- 순서 확인 + 계산 문제로 한 화면 만들기 (2026-12-22) ----------
+   * slots: 문제 5개. 하나는 { hint: 힌트, forms: [식을 만드는 함수, …] } — 문제를 만들 때마다 forms 중 하나를 고름
+   * 모든 식은 (1) 계산이 되고 중간값이 1 이상 (2) 순서를 틀리면 답이 달라지는 것만 냄
+   *   ( ) 있는 식 = ( )를 지우면 답이 달라짐,  ( ) 없는 식 = 다른 순서로 계산하면 답이 달라지는 경우가 있음
+   */
+  function orderMatters(tk, s) {
+    if (tk.indexOf('(') >= 0) { var n = M5.solve(M5.noParen(tk)); return !n || n.value !== s.value; }
+    // 이웃한 두 수를 먼저 묶어 계산했을 때(순서 오류) 답이 달라지거나 계산이 안 되는 경우가 하나라도 있으면 됨
+    for (var k = 0; k + 2 < tk.length; k += 2) {
+      var w = M5.solve(tk.slice(0, k).concat(['('], tk.slice(k, k + 3), [')'], tk.slice(k + 3)));
+      if (!w || w.value !== s.value) return true;
+    }
+    return false;
+  }
+  M5.orderMatters = orderMatters;
+  M5.page = function (slots) {
+    M.reset();
+    var used = {};
+    var tks = slots.map(function (sl) {
+      return M5.gen(M.pick(sl.forms), function (tk, s) {
+        var key = M5.str(tk);
+        if (used[key] || !orderMatters(tk, s) || s.steps.some(function (x) { return x.v < 1; })) return false;
+        used[key] = 1; return true;
+      }, 200);
+    });
+    M5.last = tks;
+    M.render(tks.map(function (tk, i) { return M.card(i, '<div class="mx">' + M5.order(tk) + '</div>', true); }),
+      slots.map(function (sl) { return sl.hint; }));
+    var g = document.querySelector('.mx-guide');
+    if (!g) {
+      g = document.createElement('div'); g.className = 'mx-guide';
+      g.innerHTML = '기호 아래 <b>보라색 칸</b>에 <b>계산하는 순서(1, 2, 3 …)</b>를 먼저 쓰고, 그 순서대로 계산한 값을 <b>①, ②, …</b> 칸에 써요.';
+      var q = document.getElementById('quiz'); q.parentNode.insertBefore(g, q);
+    }
   };
 })();

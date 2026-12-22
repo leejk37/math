@@ -87,6 +87,7 @@
   }
   // 틀린 칸의 오류 이름 (원인 오류 집계에 쓰임)
   function cellType(el) {
+    if (el.dataset.err) return el.dataset.err;   // 페이지가 정한 이름 (혼합 계산: 순서 / 계산, 2026-12-22)
     var cn = String(el.className || '');
     if (el.dataset.kind === 'carry' || /carry/.test(cn)) return '받아올림';
     if (/borrow/.test(cn)) return '받아내림';
