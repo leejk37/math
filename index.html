@@ -5886,21 +5886,30 @@ setTimeout(() => {
     }
 
     // 💯 100칸 계산: 단계 버튼 (곱셈·나눗셈·덧셈·뺄셈 × 25·50·100칸) — 누르면 바로 시작
+    // 1학년은 덧셈·뺄셈 25칸만 보임 (2026-12-23). 학년을 바꾸면 다시 그림
     (function () {
       const box = document.getElementById('h100-picker'), sel = document.getElementById('h100-subLevel');
       if (!box || !sel) return;
       const list = curriculumData['100칸 계산'] || [], icon = { '곱셈': '✖️', '나눗셈': '➗', '덧셈': '➕', '뺄셈': '➖' };
+      const gradeSel = document.getElementById('grade');
+      function drawPicker() {
+      const first = gradeSel.value === '1';
       let html = '';
       for (let i = 0; i < list.length; i += 3) {
         const op = (list[i].split(': ')[1] || '').split(' ')[0];
-        html += '<div class="op">' + (icon[op] || '') + ' ' + op + '</div>' + list.slice(i, i + 3).map(function (t, j) {
+        if (first && op !== '덧셈' && op !== '뺄셈') continue;
+        html += '<div class="op">' + (icon[op] || '') + ' ' + op + '</div>' + list.slice(i, first ? i + 1 : i + 3).map(function (t, j) {
           return '<button type="button" data-i="' + (i + j) + '" title="' + t + '">' + t.split(' ').pop() + '</button>';
         }).join('');
       }
+      box.style.gridTemplateColumns = first ? 'max-content 1fr' : '';
       box.innerHTML = html;
       box.querySelectorAll('button').forEach(function (b) {
         b.onclick = function () { sel.selectedIndex = +b.dataset.i; startFracQuiz('h100'); };
       });
+      }
+      drawPicker();
+      gradeSel.addEventListener('change', drawPicker);
     })();
 
     // 학교명·학년도는 GAS '설정' 시트에서 읽어 옵니다 (코드에 학교명을 적지 않음)

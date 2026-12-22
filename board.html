@@ -385,7 +385,7 @@ function openStudent(key) {
   h += `<h4>💯 100칸 계산 <span style="font-weight:400;font-size:12px;color:#667085">기준: ${esc(data.rules.h100)}초 안, 정답률 95% 이상</span></h4>`;
   if (d.h && d.h.length) {
     h += '<table class="t"><tr><th>계산</th><th>구분</th><th>판정</th><th>가장 빠른 기록<br><small>(정답률 95% 이상)</small></th><th>기준 시간</th><th>100칸 시도</th></tr>';
-    d.h.forEach((x) => { h += `<tr><td>${esc(x[0])}</td><td>${x[1] ? '이번 학기' : '필수'}</td><td>${chip(x[2], x[2], '')}</td><td>${x[3] != null ? x[3] + '초' : '-'}</td><td>${x[4] != null ? x[4] + '초' : '-'}</td><td>${x[5]}회</td></tr>`; });
+    d.h.forEach((x) => { h += `<tr><td>${esc(x[0])}${s.g === '1' ? ' (25칸)' : ''}</td><td>${x[1] ? '이번 학기' : '필수'}</td><td>${chip(x[2], x[2], '')}</td><td>${x[3] != null ? x[3] + '초' : '-'}</td><td>${x[4] != null ? x[4] + '초' : '-'}</td><td>${x[5]}회</td></tr>`; });
     h += '</table>';
   } else h += '<div style="color:#667085">아직 배울 때가 아닙니다 (1학년 2학기부터).</div>';
 

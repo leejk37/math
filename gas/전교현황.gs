@@ -77,6 +77,7 @@ var BOARD_REQ = [
 // 100칸: [계산, 판정에 쓰는 100칸 단계, 학년, 학기]
 var BOARD_H100 = [['덧셈', '9단계: 덧셈 100칸', 1, 2], ['뺄셈', '12단계: 뺄셈 100칸', 1, 2],
   ['곱셈', '3단계: 곱셈 100칸', 2, 2], ['나눗셈', '6단계: 나눗셈 100칸', 3, 1]];
+var BOARD_H100_G1 = { '덧셈': '7단계: 덧셈 25칸', '뺄셈': '10단계: 뺄셈 25칸' };   // 1학년은 25칸으로 판정 (화면에도 25칸만 보임, 2026-12-23)
 var BOARD_GUGU = [2, 2];   // 구구단 도달: 2학년 2학기
 
 // ------------------------------------------------------------
@@ -513,12 +514,13 @@ function boardBuild_(o) {
         BOARD_H100.forEach(function (q) {
           var rs = q[2] * 10 + q[3]; if (rs > GS) return;
           hApplicable = true;
+          var stgName = G === '1' ? BOARD_H100_G1[q[0]] || q[1] : q[1];
           var kind = rs < GS ? '필수' : '이번 학기';
-          var std = (o.h100Std || {})[q[1]] || {};
+          var std = (o.h100Std || {})[stgName] || {};
           var rate = Number(std.rate) || 95;
-          var avg = clsSec[G + '|' + C + '|' + q[1]];
+          var avg = clsSec[G + '|' + C + '|' + stgName];
           var limit = useAvg ? (avg != null ? Math.round(avg + plus) : null) : (Number(std.target) || null);
-          var list = hs[q[1]] || [];
+          var list = hs[stgName] || [];
           var tried = Object.keys(hs).some(function (sn) { return (hs[sn][0] || {}).op === q[0]; });
           var best = null;
           list.forEach(function (x) { if (x.score >= rate && (!best || x.sec < best.sec)) best = x; });
