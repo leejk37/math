@@ -300,16 +300,22 @@ function boardCol_(h, names, fb) {
 }
 function boardKey_(g, c, n) { return g + '|' + c + '|' + n; }
 function boardNum_(a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0) || String(a).localeCompare(String(b), 'ko'); }
-/** [['곱셈',4],['곱셈',5],['곱셈',6],['나눗셈',11]] → '곱셈 4~6, 나눗셈 11' */
+/** 영역 이름은 한 번만, 이어진 단계는 1-4로 묶음: [['나눗셈',11],['4학년 분수·소수',2],['4학년 분수·소수',5],['4학년 분수·소수',6]] → '나눗셈 11 / 4학년 분수·소수 2, 5-6' */
 function boardRanges_(list) {
-  var out = [], i = 0;
-  while (i < list.length) {
-    var a = list[i][0], s = list[i][1], e = s;
-    while (i + 1 < list.length && list[i + 1][0] === a && list[i + 1][1] === e + 1) { e++; i++; }
-    out.push(a + ' ' + (s === e ? s : s + '~' + e));
-    i++;
-  }
-  return out.join(', ');
+  var names = [], by = {};
+  list.forEach(function (q) {
+    if (!by[q[0]]) { by[q[0]] = []; names.push(q[0]); }
+    by[q[0]].push(q[1]);
+  });
+  return names.map(function (a) {
+    var nos = by[a].sort(function (x, y) { return x - y; }), out = [];
+    for (var i = 0; i < nos.length; i++) {
+      var s = nos[i], e = s;
+      while (i + 1 < nos.length && nos[i + 1] === e + 1) { e++; i++; }
+      out.push(s === e ? s : s + '-' + e);
+    }
+    return a + ' ' + out.join(', ');
+  }).join(' / ');
 }
 function boardT_(v) { var t = v instanceof Date ? v.getTime() : new Date(v).getTime(); return isNaN(t) ? 0 : t; }
 
