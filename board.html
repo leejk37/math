@@ -74,9 +74,10 @@
   .lamp.해당없음 { background: transparent; border: 1.5px dashed #2a3654; }
   /* 100칸 작은 불 4개(덧셈·뺄셈·곱셈·나눗셈) — H100_DOTS에 적은 학급만 (2026-12-23) */
   .cls.h4 { width: 292px; }
-  .h4d { display: flex; gap: 2px; flex: none; margin-left: 3px; }
-  .h4d i { width: 5px; height: 5px; border-radius: 50%; background: #2a3654; }
-  .h4d i.on { background: var(--green); box-shadow: 0 0 3px var(--green); }
+  /* 네 불을 그림(SVG) 하나로 그림 — 화면 배율이 125% 등이어도 크기가 고르게 */
+  .h4d { display: flex; flex: none; margin-left: 3px; }
+  .h4d circle { fill: #2a3654; }
+  .h4d circle.on { fill: var(--green); }
   .pl.dim { opacity: .18; }
 
   /* 상세 */
@@ -216,7 +217,7 @@ const H100_OPS = ['덧셈', '뺄셈', '곱셈', '나눗셈'];
 const h100Dots = (s) => {
   if (!H100_DOTS.includes(s.g + '|' + s.c)) return '';
   const st = H100_OPS.map((op) => ((((s.d && s.d.h) || []).find((x) => x[0] === op)) || [])[2] || '미응시');
-  return `<span class="h4d" title="${esc('100칸 — ' + H100_OPS.map((op, i) => op + ': ' + st[i]).join(' · '))}">${st.map((v) => `<i class="${v === '통과' ? 'on' : ''}"></i>`).join('')}</span>`;
+  return `<span class="h4d" title="${esc('100칸 — ' + H100_OPS.map((op, i) => op + ': ' + st[i]).join(' · '))}"><svg width="28" height="7" viewBox="0 0 28 7" aria-hidden="true">${st.map((v, i) => `<circle cx="${3.5 + i * 7}" cy="3.5" r="2.6" class="${v === '통과' ? 'on' : ''}"/>`).join('')}</svg></span>`;
 };
 const LAMP_NAME = { diag: '단계 진단', h100: '100칸', gugu: '구구단' };
 
