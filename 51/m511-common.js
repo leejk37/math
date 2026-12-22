@@ -169,7 +169,7 @@
     });
     return h + '</div>';
   };
-  M5.orderNote = '<div class="q-small">기호 아래 보라색 칸에 <b>계산하는 순서(1, 2, 3 …)</b>를 쓰고, 그 순서대로 계산한 값을 ①, ②, … 칸에 써요.</div>';
+  M5.orderNote = '<div class="q-small">연산 기호(+, −, ×, ÷) 아래 보라색 칸에 <b>계산하는 순서(1, 2, 3 …)</b>를 쓰고, 그 순서대로 계산한 값을 ①, ②, … 칸에 써요.</div>';
 
   /* ---------- 식 = □ ---------- */
   M5.calc = function (tk) {
@@ -263,7 +263,7 @@
     var g = document.querySelector('.mx-guide');
     if (!g) {
       g = document.createElement('div'); g.className = 'mx-guide';
-      g.innerHTML = '기호 아래 <b>보라색 칸</b>에 <b>계산하는 순서(1, 2, 3 …)</b>를 먼저 쓰고, 그 순서대로 계산한 값을 <b>①, ②, …</b> 칸에 써요.';
+      g.innerHTML = '연산 기호(+, −, ×, ÷) 아래 <b>보라색 칸</b>에 <b>계산하는 순서(1, 2, 3 …)</b>를 먼저 쓰고, 그 순서대로 계산한 값을 <b>①, ②, …</b> 칸에 써요.';
       var q = document.getElementById('quiz'); q.parentNode.insertBefore(g, q);
     }
   };
