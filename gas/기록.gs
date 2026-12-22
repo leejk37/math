@@ -140,13 +140,21 @@ function isRecentDuplicate_(sheet, last, data) {
 // ------------------------------------------------------------
 // 개선요청 접수
 // ------------------------------------------------------------
-function submitFeatureRequest(data) {
+/** auth = { idToken } 가 있으면(로그인) 이메일을 함께 적어, 답글을 본인이 볼 수 있게 함 (기능개선.gs, 2026-12-23) */
+function submitFeatureRequest(data, auth) {
+  var email = featureEmail_(auth);
   var res = withLock_(function () {
     var ss = SpreadsheetApp.getActive();
     var sheet = ss.getSheetByName(SHEET_FEATURE) || ss.insertSheet(SHEET_FEATURE);
     if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, HEADERS_FEATURE.length).setValues([HEADERS_FEATURE]);
     var row = [new Date(), data.grade, data.classNum, data.name, data.operation, data.level, data.comment];
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length).setValues([row]);
+    var at = sheet.getLastRow() + 1;
+    sheet.getRange(at, 1, 1, row.length).setValues([row]);
+    if (email) {
+      var col = featureCols_(sheet, true);
+      sheet.getRange(at, col.id).setValue(featureNewId_());
+      sheet.getRange(at, col.email).setValue(email);
+    }
     return { status: 'success' };
   });
   // 선생님께 메일 알림 (기능개선.gs) — 메일이 실패해도 접수는 된 것으로

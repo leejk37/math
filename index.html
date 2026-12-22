@@ -252,6 +252,16 @@
     .feature-item.done { border-left-color: #cbd5e1; background: #f8fafc; opacity: 0.8; }
     .feature-meta { font-size: 12px; color: #64748b; }
     .feature-text { font-size: 14px; color: #0f172a; margin: 4px 0; white-space: pre-wrap; }
+    /* 답글 (2026-12-23) */
+    .feature-reply { margin: 6px 0 0 14px; padding: 6px 10px; border-left: 3px solid #cbd5e1; background: #f8fafc; border-radius: 0 8px 8px 0; }
+    .feature-reply.t { border-left-color: #2563eb; background: #eff6ff; }
+    .feature-reply.new { box-shadow: 0 0 0 2px #fbbf24; }
+    .feature-state { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: bold; background: #e2e8f0; color: #334155; }
+    .feature-state.done { background: #dcfce7; color: #166534; }
+    .feature-state.doing { background: #fef3c7; color: #92400e; }
+    .feature-write { display: flex; gap: 6px; margin: 8px 0 0 14px; align-items: flex-end; flex-wrap: wrap; }
+    .feature-write textarea { flex: 1 1 200px; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; resize: vertical; box-sizing: border-box; }
+    .feature-write select { font: inherit; font-size: 13px; padding: 5px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
     .feature-mini { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
     .feature-mini.on { border-color: #16a34a; background: #dcfce7; color: #166534; font-weight: bold; }
     /* 📊 통계 대시보드는 선생님(교사 계정 로그인 또는 🔒 선생님 비밀번호)에게만 보임 */
@@ -308,7 +318,7 @@
     <div id="featureRequestOverlay" onclick="if(event.target===this) closeFeatureRequestModal();" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.45); z-index: 1000; align-items: center; justify-content: center;">
       <div style="background: #fff; border-radius: 12px; padding: 24px; width: 92%; max-width: 520px; box-shadow: 0 10px 40px rgba(0,0,0,0.25); box-sizing: border-box;">
         <h3 style="margin: 0 0 4px; color: #0f172a;">🔧 개선요청</h3>
-        <p style="margin: 0 0 16px; font-size: 13px; color: #64748b;">불편사항이나 개선아이디어를 남겨주시면 감사하겠습니다.</p>
+        <p style="margin: 0 0 16px; font-size: 13px; color: #64748b;">불편사항이나 개선아이디어를 남겨주시면 감사하겠습니다.<br>로그인하고 보내면 선생님 답글을 여기에서 볼 수 있어요.</p>
         <div style="display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; gap: 8px;">
             <select id="featureGrade" style="flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;"></select>
@@ -1164,23 +1174,30 @@ function executeTargetSearch() {
 
     // ==========================================
     // 🔧 개선요청 알림 (전교 선생님): 확인 안 한 요청이 있으면 버튼이 깜박이고 숫자가 붙음,
-    //    누르면 목록 → [확인]. 학생·다른 선생님은 지금처럼 요구 쓰기 창 (서버: 기능개선.gs)
+    //    누르면 목록 → [확인]·답글. 학생·다른 선생님은 본인이 보낸 요청과 답글만, 보낸 것이 없으면 요구 쓰기 창 (서버: 기능개선.gs)
     // ==========================================
-    let featureAdmin = false, featureItems = [], featureTimer = null;
+    let featureAdmin = false, featureItems = [], featureTimer = null, featureSeq = 0;   // featureSeq: 로그인이 바뀌면 앞사람의 늦은 응답을 버림
     function featureSetBadge(n) {
       const btn = document.getElementById('featureBtn'), b = document.getElementById('featureBadge');
       if (!btn || !b) return;
       b.textContent = n > 0 ? String(n) : '';
       b.style.display = n > 0 ? '' : 'none';
       btn.classList.toggle('feature-new', n > 0);
-      btn.title = n > 0 ? '확인하지 않은 개선요청 ' + n + '건' : '';
+      btn.title = n > 0 ? (featureAdmin ? '확인하지 않은 개선요청 ' : '새 답글 ') + n + '건' : '';
     }
     function featureRefresh() {
       if (!window.loginToken) return Promise.resolve();
+      const seq = featureSeq;
       return window.loginToken()
         .then((t) => callApi('getFeatureRequests', [{ idToken: t }]))
         .then((res) => {
-          if (!res || res.status === 'error' || !res.allowed) { featureAdmin = false; featureSetBadge(0); return; }
+          if (seq !== featureSeq) return;
+          if (!res || res.status === 'error') { featureAdmin = false; featureSetBadge(0); return; }
+          if (!res.allowed) {   // 요청한 본인: 내가 보낸 요청과 답글만
+            featureAdmin = false; featureItems = res.mine || []; featureSetBadge(res.unread || 0);
+            if (document.getElementById('featureListOverlay').style.display === 'flex') featureRenderList();
+            return;
+          }
           featureAdmin = true; featureItems = res.items || []; featureSetBadge(res.unread || 0);
           setReportAccess('feature', true);   // 관리자(전교)면 학생 명부의 0번 등으로 로그인해도 선생님 메뉴(통계·보고서 링크)를 보임
           if (document.getElementById('featureListOverlay').style.display === 'flex') featureRenderList();
@@ -1188,20 +1205,41 @@ function executeTargetSearch() {
         .catch(() => {});
     }
     window.onTeacherLogin = function () {
-      featureRefresh();
-      clearInterval(featureTimer); featureTimer = setInterval(featureRefresh, 3 * 60 * 1000);   // 3분마다 새 요구 확인
+      featureSeq++; clearInterval(featureTimer);
+      const seq = featureSeq;
+      featureRefresh().finally(() => {
+        if (seq !== featureSeq) return;
+        // 전교 선생님은 3분마다 새 요구, 그 밖(학생 등)은 15분마다 새 답글 확인 (서버에 몰리지 않게)
+        featureTimer = setInterval(featureRefresh, (featureAdmin ? 3 : 15) * 60 * 1000);
+      });
     };
-    window.onTeacherLogout = function () { clearInterval(featureTimer); featureAdmin = false; featureItems = []; featureSetBadge(0); setReportAccess('feature', false); };
+    window.onTeacherLogout = function () { featureSeq++; clearInterval(featureTimer); document.getElementById('featureListBody').innerHTML = ''; closeFeatureList(); featureAdmin = false; featureItems = []; featureSetBadge(0); setReportAccess('feature', false); };
 
     function featureRenderList() {
       const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const body = document.getElementById('featureListBody');
+      // 답글을 쓰는 중이면 다시 그리지 않음 (3분마다 새로 읽을 때 쓰던 글이 지워지지 않게)
+      if ([].some.call(body.querySelectorAll('textarea'), (t) => t.value.trim() || t === document.activeElement)) return;
+      document.getElementById('featureAllBtn').style.display = featureAdmin ? '' : 'none';
+      document.getElementById('featureListTitle').textContent = featureAdmin ? '🔧 개선요청' : '🔧 내가 보낸 개선요청';
+      const STATE = { '반영함': ['✅ 반영함', 'done'], '고치는 중': ['🔧 고치는 중', 'doing'], '답변': ['💬 답변', ''] };
+      const thread = (x) => (x.replies || []).map((r) => {
+        const teacher = r.role === '선생님', st = STATE[r.state];
+        const fresh = r.isNew && teacher !== featureAdmin;   // 상대가 쓴, 아직 안 읽은 답글
+        return `<div class="feature-reply${teacher ? ' t' : ''}${fresh ? ' new' : ''}"><div class="feature-meta">↳ <b>${esc(r.name)}</b> · ${esc(r.at)} ${st ? `<span class="feature-state ${st[1]}">${st[0]}</span>` : ''}${fresh ? ' <b style="color:#b45309;">새 답글</b>' : ''}</div><div class="feature-text">${esc(r.text)}</div></div>`;
+      }).join('');
+      const write = (i) => `<div class="feature-write" id="featureWrite${i}">
+          ${featureAdmin ? `<select aria-label="답글 상태"><option value="반영함">✅ 반영함</option><option value="고치는 중">🔧 고치는 중</option><option value="답변">💬 답변</option></select>` : ''}
+          <textarea rows="1" maxlength="500" placeholder="답글 쓰기" aria-label="답글"></textarea>
+          <button class="feature-mini on" onclick="featureReply(${i})">답글 달기</button></div>`;
       if (!featureItems.length) { body.innerHTML = '<div style="color:#64748b; padding:10px 0;">아직 들어온 요청이 없어요.</div>'; return; }
-      body.innerHTML = featureItems.map((x) => `
-        <div class="feature-item${x.checked ? ' done' : ''}">
+      body.innerHTML = featureItems.map((x, i) => `
+        <div class="feature-item${featureAdmin && x.checked && !(x.replies || []).some((r) => r.role === '요청자' && r.isNew) ? ' done' : ''}">
           <div class="feature-meta">${esc(x.at)} · ${esc([x.grade, x.classNum, x.name].filter(Boolean).join(' '))}${x.operation || x.level ? ' · ' + esc([x.operation, x.level].filter(Boolean).join(' ')) : ''}</div>
           <div class="feature-text">${esc(x.comment)}</div>
-          <div style="text-align:right;">${x.checked
+          ${thread(x)}${featureAdmin || (x.replies || []).length ? write(i) : `<div class="feature-meta">${x.checked ? '선생님이 확인했어요' : '아직 답글이 없어요'}</div>`}
+          ${featureAdmin && !x.canSee ? '<div class="feature-meta" style="margin:4px 0 0 14px;">로그인 없이 보낸 요청이라 답글은 전교 선생님만 볼 수 있어요</div>' : ''}
+          <div style="text-align:right; margin-top:6px;">${!featureAdmin ? '' : x.checked && !(x.replies || []).some((r) => r.role === '요청자' && r.isNew)
             ? `<span style="font-size:12px; color:#16a34a;">✓ 확인 ${esc(x.checked)}</span> <button class="feature-mini" onclick="featureMark(${x.row}, true)">확인 취소</button>`
             : `<button class="feature-mini on" onclick="featureMark(${x.row})">확인</button>`}</div>
         </div>`).join('');
@@ -1215,12 +1253,37 @@ function executeTargetSearch() {
         .catch((e) => alert(e.message))
         .finally(() => { document.getElementById('featureListBody').style.opacity = ''; });
     }
-    function openFeatureList() { featureRenderList(); document.getElementById('featureListOverlay').style.display = 'flex'; featureRefresh(); }
+    // 답글 달기: 전교 선생님은 모든 요청에, 요청한 본인은 자기 요청에
+    function featureReply(i) {
+      const x = featureItems[i], w = document.getElementById('featureWrite' + i);
+      const ta = w.querySelector('textarea'), sel = w.querySelector('select'), btn = w.querySelector('button');
+      const text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      btn.disabled = true; btn.textContent = '보내는 중…';
+      window.loginToken()
+        .then((t) => callApi('replyFeatureRequest', [{ idToken: t }, { id: x.id || '', row: x.row, at: x.at, text: text, state: sel ? sel.value : '' }]))
+        .then((res) => {
+          if (res && res.status === 'error') throw new Error(res.message);
+          ta.value = ''; ta.blur();
+          return featureRefresh();
+        })
+        .catch((e) => alert('답글을 달지 못했습니다: ' + e.message))
+        .finally(() => { btn.disabled = false; btn.textContent = '답글 달기'; });
+    }
+    function openFeatureList() {
+      featureRenderList(); document.getElementById('featureListOverlay').style.display = 'flex';
+      if (featureAdmin) { featureRefresh(); return; }
+      // 요청한 본인이 열어 보면 새 답글 표시를 지움 (이번에 연 화면에는 '새 답글'이 그대로 보임)
+      if (featureItems.some((x) => (x.replies || []).some((r) => r.role === '선생님' && r.isNew))) {
+        featureSetBadge(0);
+        window.loginToken().then((t) => callApi('readFeatureReplies', [{ idToken: t }])).catch(() => {});
+      }
+    }
     function closeFeatureList() { document.getElementById('featureListOverlay').style.display = 'none'; }
 
-    // 버튼: 전교 선생님이면 목록, 그 밖에는 요구 쓰기 창
+    // 버튼: 전교 선생님이면 목록, 보낸 요청이 있으면 내 요청 목록, 그 밖에는 요구 쓰기 창
     function openFeatureRequestModal() {
-      if (featureAdmin) return openFeatureList();
+      if (featureAdmin || featureItems.length) return openFeatureList();
       openFeatureRequestForm();
     }
     function openFeatureRequestForm() {
@@ -1249,27 +1312,16 @@ function executeTargetSearch() {
       const btn = document.getElementById('featureSubmitBtn');
       btn.disabled = true; btn.innerText = '제출 중...';
 
-      if (typeof google === 'undefined' || !google.script) {
-        alert('Apps Script 환경에서만 제출할 수 있습니다.');
-        btn.disabled = false; btn.innerText = '제출';
-        return;
-      }
-
-      google.script.run
-        .withSuccessHandler(function(res) {
-          btn.disabled = false; btn.innerText = '제출';
-          if (res && res.status === 'error') {
-            alert('오류: ' + res.message);
-            return;
-          }
-          alert('의견이 접수되었습니다. 감사합니다!');
+      // 로그인했으면 증표를 함께 보내 답글을 본인이 볼 수 있게 함 (로그인하지 않아도 요청은 보낼 수 있음)
+      (window.loginToken ? window.loginToken() : Promise.reject()).catch(() => '')
+        .then((t) => callApi('submitFeatureRequest', [{ grade, classNum, name, operation, level, comment }, t ? { idToken: t } : null]).then((res) => {
+          if (res && res.status === 'error') { alert('오류: ' + res.message); return; }
+          alert('의견이 접수되었습니다. 감사합니다!' + (t ? '\n답글이 달리면 🔧 개선요청 단추에 숫자가 보여요.' : ''));
           closeFeatureRequestModal();
-        })
-        .withFailureHandler(function(err) {
-          btn.disabled = false; btn.innerText = '제출';
-          alert('전송 중 오류가 발생했습니다: ' + err.message);
-        })
-        .submitFeatureRequest({ grade, classNum, name, operation, level, comment });
+          if (t) featureRefresh();
+        }))
+        .catch((err) => alert('전송 중 오류가 발생했습니다: ' + err.message))
+        .finally(() => { btn.disabled = false; btn.innerText = '제출'; });
     }
     // 🗑️ 기록 초기화 단계 목록 — 100칸 계산·구구단은 '모든 단계'도 고를 수 있음 (2026-11-24, 서버는 기록삭제.gs)
     const RESET_GUGU_LEVELS = ['구구단 20문항', '구구단 40문항', '구구단 72문항', '연습(20문항 미만)'];
@@ -5923,13 +5975,13 @@ setTimeout(() => {
     <span id="updateLinkWrap" style="display:none;"> | <a href="#" id="updateLink" onclick="openUpdateLog(); return false;" style="color:#6b7280;">🆕 업데이트 <span id="updateDate"></span></a></span>
   </div>
 
-  <!-- 🔧 개선요청 목록 (전교 선생님) -->
+  <!-- 🔧 개선요청 목록과 답글 (전교 선생님: 모두 / 그 밖: 본인이 보낸 것) -->
   <div id="featureListOverlay" onclick="if (event.target === this) closeFeatureList();" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:10000; align-items:center; justify-content:center;">
     <div style="background:#fff; border-radius:12px; padding:16px 20px; width:min(92vw, 640px); max-height:82vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,0.25);">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <b style="font-size:16px; color:#0f172a;">🔧 개선요청</b>
+        <b id="featureListTitle" style="font-size:16px; color:#0f172a;">🔧 개선요청</b>
         <span style="display:flex; gap:6px;">
-          <button class="feature-mini on" onclick="featureMark('all')">모두 확인</button>
+          <button id="featureAllBtn" class="feature-mini on" onclick="featureMark('all')">모두 확인</button>
           <button class="feature-mini" onclick="openFeatureRequestForm()">✏️ 새 요청 쓰기</button>
           <button onclick="closeFeatureList()" style="border:none; background:#f1f5f9; width:30px; height:30px; border-radius:8px; font-size:16px; cursor:pointer;">×</button>
         </span>
