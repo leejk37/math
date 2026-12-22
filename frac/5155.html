@@ -7,8 +7,8 @@
 <script src="../config.js"></script>
 <script src="../api.js"></script>
 <script src="frac-kit.js"></script>
-<script src="m423-common.js?v=20261217-1"></script>
-<script src="m5f-common.js?v=20261217-1"></script>
+<script src="m423-common.js?v=20261222-1"></script>
+<script src="m5f-common.js?v=20261222-1"></script>
 <!-- 🤔 도움: 진단 모드에서 문제마다 선생님 호출 버튼(교사 현황판 live.html 알림 + 평가데이터 '도움요청' 탭 기록) -->
 <script src="../help.js"></script>
 <title>대분수의 뺄셈 (받아내림이 없는 경우)</title>
@@ -17,12 +17,12 @@
 <body>
 
 <div class="header-text">대분수의 뺄셈 (받아내림이 없는 경우)</div>
-<div class="sub-text"><div class="rule-box">
+<div class="sub-text"><!-- 안내 상자: 접어 둠, 필요한 학생만 눌러서 봄 (2026-12-22) --><details class="fold5"><summary>🔎 안내 보기</summary><div class="rule-box">
   <div class="rule-title">🔎 대분수의 뺄셈: 통분한 후 자연수끼리, 분수끼리</div>
   <div class="rule-line"><span class="rule-tag">방법 1</span> 3 5/6 − 1 2/3 = 3 5/6 − 1 4/6 = <b>2 1/6</b></div>
   <div class="rule-line"><span class="rule-tag t2">방법 2</span> 가분수로 바꾸어 빼요. 3 5/6 − 1 2/3 = 23/6 − 10/6 = 13/6 = <b>2 1/6</b></div>
   <div class="rule-line"><span class="rule-tag t3">주의</span> 통분한 다음 분수 부분끼리 뺄 수 있는지 확인해요.</div>
-</div></div>
+</div></details></div>
 
 <div class="quiz-container" id="quiz"></div>
 
@@ -60,9 +60,9 @@ function generate() {
   // 3번: 계산 (2문제, 하나는 자연수 부분이 같음)
   const [p3, q3] = two(ok), w3 = R(1, 4), [r3, s3] = two(ok), [c3, e3] = ws();
   const C3 = [[p3, q3, w3, w3], [r3, s3, c3, e3]];
-  cards.push(M.card(2, `<div class="q-text">계산해 보세요.</div>` +
-    M.line(...C3.map(([x, y, a, b]) => `<div class="qbox">${F.calc(F.mx(a, x.n, x.d) + F.OP['-'] + F.mx(b, y.n, y.d), F.sub(F.v(a, x.n, x.d), F.v(b, y.n, y.d)))}</div>`)), true));
-  hints.push('통분 → 자연수끼리, 분수끼리 빼기 → 약분할 수 있으면 약분해요. 자연수 부분이 0이면 진분수로 써요.');
+  cards.push(M.card(2, `<div class="q-text">통분한 식을 쓰고 계산해 보세요. 자연수 칸은 필요 없으면 비워 두어도 돼요.</div>` +
+    M.line(...C3.map(([x, y, a, b]) => `<div class="qbox">${F.mid(F.mx(a, x.n, x.d) + F.OP['-'] + F.mx(b, y.n, y.d), a, x, b, y, '-', F.sub(F.v(a, x.n, x.d), F.v(b, y.n, y.d)))}</div>`)), true));
+  hints.push('분모 칸에 공통분모를 먼저 쓰고, 그 위에 두 분자를 써요. 가분수로 바꾸어 계산하면 자연수 칸은 비워 두어요. 통분 → 자연수끼리, 분수끼리 빼기 → 약분할 수 있으면 약분해요. 자연수 부분이 0이면 진분수로 써요.');
 
   // 4번: 계산 (3번과 같은 유형 2문제, 3번과 다른 수) — 2026-12-22 예전 5번(고르기·비교)을 빼고 넣음, 문장제는 5번으로: 찍어서 맞히지 않고 정확히 계산하는지 진단
   const key = l => ft(l[0]) + ft(l[1]);

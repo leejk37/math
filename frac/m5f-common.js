@@ -26,6 +26,10 @@
     '.prod{font-size:20px;font-weight:bold;color:#1e293b;line-height:1.9}' +
     '.word{font-size:17px;color:#1e293b;line-height:1.75;text-align:left;max-width:760px;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 16px;word-break:keep-all}' +
     '.mult-note{font-size:14px;color:#7c3aed;font-weight:bold}' +
+    // 접는 안내 상자 (2026-12-22, 혼합계산 m511-common.js와 같은 모양) — 이름을 따로 두어 4학년 분수(m421)의 모양은 바꾸지 않음
+    '.fold5>summary{display:inline-block;cursor:pointer;list-style:none;border:1.5px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:16px;padding:5px 16px;font-size:15px;font-weight:bold}.fold5>summary::-webkit-details-marker{display:none}.fold5[open]>summary{margin-bottom:10px}' +
+    '.sub-text:has(.fold5){margin-bottom:12px}' +
+    '.fraction.mid .num{display:flex;align-items:center;gap:4px}.fraction.mid .num .op{margin:0 2px}' +
     '@media (max-width:560px){.numpad{grid-template-columns:repeat(auto-fill,minmax(40px,1fr))}.tbl{font-size:15px}.tbl th,.tbl td{padding:4px 6px}}';
   var st = document.createElement('style');
   st.textContent = css;
@@ -151,6 +155,48 @@
   // 식 = 답칸
   F.calc = function (left, x) { return '<div class="eq">' + left + EQ + F.ans(x) + '</div>'; };
 
+  /* ---------- 통분 중간 칸 (비계, 2026-12-22) ----------
+   * 식 = [자연수] (□ + □)/□ = 답칸.  공통분모 칸 하나, 그 위에 분자 칸 두 개 (분모를 먼저 씀)
+   *  - 공통분모는 최소공배수·두 분모의 곱 등 공배수면 모두 맞음. 분자는 학생이 쓴 공통분모에 맞는지 봄
+   *  - 대분수는 앞에 자연수 칸이 있음: 자연수끼리 계산하면 쓰고, 가분수로 바꾸어 계산하면 비워 둠
+   *  - 받아내림이 필요한데 하지 않은 것(분자를 뺄 수 없음)은 틀림
+   */
+  F.mid = function (left, w1, x, w2, y, op, ans) {
+    var L = F.lcm(x.d, y.d), mixed = w1 || w2, c = mids(w1, x, w2, y, op, L)[0];
+    var bx = function (part, v) { return M.box(v).replace('data-kind="int"', 'data-kind="cd" data-part="' + part + '"'); };
+    var data = [w1, x.n, x.d, w2, y.n, y.d, op].join(',');
+    return '<div class="eq">' + left + EQ + '<span class="mixed mid-grp" data-mid="' + data + '">' +
+      (mixed ? '<span class="whole">' + bx('w', c.w || '') + '</span>' : '') +
+      '<span class="fraction fin mid"><span class="den">' + bx('d', L) + '</span><span class="frac-line"></span><span class="num">' + bx('a', c.a) + OP[op] + bx('b', c.b) + '</span></span></span>' +
+      EQ + F.ans(ans) + '</div>';
+  };
+  // 공통분모가 D일 때 맞는 모양들: 자연수끼리·분수끼리(필요하면 받아내림), 가분수로 바꾸기
+  function mids(w1, x, w2, y, op, D) {
+    var a = x.n * D / x.d, b = y.n * D / y.d, r = [];
+    if (op === '+') r.push({ w: w1 + w2, a: a, b: b });
+    else if (a >= b) r.push({ w: w1 - w2, a: a, b: b });
+    else r.push({ w: w1 - 1 - w2, a: a + D, b: b });
+    if (w1 || w2) r.push({ w: 0, a: w1 * D + a, b: w2 * D + b });
+    return r;
+  }
+  M.gradeExtra = function (card, paint) {
+    var all = true;
+    card.querySelectorAll('.mid-grp').forEach(function (g) {
+      var t = g.dataset.mid.split(','), n = t.slice(0, 6).map(Number), op = t[6];
+      var el = {}; g.querySelectorAll('.ans-box').forEach(function (e) { el[e.dataset.part] = e; });
+      var val = function (e) { return e && /^\d+$/.test(e.value) ? parseInt(e.value, 10) : null; };
+      var L = F.lcm(n[2], n[5]), D = val(el.d), okD = !!D && D % L === 0;
+      var vw = el.w && el.w.value !== '' ? val(el.w) : 0, va = val(el.a), vb = val(el.b), best = null;
+      mids(n[0], { n: n[1], d: n[2] }, n[3], { n: n[4], d: n[5] }, op, okD ? D : L).forEach(function (c) {
+        var m = { w: vw === c.w, a: va === c.a, b: vb === c.b }; m.s = m.w + m.a + m.b;
+        if (!best || m.s > best.s) best = m;
+      });
+      paint(el.d, okD); paint(el.a, best.a); paint(el.b, best.b);
+      if (el.w && !(best.w && el.w.value === '')) paint(el.w, best.w);   // 비워 두어도 되는 자연수 칸은 표시하지 않음
+      if (!okD || best.s < 3) all = false;
+    });
+    return all;
+  };
 
   /* ---------- 분수의 곱셈 (M522, 5221~5226) ---------- */
   F.OP['x'] = '<span class="op">×</span>';

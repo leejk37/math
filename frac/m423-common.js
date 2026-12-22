@@ -683,12 +683,13 @@
     return Array.prototype.map.call(document.querySelectorAll('.quiz-card'), function (card) {
       var ok = true;
       card.querySelectorAll('.ans-box').forEach(function (inp) {
-        if (inp.dataset.kind === 'pair') return;
+        if (inp.dataset.kind === 'pair' || inp.dataset.kind === 'cd') return;   // cd = 통분 중간 칸(m5f-common.js F.mid): 아래에서 묶어서 채점
         var good = okBox(inp);
         if (!good) ok = false;
         if (inp.dataset.kind === 'carry' && inp.value === '' && inp.getAttribute('data-ans') === '') return; // 비워 둔 받아올림 칸은 표시하지 않음
         paint(inp, good);
       });
+      if (M.gradeExtra && !M.gradeExtra(card, paint)) ok = false;   // 통분 중간 칸 (2026-12-22)
       // 순서가 바뀌어도 되는 두 수
       var groups = {};
       card.querySelectorAll('.ans-box[data-kind="pair"]').forEach(function (inp) { (groups[inp.dataset.g] = groups[inp.dataset.g] || []).push(inp); });

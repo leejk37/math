@@ -7,8 +7,8 @@
 <script src="../config.js"></script>
 <script src="../api.js"></script>
 <script src="frac-kit.js"></script>
-<script src="m423-common.js?v=20261217-1"></script>
-<script src="m5f-common.js?v=20261217-1"></script>
+<script src="m423-common.js?v=20261222-1"></script>
+<script src="m5f-common.js?v=20261222-1"></script>
 <!-- 🤔 도움: 진단 모드에서 문제마다 선생님 호출 버튼(교사 현황판 live.html 알림 + 평가데이터 '도움요청' 탭 기록) -->
 <script src="../help.js"></script>
 <title>대분수의 뺄셈 (받아내림이 있는 경우)</title>
@@ -17,12 +17,12 @@
 <body>
 
 <div class="header-text">대분수의 뺄셈 (받아내림이 있는 경우)</div>
-<div class="sub-text"><div class="rule-box">
+<div class="sub-text"><!-- 안내 상자: 접어 둠, 필요한 학생만 눌러서 봄 (2026-12-22) --><details class="fold5"><summary>🔎 안내 보기</summary><div class="rule-box">
   <div class="rule-title">🔎 분수 부분끼리 뺄 수 없으면 자연수에서 1을 받아내려요</div>
   <div class="rule-line"><span class="rule-tag">받아내림</span> 2 1/3 − 1 3/4 = 2 4/12 − 1 9/12 = <b>1 16/12</b> − 1 9/12 = <b>7/12</b></div>
   <div class="rule-line"><span class="rule-tag t2">방법 2</span> 가분수로 바꾸어 빼요. 2 1/3 − 1 3/4 = 28/12 − 21/12 = <b>7/12</b></div>
   <div class="rule-line"><span class="rule-tag t3">주의</span> 1을 받아내리면 자연수 부분은 1 작아지고, 분수 부분에는 분모만큼 분자가 커져요.</div>
-</div></div>
+</div></details></div>
 
 <div class="quiz-container" id="quiz"></div>
 
@@ -59,9 +59,9 @@ function generate() {
 
   // 3번: 계산 (2문제)
   const C3 = [[two(need), ...ws()], [two(need), ...ws()]];
-  cards.push(M.card(2, `<div class="q-text">계산해 보세요.</div>` +
-    M.line(...C3.map(([[x, y], a, b]) => `<div class="qbox">${F.calc(F.mx(a, x.n, x.d) + F.OP['-'] + F.mx(b, y.n, y.d), F.sub(F.v(a, x.n, x.d), F.v(b, y.n, y.d)))}</div>`)), true));
-  hints.push('통분 → 분수 부분끼리 뺄 수 없으면 1 받아내림 → 자연수끼리, 분수끼리 빼기');
+  cards.push(M.card(2, `<div class="q-text">통분한 식을 쓰고 계산해 보세요. 자연수 칸은 필요 없으면 비워 두어도 돼요.</div>` +
+    M.line(...C3.map(([[x, y], a, b]) => `<div class="qbox">${F.mid(F.mx(a, x.n, x.d) + F.OP['-'] + F.mx(b, y.n, y.d), a, x, b, y, '-', F.sub(F.v(a, x.n, x.d), F.v(b, y.n, y.d)))}</div>`)), true));
+  hints.push('분모 칸에 공통분모를 먼저 쓰고, 그 위에 두 분자를 써요. 가분수로 바꾸어 계산하면 자연수 칸은 비워 두어요. 통분 → 분수 부분끼리 뺄 수 없으면 1 받아내림 → 자연수끼리, 분수끼리 빼기');
 
   // 4번: 계산 (3번과 같은 유형 2문제, 3번과 다른 수) — 2026-12-22 예전 5번(고르기·비교)을 빼고 넣음, 문장제는 5번으로: 찍어서 맞히지 않고 정확히 계산하는지 진단
   const key = l => ft(l[0][0]) + ft(l[0][1]);
