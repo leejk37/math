@@ -131,7 +131,7 @@ function logError_(where, err, req) {
     delete safeReq.adminPassword; // 비밀번호는 기록하지 않음
     delete safeReq.idToken; // 학습 저장의 로그인 증표도 기록하지 않음
     // 로그인 증표(보고서·포인트의 idToken)도 기록하지 않음
-    if (Array.isArray(safeReq.args) && safeReq.args[0] && safeReq.args[0].idToken) safeReq.args[0] = { idToken: '(생략)' };
+    if (Array.isArray(safeReq.args)) safeReq.args = safeReq.args.map(function (a) { return a && a.idToken ? { idToken: '(생략)' } : a; });
     sh.appendRow([new Date(), where, String(err && err.stack || err), JSON.stringify(safeReq).slice(0, 2000)]);
   } catch (e) { /* 오류 기록 실패는 무시 */ }
 }
