@@ -73,9 +73,11 @@
   .lamp.그린 { background: var(--green); box-shadow: 0 0 6px var(--green); }
   .lamp.기록없음 { background: transparent; border: 1.5px solid var(--gray); }
   .lamp.해당없음 { background: transparent; border: 1.5px dashed #2a3654; }
-  /* 100칸 작은 불 4개(덧셈·뺄셈·곱셈·나눗셈) — H100_DOTS에 적은 학급만 (2026-12-23) */
+  /* 100칸 작은 불: 1학년 2개 · 2학년 3개 · 3~6학년 4개 (h100Ops, 2026-12-23) — 불 자리만큼 학급 상자를 넓힘 */
   .cls.h4 { width: 292px; }
-  /* 네 불을 그림(SVG) 하나로 그림 — 화면 배율이 125% 등이어도 크기가 고르게 */
+  .cls.h3 { width: 280px; }
+  .cls.one.h2 { width: 152px; }
+  /* 불을 그림(SVG) 하나로 그림 — 화면 배율이 125% 등이어도 크기가 고르게 */
   .h4d { display: flex; flex: none; margin-left: 3px; }
   .h4d circle { fill: #2a3654; }
   .h4d circle.on { fill: var(--green); }
@@ -154,7 +156,7 @@
   <span><span class="dl" style="background:var(--red)"></span> <b>레드</b> 이 학년 단계 가운데 레드(최근 5번 평균 60점 미만 등)가 있음</span>
   <span>학년 옆 「○단계」 = 그 학년이 1·2학기에 도달해야 할 단계 수</span>
   <span>이름 뒤 작은 숫자 = 이 학년 남은 단계 수</span>
-  <span>4학년 해반 작은 불 4개 = 100칸 계산 덧셈·뺄셈·곱셈·나눗셈 순서, 통과하면 초록</span>
+  <span>이름 옆 작은 불 = 100칸 계산 덧셈·뺄셈·곱셈·나눗셈 순서, 통과하면 초록 (1학년은 덧셈·뺄셈 25칸, 2학년은 곱셈까지)</span>
   <span><span class="dl" style="border:1.5px solid var(--gray)"></span> 기록 없음</span>
   <span><span class="dl" style="border:1.5px dashed #2a3654"></span> 해당 없음(아직 배울 때가 아님)</span>
 </div>
@@ -213,13 +215,13 @@ let view = store.get('view', 'all');
 if (view === 'h100' || view === 'gugu') view = 'all';   // 빼 둔 신호를 기억하고 있으면 종합으로
 // 2026-12-21: 100칸·구구단은 아직 신호등에 넣지 않음. 다시 넣으려면 ['diag', 'h100', 'gugu']
 const LAMPS = ['diag'];
-// 이름 옆에 100칸 작은 초록불 4개를 보일 학급: '학년|반' (여러 반이면 쉼표로 추가). 이름 옆 큰 신호등 색에는 넣지 않음 (2026-12-23)
-const H100_DOTS = ['4|해반'];
+// 이름 옆 100칸 작은 불: 1학년 2개(덧셈·뺄셈) · 2학년 3개(+곱셈) · 3~6학년 4개(+나눗셈). 이름 옆 큰 신호등 색에는 넣지 않음 (2026-12-23)
 const H100_OPS = ['덧셈', '뺄셈', '곱셈', '나눗셈'];
+const h100Ops = (g) => H100_OPS.slice(0, g === '1' ? 2 : g === '2' ? 3 : 4);
 const h100Dots = (s) => {
-  if (!H100_DOTS.includes(s.g + '|' + s.c)) return '';
-  const st = H100_OPS.map((op) => ((((s.d && s.d.h) || []).find((x) => x[0] === op)) || [])[2] || '미응시');
-  return `<span class="h4d" title="${esc('100칸 — ' + H100_OPS.map((op, i) => op + ': ' + st[i]).join(' · '))}"><svg width="28" height="7" viewBox="0 0 28 7" aria-hidden="true">${st.map((v, i) => `<circle cx="${3.5 + i * 7}" cy="3.5" r="2.6" class="${v === '통과' ? 'on' : ''}"/>`).join('')}</svg></span>`;
+  const ops = h100Ops(s.g), w = ops.length * 7;
+  const st = ops.map((op) => ((((s.d && s.d.h) || []).find((x) => x[0] === op)) || [])[2] || '미응시');
+  return `<span class="h4d" title="${esc((s.g === '1' ? '25칸 — ' : '100칸 — ') + ops.map((op, i) => op + ': ' + st[i]).join(' · '))}"><svg width="${w}" height="7" viewBox="0 0 ${w} 7" aria-hidden="true">${st.map((v, i) => `<circle cx="${3.5 + i * 7}" cy="3.5" r="2.6" class="${v === '통과' ? 'on' : ''}"/>`).join('')}</svg></span>`;
 };
 const LAMP_NAME = { diag: '단계 진단', h100: '100칸', gugu: '구구단' };
 
@@ -341,7 +343,7 @@ function draw() {
     Object.keys(by[g]).sort(clsOrder).forEach((cls) => {
       const list = by[g][cls], cc = count(list);
       const cols = g === '1' ? 1 : 2, rows = Math.ceil(list.length / cols);
-      html += `<div class="cls g${esc(g)} ${cols === 1 ? 'one' : ''} ${H100_DOTS.includes(g + '|' + cls) ? 'h4' : ''}"><div class="ch"><span>${esc(g)}-${esc(cls)}</span>
+      html += `<div class="cls g${esc(g)} ${cols === 1 ? 'one' : ''} h${h100Ops(g).length}"><div class="ch"><span>${esc(g)}-${esc(cls)}</span>
         <span class="cnt"><i>🟢 ${cc.그린}</i><i>🟠 ${cc.앰버}</i><i>🔴 ${cc.레드}</i></span></div>
         <div class="plates" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rows}, auto)">`;
       list.forEach((s) => {
