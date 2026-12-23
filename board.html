@@ -49,6 +49,7 @@
   /* 학년별 요약 줄 + 학급 상자를 한 화면에 빽빽하게 (학급 상자는 학년 순서로 흘러감) */
   .gsum { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--sub); margin: 0 4px 8px; }
   .gsum b { color: var(--ink); }
+  .gsum .rq { color: #93c5fd; font-weight: 700; }   /* 도달해야 할 단계 수 */
   .classes { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
   .cls { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; width: 256px; }
   .cls.one { width: 134px; }   /* 1학년: 한 줄 세로 */
@@ -151,6 +152,7 @@
     (단계 통과 = 80점 이상 3번 + 시간 반평균 수준)</span>
   <span><span class="dl" style="background:var(--amber)"></span> <b>앰버</b> 아직 통과 못 한 이 학년 단계가 남음</span>
   <span><span class="dl" style="background:var(--red)"></span> <b>레드</b> 이 학년 단계 가운데 레드(최근 5번 평균 60점 미만 등)가 있음</span>
+  <span>학년 옆 「○단계」 = 그 학년이 1·2학기에 도달해야 할 단계 수</span>
   <span>이름 뒤 작은 숫자 = 이 학년 남은 단계 수</span>
   <span>4학년 해반 작은 불 4개 = 100칸 계산 덧셈·뺄셈·곱셈·나눗셈 순서, 통과하면 초록</span>
   <span><span class="dl" style="border:1.5px solid var(--gray)"></span> 기록 없음</span>
@@ -307,6 +309,12 @@ const lampOf = (s, v) => {
 };
 // 단계 구분: 0 아래 학년 · 1 이번 학년(다른 학기) · 2 이번 학기 · 3 그 밖
 const KIND = ['아래 학년', '이번 학년', '이번 학기', '그 밖'];
+// 학년마다 도달해야 할 단계 수(1학기·2학기) — 서버 BOARD_REQ([영역, 학년, 학기, 시작, 끝])로 셈. 단계를 바꾸면 저절로 따라 바뀜 (2026-12-23)
+const reqCount = (g) => {
+  const n = [0, 0];
+  (data.req || []).forEach((q) => { if (String(q[1]) === String(g)) n[q[2] - 1] += q[4] - q[3] + 1; });
+  return { all: n[0] + n[1], s1: n[0], s2: n[1] };
+};
 const todoCount = (s) => ((s.d && s.d.a) || []).reduce((t, a) => t + a.s.filter((x) => (x[1] === 1 || x[1] === 2) && x[2] !== '그린').length, 0);
 function draw() {
   if (!data) return;
@@ -328,7 +336,8 @@ function draw() {
   let sum = '', html = '';
   Object.keys(by).sort((a, b) => a - b).forEach((g) => {
     const all = Object.values(by[g]).flat(), c = count(all);
-    sum += `<span><b>${esc(g)}학년</b> ${all.length}명 · 🟢 ${c.그린} 🟠 ${c.앰버} 🔴 ${c.레드}</span>`;
+    const rq = reqCount(g);
+    sum += `<span><b>${esc(g)}학년</b>${rq.all ? ` <span class="rq" title="${esc(g)}학년이 도달해야 할 단계 진단 ${rq.all}개 (1학기 ${rq.s1}개, 2학기 ${rq.s2}개)">${rq.all}단계</span>` : ''} ${all.length}명 · 🟢 ${c.그린} 🟠 ${c.앰버} 🔴 ${c.레드}</span>`;
     Object.keys(by[g]).sort(clsOrder).forEach((cls) => {
       const list = by[g][cls], cc = count(list);
       const cols = g === '1' ? 1 : 2, rows = Math.ceil(list.length / cols);
