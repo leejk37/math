@@ -72,6 +72,14 @@
   table.t { border-collapse: collapse; font-size: 14px; width: 100%; }
   table.t th, table.t td { border: 1px solid var(--line); padding: 6px 8px; text-align: center; }
   table.t th { background: #f1f5f9; }
+  .tw { overflow-x: auto; }
+  table.h100 td, table.h100 th { white-space: nowrap; }
+  table.h100 td.no, table.h100 small { color: var(--sub); }
+  /* 100칸 작은 불: 통과하면 초록 (전교 현황판 이름 옆 작은 불과 같은 뜻) */
+  .h4 { display: flex; justify-content: center; gap: 12px; min-height: 46px; margin: 2px 0 8px; align-items: center; }
+  .h4 i { display: block; width: 24px; height: 24px; border-radius: 50%; margin: 0 auto 2px; background: #e5e7eb; border: 2px solid #d1d5db; }
+  .h4 i.on { background: var(--green); border-color: #86efac; box-shadow: 0 0 10px rgba(22,163,74,.6); }
+  .light .h4 span { font-size: 12px; }
   details summary { cursor: pointer; font-weight: 700; }
   @media (max-width: 560px) { .lights { grid-template-columns: 1fr; } .ar { flex-direction: column; gap: 4px; } }
 </style>
@@ -180,8 +188,35 @@ function advice(x) {
   return out.join(' ');
 }
 
-// 2026-12-21: 100칸·구구단은 아직 신호등에 넣지 않음 (다시 넣으려면 true)
+// 2026-12-21: 100칸·구구단은 아직 신호등에 넣지 않음 (다시 넣으려면 true) — 큰 불·할 일·구구단 표
 const SHOW_FLUENCY = false;
+// 2026-12-24: 100칸 계산 결과는 보여 줌 (작은 불 + 결과 표). 큰 신호등 색에는 넣지 않음. 숨기려면 false
+const SHOW_H100 = true;
+const secKo = (s) => { s = Math.round(s); return s < 60 ? `${s}초` : `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ''}`; };
+// x = [계산, 구분, 판정, 가장 빠른 기록, 통과 시간, 푼 횟수, [[칸수, 점수, 시간, 푼 횟수, 정답률 넘음]], 정답률 기준]
+function h100Card(list) {
+  const goal = ME.g === '1' ? 25 : 100, cols = goal === 25 ? [25] : [25, 50, 100];
+  const cell = (x, n) => {
+    let r = (x[6] || []).find((y) => y[0] === n);
+    if (!r && n === goal && x[3] != null) r = [n, null, x[3], x[5], 1];   // 새로 계산하기 전의 표
+    if (!r) return '<td class="no">-</td>';
+    return `<td>${r[1] != null ? `<b>${r[1]}점</b> · ` : ''}${secKo(r[2])}<br><small>${r[3]}번 풀었어요</small></td>`;
+  };
+  const say = (x) => {
+    if (x[2] === '통과') return '🟢 통과';
+    if (!x[5]) return (x[6] || []).length || x[2] === '미통과' ? `⚪ ${goal}칸에 도전해 보세요` : '⚪ 아직 안 풂';
+    if (x[3] == null) return `🟠 정답률 ${x[7] || 95}% 이상이 되도록 정확하게`;
+    return x[4] != null && x[3] > x[4] ? `🟠 ${secKo(Math.ceil(x[3] - x[4]))} 더 빠르게` : '🟠 조금만 더';
+  };
+  const plus = (String(R.h100 || '').match(/반평균\s*\+\s*(\d+)/) || [])[1];
+  return `<div class="card"><h2>💯 나의 100칸 계산 결과</h2><div class="tw"><table class="t h100"><tr><th>계산</th>`
+    + cols.map((n) => `<th>${n}칸</th>`).join('') + `<th>${goal}칸 통과 시간</th><th>지금은</th></tr>`
+    + list.map((x) => `<tr><th>${esc(x[0])}</th>${cols.map((n) => cell(x, n)).join('')}<td>${x[4] != null ? secKo(x[4]) + ' 안' : '-'}</td><td>${say(x)}</td></tr>`).join('')
+    + `</table></div><div class="rule">🟢 <b>통과</b>: ${goal}칸을 정답률 ${(list[0] && list[0][7]) || 95}% 이상으로, 통과 시간 안에 풀면 돼요.${plus ? ` 통과 시간 = 우리 반 평균 시간 + ${plus}초` : ''}<br>
+      칸마다 가장 잘한 기록이 보여요 (정답률이 충분한 기록 가운데 가장 빠른 것). 100칸 계산은 위의 「단계 진단」 불 색에는 들어가지 않아요.</div></div>`;
+}
+const h100Light = (list) => `<div class="light"><div class="h4">${list.map((x) =>
+  `<div><i class="${x[2] === '통과' ? 'on' : ''}"></i><span>${esc(x[0])}</span></div>`).join('')}</div><b>${ME.g === '1' ? '25칸' : '100칸'} 계산</b><span>${list.length}가지 중 <b style="display:inline">${list.filter((x) => x[2] === '통과').length}가지</b> 통과</span></div>`;
 
 function draw(res) {
   const d = ME.d || {}, areas = d.a || [];
@@ -197,12 +232,14 @@ function draw(res) {
   h += `<div class="card"><div class="me">${esc(ME.g)}학년 ${esc(ME.c)} ${esc(ME.n)}번 ${esc(ME.name)}</div>
     <div class="lights">
       ${light('단계 진단', ME.diag, grade.length ? `${ME.g}학년 단계 ${grade.length}개 중 <b style="display:inline">${greenN}개</b> 초록불` : '')}
-      ${SHOW_FLUENCY ? light('100칸 계산', ME.h100, hList.length ? `${hList.length}가지 중 ${hPass}가지 통과` : '') : ''}
+      ${SHOW_FLUENCY ? light('100칸 계산', ME.h100, hList.length ? `${hList.length}가지 중 ${hPass}가지 통과` : '') : SHOW_H100 && hList.length ? h100Light(hList) : ''}
       ${SHOW_FLUENCY ? light('구구단', ME.gugu, gg ? `2~9단 중 ${ggPass}개 단 통과` : '') : ''}
     </div>
     <div class="rule">🟢 <b>초록불</b>: 한 단계에서 <b>${R.reach}점 이상을 ${R.times}번</b> 받고, 가장 잘 푼 3번의 시간이 반 평균에서 많이 늦지 않으면 그 단계는 초록불이에요.
       <b>${esc(ME.g)}학년 모든 단계</b>가 초록불이면 단계 진단도 초록불! (${esc(ME.g)}학년을 다 통과하면 아래 학년 내용도 이해한 거예요)<br>
       🔴 <b>빨간불</b>: 최근 점수 평균이 ${R.amber}점보다 낮거나, 주황불인데 시간도 많이 느린 단계가 있어요.</div></div>`;
+
+  if (SHOW_H100 && hList.length) h += h100Card(hList);
 
   // 다음에 할 일 (최대 4개): 빨간불 → 주황불(초록불에 가까운 것부터) → 안 푼 단계(이번 학기 먼저) → 100칸 → 구구단
   const todo = [];
@@ -236,12 +273,7 @@ function draw(res) {
         <span>밑줄 없음 = 아래 학년(신호등에는 들어가지 않아요) · 「2/${R.times}」 = ${R.reach}점 이상 받은 횟수 · 🐢 = 시간이 많이 느림 · ★ = 최근에 푼 단계</span></div>`
     + '</div>';
 
-  // 100칸·구구단
-  if (SHOW_FLUENCY && hList.length) {
-    h += `<div class="card"><h2>💯 100칸 계산</h2><table class="t"><tr><th>계산</th><th>결과</th><th>나의 가장 빠른 기록<br><small>(정답률 95% 이상)</small></th><th>통과 시간</th></tr>`
-      + hList.map((x) => `<tr><td>${esc(x[0])}</td><td>${x[2] === '통과' ? '🟢 통과' : x[2] === '미통과' ? '🔴 아직' : '⚪ 안 풂'}</td><td>${x[3] != null ? x[3] + '초' : '-'}</td><td>${x[4] != null ? x[4] + '초 안' : '-'}</td></tr>`).join('')
-      + `</table><div class="rule">통과 시간 = 우리 반 평균 시간 + ${esc(String(R.h100 || '').replace(/[^0-9]/g, '') || '30')}초</div></div>`;
-  }
+  // 구구단
   if (SHOW_FLUENCY && gg) {
     h += `<div class="card"><h2>✖️ 구구단</h2><div class="chips">`
       + ggD.map(([k, x]) => `<span class="cp ${x[2] === '통과' ? '그린' : x[2] === '미통과' ? '레드' : x[2] === '진행 중' ? '앰버' : '미응시'}" style="cursor:default">${k}단 ${x[1] ? x[0] + '/' + x[1] : '-'}</span>`).join('')

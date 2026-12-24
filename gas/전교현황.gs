@@ -528,7 +528,23 @@ function boardBuild_(o) {
           var state = pass ? '통과' : tried ? '미통과' : '미응시';
           if (kind === '필수' && state === '미통과') hFail = true;
           if (state !== '통과' && (kind === '이번 학기' || state === '미응시')) hAmber = true;
-          hOut.push([q[0], kind === '필수' ? 0 : 1, state, best ? best.sec : null, limit, list.length]);
+          // 내 신호등에 보일 칸 수별 결과 (2026-12-24): [칸수, 점수, 시간(초), 푼 횟수, 정답률 기준을 넘었나]
+          //   정답률 기준을 넘은 기록 가운데 가장 빠른 것, 없으면 점수가 가장 높은 것
+          var sizes = [];
+          Object.keys(hs).forEach(function (sn) {
+            var ms = sn.match(/단계:\s*(\S+)\s*(\d+)칸/);
+            if (!ms || ms[1] !== q[0]) return;
+            var need = Number(((o.h100Std || {})[sn] || {}).rate) || 95, top = null;
+            hs[sn].forEach(function (x) {
+              if (!(x.score >= 0)) return;
+              if (!top) { top = x; return; }
+              var a = x.score >= need, b = top.score >= need;
+              if (a !== b ? a : a ? x.sec < top.sec : x.score > top.score || (x.score === top.score && x.sec < top.sec)) top = x;
+            });
+            if (top) sizes.push([Number(ms[2]), top.score, top.sec, hs[sn].length, top.score >= need ? 1 : 0]);
+          });
+          sizes.sort(function (a, b) { return a[0] - b[0]; });
+          hOut.push([q[0], kind === '필수' ? 0 : 1, state, best ? best.sec : null, limit, list.length, sizes, rate]);
           db.push(base(['100칸 계산', q[0], kind, state, '', '', best ? best.sec : '', limit == null ? '' : limit, list.length, '']));
         });
         var hLamp = !hApplicable ? BOARD_NA : !hAny ? BOARD_GRAY : hFail ? BOARD_RED : hAmber ? BOARD_AMBER : BOARD_GREEN;
