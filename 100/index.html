@@ -30,11 +30,11 @@
   .info .k { font-size: 12px; color: var(--sub); } .info .v { font-size: 20px; font-weight: bold; font-variant-numeric: tabular-nums; }
   .info .v small { font-size: 13px; color: var(--sub); font-weight: normal; }
   /* 푸는 동안에는 기록 상자·안내 글을 감추고 100칸만 보이게 (끝나면 다시 보임) — 2026-12-20 */
-  .wrap.playing #info, .wrap.playing #startText { display: none; }
+  .wrap.playing #info { display: none; }
   .how { text-align: center; margin: 0 0 12px; color: #334155; font-size: 15px; line-height: 1.6; }
   .start { text-align: center; padding: 26px 10px; border: 2px dashed #bae6fd; border-radius: 14px; margin-bottom: 14px; }
   .start p { margin: 6px 0 16px; color: #334155; line-height: 1.7; }
-  .start .btn { font-size: 20px; padding: 14px 50px; }
+  .start .btn { font-size: 20px; padding: 14px 50px; margin: 4px; }
   select { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
 
   .gridbox { overflow-x: auto; }
@@ -74,19 +74,34 @@
     .wrap { padding-left: 2px; padding-right: 2px; }
     .play .gridbox { width: 100%; }
     table.g { width: 100%; max-width: 480px; table-layout: fixed; }
-    table.g th, table.g td { width: auto; height: 34px; border-width: 1px; }
+    table.g th, table.g td { width: auto; height: var(--row, 32px); border-width: 1px; line-height: 1; }
     table.g th.corner, table.g th[data-r] { font-size: 16px; }
     table.g.div th.corner { width: 20px; }   /* 나눗셈은 왼쪽 줄이 비어 있어 좁게 */
     table.g td input, table.g th { font-size: 17px; }
-    table.g td.div { height: 38px; }
     table.g td .dv { left: 2px; top: 1px; font-size: 13px; line-height: 14px; }
-    table.g td.div input { padding-top: 14px; }
+    table.g td input { height: calc(var(--row, 32px) - 1px); line-height: 1; }
+    table.g td.div input { padding-top: 13px; }
     table.g td.bad input { font-size: 14px; padding: 0 0 14px 2px; }
     table.g td.div.bad input { padding: 15px 0 0 3px; }
     table.g td .fix { right: 2px; bottom: 1px; font-size: 14px; line-height: 16px; }
     .play { flex-direction: column; align-items: center; }   /* 좁은 화면은 키패드를 표 아래로 */
     .pad { position: static; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 320px; }
-    .pad button { height: 52px; }
+    /* 푸는 동안 표·숫자키·[다 풀었어요]가 한 화면에: 칸·키 높이는 fitPhone()이 화면 높이에 맞춤 (2026-12-26) */
+    .wrap { padding-top: 2px; }
+    .wrap.playing { padding-bottom: 2px; }
+    .bar { padding: 5px 10px; margin-bottom: 6px; gap: 2px 10px; font-size: 14px; line-height: 1.3; position: static; }
+    .bar b.who { font-size: 14px; } .bar .timer { font-size: 19px; }
+    .bar select { font-size: 14px; padding: 3px 6px; }
+    .play { gap: 6px; }
+    .pad { grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 5px; max-width: 360px; }
+    .pad button { height: var(--key, 40px); font-size: 20px; line-height: 1; padding: 0; border-radius: 9px; }
+    .pad button.del { font-size: 18px; }
+    /* 키 차례: 7 8 9 ⌫ / 4 5 6 0 / 1 2 3 다음 */
+    .pad button[data-k="7"], .pad button[data-k="8"], .pad button[data-k="9"] { order: 1; } .pad button[data-k="⌫"] { order: 2; }
+    .pad button[data-k="4"], .pad button[data-k="5"], .pad button[data-k="6"] { order: 3; } .pad button[data-k="0"] { order: 4; }
+    .pad button[data-k="1"], .pad button[data-k="2"], .pad button[data-k="3"] { order: 5; } .pad button[data-k="다음"] { order: 6; }
+    .wrap.playing .actions { margin-top: 6px; gap: 8px; flex-wrap: nowrap; padding-right: 58px; }   /* 오른쪽은 ✏️ 단추 자리 */
+    .wrap.playing .actions .btn { flex: 1 1 0; padding: 0 4px; height: 38px; font-size: 14px; line-height: 1; white-space: nowrap; }
   }
 </style>
 </head>
@@ -101,12 +116,9 @@
 
   <div class="info" id="info"></div>
 
-  <div class="how" id="startText"></div>
-
-  <!-- 나눗셈: 시작 전에 칸 이동 방향 고르기 (고르면 시간이 시작됨) -->
+  <!-- 나눗셈: 시작 전에 칸 이동 방향 고르기 (시간은 첫 숫자를 쓸 때 시작됨) -->
   <div class="start hidden" id="dirBox">
-    <p><b>칸을 어느 방향으로 풀까요?</b><br>
-      <small>➡ 가로: 한 줄씩 오른쪽으로 · ⬇ 세로: 위에서 아래로 (같은 수로 계속 나누기)</small></p>
+    <p><b>칸을 어느 방향으로 풀까요?</b></p>
     <button class="btn main" id="dirRow" type="button">➡ 가로로 풀기</button>
     <button class="btn main" id="dirCol" type="button">⬇ 세로로 풀기</button>
   </div>
@@ -134,12 +146,6 @@
   ];
   var OPS = ['덧셈', '뺄셈', '곱셈', '나눗셈'];   // 고르는 순서
   var SIGN = { '곱셈': '×', '나눗셈': '÷', '덧셈': '+', '뺄셈': '−' };
-  var HOW = {
-    '곱셈': '왼쪽 수 × 위쪽 수를 칸에 써요.',
-    '나눗셈': '칸 왼쪽 위의 작은 수를 위쪽 수로 나눈 몫을 써요.',
-    '덧셈': '왼쪽 수 + 위쪽 수를 칸에 써요.',
-    '뺄셈': '왼쪽 수 − 위쪽 수를 칸에 써요.'
-  };
 
   // 화면에는 단계 번호 없이 보임: '6단계: 나눗셈 100칸' → '나눗셈 100칸' (저장하는 이름은 그대로, 2026-12-26)
   function shown(name) { return String(name).replace(/^\d+단계:\s*/, ''); }
@@ -179,9 +185,6 @@
     var s = STAGES.filter(function (x) { return x[0] === name; })[0] || STAGES[2];
     stage = { name: s[0], op: s[1], cells: s[2], rows: s[2] === 100 ? 10 : 5, cols: s[2] === 25 ? 5 : 10 };
     $('stageName').textContent = shown(stage.name);
-    $('startText').innerHTML = HOW[stage.op] + (stage.op === '나눗셈'
-      ? ' 몫은 한 자리라서 <b>쓰면 저절로 다음 칸</b>(고른 방향)으로 가요.'
-      : ' 답을 쓰면 <b>저절로 다음 칸</b>으로 가요.') + ' <b>정확하게</b>가 먼저예요.';
     drawInfo();
   }
 
@@ -237,6 +240,7 @@
       inp.addEventListener('focus', function () { focusCell(k, true); });
       inp.addEventListener('input', function () {
         inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, maxDigits());
+        if (inp.value) startClock();
         if (inp.value.length >= needDigits(k)) next();
       });
       inp.addEventListener('keydown', function (e) {
@@ -289,13 +293,14 @@
         if (k === '⌫') { if (inp.value) inp.value = inp.value.slice(0, -1); else if (order.indexOf(cur) > 0) backCell(); return; }
         if (k === '다음') return next();
         if (inp.value.length < maxDigits()) inp.value += k;
+        startClock();
         if (inp.value.length >= needDigits(cur)) next();
       });
     });
   }
 
   // ---------- 시작 · 끝 ----------
-  // 나눗셈이면 먼저 방향을 고르게 하고, 고르면 begin()으로 시작
+  // 나눗셈이면 먼저 방향을 고르게 하고, 고르면 begin()으로 문제를 보여 줌
   function start() {
     if (started) return;
     $('bar').parentNode.classList.add('playing');
@@ -309,6 +314,12 @@
       return;
     }
     begin();
+  }
+  // 첫 숫자가 칸에 들어가는 순간부터 시간을 잼 (2026-12-26)
+  function startClock() {
+    if (t0 || !started || finished) return;
+    t0 = Date.now();
+    timerId = setInterval(function () { seconds = Math.floor((Date.now() - t0) / 1000); $('timer').textContent = fmt(seconds); }, 250);
   }
   function chooseDir(d) {
     dir = d;
@@ -326,13 +337,36 @@
     build();
     $('pad').classList.remove('hidden');
     $('doneBtn').classList.remove('hidden');
-    t0 = Date.now(); seconds = 0;
-    timerId = setInterval(function () { seconds = Math.floor((Date.now() - t0) / 1000); $('timer').textContent = fmt(seconds); }, 250);
+    clearInterval(timerId); t0 = 0; seconds = 0; $('timer').textContent = '0:00';   // 시간은 첫 숫자를 쓸 때부터 (startClock)
+    fitPhone();
+    setTimeout(function () { fitPhone(); if (embedded) try { window.parent.scrollTo(0, 0); } catch (e) {} }, 60);   // 첫 화면이 위쪽을 감춘 뒤 한 번 더
     focusCell(order[0]);
     reportHeight();
   }
 
+  // 스마트폰: 첫 화면 창 높이에 맞춰 칸·숫자키 높이를 정함 → 표·숫자키·[다 풀었어요]가 한 화면에 (2026-12-26)
+  function fitPhone() {
+    var wrap = $('bar').parentNode;
+    if (!started || finished || !window.matchMedia('(max-width: 640px)').matches) return;
+    var H = window.innerHeight, top = 0;
+    if (embedded) try {
+      H = window.parent.innerHeight;
+      top = window.frameElement.getBoundingClientRect().top + window.parent.scrollY;
+    } catch (e) { return; }
+    var div = stage.op === '나눗셈', lines = stage.rows + 1;
+    var set = function (row, key) { wrap.style.setProperty('--row', row + 'px'); wrap.style.setProperty('--key', key + 'px'); };
+    var minRow = div ? 31 : 26, maxRow = div ? 42 : 40, key = 40;
+    set(minRow, key);
+    var last = document.querySelector('.actions').getBoundingClientRect().bottom + window.scrollY;
+    var room = H - top - last - 10;            // 남는(+) 또는 모자라는(−) 높이
+    if (room < 0) { key = Math.max(32, key + Math.floor(room / 3)); room = 0; }
+    set(Math.min(maxRow, minRow + Math.floor(room / lines)), key);
+  }
+  window.addEventListener('resize', fitPhone);
+  if (embedded) try { window.parent.addEventListener('resize', fitPhone); } catch (e) {}
+
   function finish() {
+    if (!t0) { focusCell(order[0]); return; }   // 아직 한 칸도 안 썼으면 끝내지 않음
     var empty = cells.filter(function (c, k) { return !input(k).value; }).length;
     (empty ? ask('아직 ' + empty + '칸이 비어 있어요. 이대로 끝낼까요? (빈칸은 틀린 것으로 셉니다)') : Promise.resolve(true)).then(function (ok) {
       if (!ok) { next(); return; }
@@ -437,7 +471,7 @@
   }
 
   function exit() {
-    var busy = (started && !finished) || (lastPack && session);
+    var busy = (started && !finished && t0) || (lastPack && session);
     (busy ? ask('풀던 기록이 저장되지 않습니다. 계산 선택으로 돌아갈까요?') : Promise.resolve(true)).then(function (ok) {
       if (!ok) return;
       if (embedded) post({ type: 'frac-exit' }); else location.href = '../';
@@ -470,7 +504,7 @@
     };
     setStage(STAGES[2][0]);
   }
-  start();   // 단계를 고르고 들어오면 기다리지 않고 바로 100칸이 나오고 시간이 시작됨
+  start();   // 단계를 고르고 들어오면 기다리지 않고 바로 100칸이 나옴 (시간은 첫 숫자를 쓸 때부터)
   reportHeight();
 })();
 </script>
