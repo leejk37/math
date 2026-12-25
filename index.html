@@ -3472,7 +3472,7 @@ setTimeout(() => {
         if (lv <= 2) return i < 5 ? '모으기' + nums.sort((a, b) => a - b).join() : '가르기' + [Math.max(...nums), Math.min(...nums)].join();
         if (type === 'add' && (lv === 3 || lv === 4)) return nums.sort((a, b) => a - b).join();
         if (type === 'add' && lv === 5) return i < 3 ? nums[0] + '+' + nums[1] : nums[0] + '+' + (nums[1] - nums[0]);
-        if (type === 'sub' && lv === 4) return i < 3 ? nums[0] + '-' + nums[1] : nums[0] + '-' + (nums[0] - nums[1]);
+        if (type === 'sub' && lv === 4) return i < 5 ? nums[0] + '-' + nums[1] : nums[0] + '-' + (nums[0] - nums[1]);
         const copy = card.cloneNode(true);
         copy.querySelectorAll('.question-num, button').forEach(e => e.remove());
         return copy.textContent.replace(/[\s=]/g, '');
@@ -5084,50 +5084,33 @@ setTimeout(() => {
     let expectedAnswersSubLevel4 = [];
     let orderedInputsSubLevel4 = [];
 
+    // 문제 1~5: 13 − 5 = □ (계산) / 문제 6~10: 13 − □ = 8 (빼는 수 구하기) — 2026-12-25, 전에는 3개 + 2개
+    // 받아내림이 있는 (십몇) − (몇)은 모두 36가지 → 골고루 섞어 서로 다른 10개를 뽑음
     function generateSubLevel4() {
       const container = document.getElementById('sub-quizGrid');
       container.innerHTML = '';
       container.style.gridTemplateColumns = '';
       expectedAnswersSubLevel4 = [];
 
-      for (let i = 0; i < 5; i++) {
-        let base, onesDigit;
-        do { base = randSub(11, 19); onesDigit = base % 10; } while (onesDigit === 9);
-        const C = randSub(onesDigit + 1, 9);
-        const ans = base - C;
+      const pool = [];
+      for (let base = 11; base <= 18; base++) for (let c = base - 9; c <= 9; c++) pool.push({ base, c });
+      shuffleSub(pool);
 
-        if (i === 3 || i === 4) {
-          // 💡 4~5번: 감수 자리를 □로 바꿔 "피감수 − □ = 차" 형태 — [2수01-09] 반영
-          // 피감수(11~19 두 자리) · 감수(9 이하) · 결과(9 이하)는 기존 생성 로직이 이미 보장
-          expectedAnswersSubLevel4.push(C);
-          const cardHTML = `
-          <div class="math-card" id="sub-card-4-${i}">
-              <div class="question-num">문제 ${i + 1}</div>
-              <div class="problem-display">
-                  <div class="number-tile">${base}</div>
-                  <div class="operator">−</div>
-                  <input type="text" class="math-input ans-input" maxlength="1">
-                  <div class="operator">=</div>
-                  <div class="number-tile">${ans}</div>
-              </div>
-          </div>`;
-          container.innerHTML += cardHTML;
-          continue;
-        }
-
-        expectedAnswersSubLevel4.push(ans);
-        const cardHTML = `
+      for (let i = 0; i < 10; i++) {
+        const { base, c } = pool[i], diff = base - c, findSub = i >= 5;
+        const blank = '<input type="text" class="math-input ans-input" maxlength="1">';
+        expectedAnswersSubLevel4.push(findSub ? c : diff);
+        container.innerHTML += `
         <div class="math-card" id="sub-card-4-${i}">
-            <div class="question-num">문제 ${i + 1}</div>
+            <div class="question-num">문제 ${i + 1}${findSub ? ' (빼는 수)' : ''}</div>
             <div class="problem-display">
                 <div class="number-tile">${base}</div>
                 <div class="operator">−</div>
-                <div class="number-tile">${C}</div>
+                ${findSub ? blank : `<div class="number-tile">${c}</div>`}
                 <div class="operator">=</div>
-                <input type="text" class="math-input ans-input" maxlength="1">
+                ${findSub ? `<div class="number-tile">${diff}</div>` : blank}
             </div>
         </div>`;
-        container.innerHTML += cardHTML;
       }
       orderedInputsSubLevel4 = Array.from(container.querySelectorAll('.math-input'));
       if (orderedInputsSubLevel4.length > 0) orderedInputsSubLevel4[0].focus();
@@ -5137,7 +5120,7 @@ setTimeout(() => {
     function gradeSubLevel4() {
       let correctCount = 0;
       let results = [];
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 10; i++) {
         const card = document.getElementById(`sub-card-4-${i}`);
         const inputEl = card.querySelector('.math-input');
         const ans = parseInt(inputEl.value);
@@ -5146,7 +5129,7 @@ setTimeout(() => {
         markSubCard(card, isCorrect);
         if (isCorrect) { correctCount++; results.push('O'); } else { results.push('X'); }
       }
-      return { score: correctCount * 20, results: results };
+      return { score: correctCount * 10, results: results };
     }
 
     // ==========================================

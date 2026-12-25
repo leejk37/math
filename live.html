@@ -121,6 +121,8 @@
   .rankline { font-size: 13px; padding: 6px 0 4px; border-top: 1px dashed var(--line); }
   .m.O { background: var(--o); } .m.X { background: var(--x); } .m.S { background: #d99a12; }
   /* 구구단: 표시 아래에 문항별 걸린 시간 */
+  .mpart { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; flex: 0 0 auto; }
+  .mpart > small { flex: 0 0 100%; font-size: 11px; color: var(--sub); line-height: 1.2; }
   .mt { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
   .mt small { font-size: 10px; color: var(--sub); line-height: 1; }
   .gu-key { font-size: 11px; color: var(--sub); margin-top: 3px; }
@@ -673,7 +675,15 @@ function marks(str, r) {
     return `<span class="who-wrong" style="margin:0"><b>${esc(p[1] || '')}</b>${p.length > 2 ? ' · ' + esc(p.slice(2).join(' · ')) : ''}</span>`;
   }
   const g = guTimes(r), s = String(str || '');
-  if (!g) return s.split('').map((m, i) => `<span class="m ${m}" title="Q${i + 1}">${i + 1}</span>`).join('');
+  if (!g) {
+    const one = s.split('').map((m, i) => `<span class="m ${m}" title="Q${i + 1}">${i + 1}</span>`);
+    // 뺄셈 4단계(10문제): 계산(1~5)과 빼는 수 □(6~10)를 나누어 맞은 수를 보여 줌 (2026-12-25)
+    if (r && r.op === '뺄셈' && /^4단계/.test(String(r.level || '')) && s.length === 10) {
+      const part = (a, b, name) => `<span class="mpart"><small>${name} <b>${(s.slice(a, b).match(/O/g) || []).length}/5</b></small>${one.slice(a, b).join('')}</span>`;
+      return part(0, 5, '계산') + part(5, 10, '□');
+    }
+    return one.join('');
+  }
   return s.split('').map((m, i) => {
     const x = g.list[i]; if (!x) return `<span class="m ${m}">${i + 1}</span>`;
     const c = m === 'O' && x.t > g.thr ? 'S' : m;

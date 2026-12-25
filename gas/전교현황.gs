@@ -26,6 +26,7 @@
  *   100칸 신호: 덧셈(9단계)·뺄셈(12단계)은 1학년 2학기((몇)+(몇)·(십몇)−(몇)을 배우는 때, 2026-12-23), 곱셈(3단계)은 2학년 2학기(곱셈구구를 배우는 때, 2026-12-23), 나눗셈(6단계)은 3학년 1학기 도달
  *               100칸 단계를 정답률(100칸기준 탭, 기본 95%) 이상, 시간 반평균+30초 안에 풀면 통과
  *   구구단 신호: 2학년 2학기 도달. 단마다 최근 9문항이 모두 정답이면 그 단 통과, 2~9단 모두 통과면 🟢
+ *   문항 수를 늘린 단계 (2026-12-25): 아래 BOARD_QN — 문항 수가 다른 예전 기록은 시간을 견줄 수 없어 판정·반 평균에서 뺌(마지막 학습일에는 넣음)
  *   시작일 (2026-12-22): 설정 '현황판_시작일' 전 기록은 판정·반 평균에서 뺌(비우면 모두 넣음). 마지막 학습일은 모든 기록에서 셈
  *   0번(담임이 학생 입장에서 시험해 보는 번호)은 빼고 계산합니다.
  *
@@ -74,6 +75,8 @@ var BOARD_REQ = [
   ['6학년 분수', 6, 1, 1, 5], ['6학년 분수', 6, 2, 6, 11],
   ['6학년 소수', 6, 1, 1, 7], ['6학년 소수', 6, 2, 8, 13]
 ];
+// 문항 수를 늘린 단계: '영역|단계' → 지금 문항 수. O·X가 이보다 적은 기록(늘리기 전 기록)은 판정에 넣지 않음
+var BOARD_QN = { '뺄셈|4': 10 };   // 2026-12-25: 5문제 → 10문제 (계산 5 + 빼는 수 □ 5)
 // 100칸: [계산, 판정에 쓰는 100칸 단계, 학년, 학기]
 var BOARD_H100 = [['덧셈', '9단계: 덧셈 100칸', 1, 2], ['뺄셈', '12단계: 뺄셈 100칸', 1, 2],
   ['곱셈', '3단계: 곱셈 100칸', 2, 2], ['나눗셈', '6단계: 나눗셈 100칸', 3, 1]];
@@ -338,7 +341,7 @@ function boardBuild_(o) {
   if (o.results && o.results.length > 1) {
     var h = o.results[0].map(String);
     var cAt = boardCol_(h, ['제출일시'], 0), cG = boardCol_(h, ['학년'], 1), cC = boardCol_(h, ['반'], 2), cN = boardCol_(h, ['번호'], 3),
-      cOp = boardCol_(h, ['영역'], 5), cLv = boardCol_(h, ['단계'], 6), cSc = boardCol_(h, ['점수'], 7), cSec = boardCol_(h, ['소요시간(초)'], 9);
+      cOp = boardCol_(h, ['영역'], 5), cLv = boardCol_(h, ['단계'], 6), cSc = boardCol_(h, ['점수'], 7), cSec = boardCol_(h, ['소요시간(초)'], 9), cQ1 = boardCol_(h, ['Q1'], 10);
     for (var i = 1; i < o.results.length; i++) {
       var r = o.results[i];
       var n = String(r[cN]).trim(); if (!n || n === '0') continue;
@@ -351,6 +354,8 @@ function boardBuild_(o) {
       var k = boardKey_(G0, C0, n), t = boardT_(r[cAt]), day = o.dayOf(r[cAt]), sec = Number(r[cSec]);
       seen(k, t);
       if (old(day)) continue;
+      var qn = BOARD_QN[op + '|' + no];
+      if (qn && r.slice(cQ1, cQ1 + 10).filter(function (v) { return /^[OX]$/i.test(String(v == null ? '' : v).trim()); }).length < qn) continue;
       var st = ((diag[k] = diag[k] || {})[op] = diag[k][op] || {});
       var x = st[no] = st[no] || { tries: [], day: '', t: -1 };
       x.tries.push({ t: t, score: sc, sec: sec > 0 ? sec : null });
