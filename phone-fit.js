@@ -1,7 +1,8 @@
 /*
- * phone-fit.js — 스마트폰(화면 너비 700px 이하)에서 문제 칸이 잘리지 않게 배치 (2026-12-25)
- *  - 덧셈·뺄셈·곱셈·나눗셈 문제판(…-quizGrid)에만 적용. 컴퓨터·태블릿 배치는 그대로.
- *  - 한 줄에 2문제씩 놓고, 식이 길어 반쪽에 안 들어가는 문제는 한 줄을 다 씀.
+ * phone-fit.js — 스마트폰·태블릿 세로 화면에서 문제 칸이 잘리지 않게 배치 (2026-12-25)
+ *  - 덧셈·뺄셈·곱셈·나눗셈 문제판(…-quizGrid)에만 적용.
+ *  - 스마트폰(너비 700px 이하): 한 줄에 2문제씩 놓고, 식이 길어 반쪽에 안 들어가는 문제는 한 줄을 다 씀.
+ *  - 그보다 넓은 화면: 5문제가 한 줄에 다 들어가면 그대로 두고, 잘릴 때만 위 3문제·아래 2문제로 나눔.
  *  - 되돌리려면 index.html 에서 phone-fit.js 를 부르는 줄만 지우면 됩니다.
  */
 (function () {
@@ -24,6 +25,11 @@
       #mul-timerGroup, #div-timerGroup { grid-column: 1 !important; grid-row: 3 !important; }
       #mul-workNote, #div-workNote { margin-top: 0 !important; }
       #mul-curriculumControls .ctrl-item label, #div-curriculumControls .ctrl-item label { white-space: nowrap; }
+    }
+    @media screen and (min-width: 701px) {
+      .grid.pf-tab { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+      .grid.pf-tab > .math-card { grid-column: span 2; margin-bottom: 0; min-width: 0; }
+      .grid.pf-tab > .math-card:nth-child(4), .grid.pf-tab > .math-card:nth-child(5) { grid-column: span 3; }
     }`;
   document.head.appendChild(st);
 
@@ -40,11 +46,16 @@
   function fit(grid) {
     const cards = [...grid.children].filter(function (c) { return c.classList.contains('math-card'); });
     if (!cards.length || !grid.getClientRects().length) return;
+    grid.classList.remove('pf-tab');
     cards.forEach(function (c) {
       c.classList.remove('pf-wide');
       const m = c.querySelector('.mix-canvas'); if (m) m.style.zoom = '';
     });
-    if (!PHONE.matches) return;
+    if (!PHONE.matches) {
+      const over = grid.scrollWidth > grid.clientWidth + 1 || cards.some(function (c) { return contentWidth(c) > c.clientWidth; });
+      if (cards.length === 5 && over) grid.classList.add('pf-tab');
+      return;
+    }
 
     const wide = cards.map(function (c) { return !!c.querySelector('.check-row-all') || contentWidth(c) > c.clientWidth - 4; });
     let left = true;   // 다음 문제가 왼쪽 자리인지
