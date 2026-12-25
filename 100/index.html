@@ -11,7 +11,9 @@
 <script src="../confirm-near.js"></script>
 <style>
   /* 100칸 계산 — 첫 화면(index.html)의 '💯 100칸 계산' 탭이 iframe으로 띄움. 서버: 백칸.gs */
-  :root { --ink: #0f172a; --sub: #64748b; --line: #cbd5e1; --head: #e0f2fe; --head-ink: #075985; --ok: #dcfce7; --ok-ink: #166534; --bad: #fee2e2; --bad-ink: #b91c1c; --accent: #0369a1; }
+  :root { --ink: #0f172a; --sub: #64748b; --line: #cbd5e1; --head: #e0f2fe; --head-ink: #075985; --ok: #dcfce7; --ok-ink: #166534; --bad: #fee2e2; --bad-ink: #b91c1c; --accent: #0369a1;
+    /* 글자 색 (2026-12-26): 제시어(문제 수) 파랑 · 입력어(학생이 쓴 답) 검정 · 오답 빨강 · 바른 답 초록 */
+    --given: #1d4ed8; --typed: #0f172a; }
   * { box-sizing: border-box; }
   html, body { margin: 0; font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif; color: var(--ink); background: #fff; }
   .wrap { max-width: 980px; margin: 0 auto; padding: 10px 12px 24px; }
@@ -38,15 +40,17 @@
   .gridbox { overflow-x: auto; }
   table.g { border-collapse: collapse; margin: 0 auto; user-select: none; }
   table.g th, table.g td { border: 2px solid #94a3b8; width: 52px; height: 52px; text-align: center; padding: 0; position: relative; }
-  table.g th { background: var(--head); color: var(--head-ink); font-size: 22px; }
+  table.g th { background: var(--head); color: var(--given); font-size: 22px; }
   table.g th.corner { background: #0284c7; color: #fff; font-size: 26px; }
-  table.g td input { width: 100%; height: 100%; border: none; text-align: center; font-size: 22px; font-weight: bold; font-family: inherit; color: var(--ink); background: transparent; outline: none; caret-color: #0284c7; }
+  table.g td input { width: 100%; height: 100%; border: none; text-align: center; font-size: 22px; font-weight: bold; font-family: inherit; color: var(--typed); background: transparent; padding: 0; min-width: 0; display: block; border-radius: 0; outline: none; caret-color: #0284c7; }
   table.g td.cur { background: #fef9c3; box-shadow: inset 0 0 0 3px #facc15; }
-  table.g td.ok { background: var(--ok); } table.g td.ok input { color: var(--ok-ink); }
-  table.g td.bad { background: var(--bad); } table.g td.bad input { color: var(--bad-ink); text-decoration: line-through; font-size: 16px; }
+  table.g td.ok { background: var(--ok); }
+  table.g td.bad { background: var(--bad); } table.g td.bad input { color: var(--bad-ink); text-decoration: line-through; font-size: 17px; text-align: left; padding: 0 0 16px 5px; }
   table.g td .fix { position: absolute; right: 3px; bottom: 1px; font-size: 13px; font-weight: bold; color: var(--ok-ink); }
-  table.g td .dv { position: absolute; left: 3px; top: 1px; font-size: 12px; color: #475569; font-weight: bold; }
-  table.g td.div input { padding-top: 10px; }
+  table.g td .dv { position: absolute; left: 3px; top: 1px; font-size: 14px; line-height: 16px; color: var(--given); font-weight: bold; pointer-events: none; }
+  /* 나눗셈: 위쪽은 나뉠 수, 아래쪽은 몫 — 겹치지 않게 자리를 나눔 */
+  table.g td.div input { padding-top: 17px; }
+  table.g td.div.bad input { padding: 17px 0 0 5px; }
   table.g td.hl-row, table.g th.hl { background: #e0f2fe; }
 
   /* 표 오른쪽 숫자 키패드 (키보드 숫자패드 배열: 7 8 9 / 4 5 6 / 1 2 3 / ⌫ 0 다음) */
@@ -66,10 +70,23 @@
   .wrongs { margin-top: 6px; font-size: 14px; color: var(--bad-ink); }
   .hidden { display: none !important; }
   @media (max-width: 640px) {
-    table.g th, table.g td { width: 9vw; height: 9vw; min-width: 30px; min-height: 30px; }
-    table.g td input, table.g th { font-size: 16px; }
+    /* 화면 너비에 맞춰 10칸이 모두 보이게 (오른쪽이 잘리지 않게) — 2026-12-26 */
+    .wrap { padding-left: 2px; padding-right: 2px; }
+    .play .gridbox { width: 100%; }
+    table.g { width: 100%; max-width: 480px; table-layout: fixed; }
+    table.g th, table.g td { width: auto; height: 34px; border-width: 1px; }
+    table.g th.corner, table.g th[data-r] { font-size: 16px; }
+    table.g.div th.corner { width: 20px; }   /* 나눗셈은 왼쪽 줄이 비어 있어 좁게 */
+    table.g td input, table.g th { font-size: 17px; }
+    table.g td.div { height: 38px; }
+    table.g td .dv { left: 2px; top: 1px; font-size: 13px; line-height: 14px; }
+    table.g td.div input { padding-top: 14px; }
+    table.g td.bad input { font-size: 14px; padding: 0 0 14px 2px; }
+    table.g td.div.bad input { padding: 15px 0 0 3px; }
+    table.g td .fix { right: 2px; bottom: 1px; font-size: 14px; line-height: 16px; }
     .play { flex-direction: column; align-items: center; }   /* 좁은 화면은 키패드를 표 아래로 */
     .pad { position: static; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 320px; }
+    .pad button { height: 52px; }
   }
 </style>
 </head>
@@ -78,7 +95,7 @@
   <div class="bar" id="bar">
     <b class="who" id="who">연습 모드</b>
     <span id="stageName"></span>
-    <select id="stageSel" class="hidden" title="단계를 바꾸면 새 숫자로 바로 시작해요"></select>
+    <select id="stageSel" class="hidden" title="계산을 바꾸면 새 숫자로 바로 시작해요"></select>
     <span class="timer" id="timer">0:00</span>
   </div>
 
@@ -103,7 +120,7 @@
     <button class="btn go hidden" id="doneBtn">✅ 다 풀었어요</button>
     <button class="btn main hidden" id="againBtn">🔄 새 숫자로 다시 하기</button>
     <button class="btn main hidden" id="saveBtn">💾 다시 저장</button>
-    <button class="btn sub" id="exitBtn">↩ 단계 선택으로</button>
+    <button class="btn sub" id="exitBtn">↩ 계산 선택으로</button>
   </div>
 </div>
 
@@ -115,6 +132,7 @@
     ['7단계: 덧셈 25칸', '덧셈', 25], ['8단계: 덧셈 50칸', '덧셈', 50], ['9단계: 덧셈 100칸', '덧셈', 100],
     ['10단계: 뺄셈 25칸', '뺄셈', 25], ['11단계: 뺄셈 50칸', '뺄셈', 50], ['12단계: 뺄셈 100칸', '뺄셈', 100]
   ];
+  var OPS = ['덧셈', '뺄셈', '곱셈', '나눗셈'];   // 고르는 순서
   var SIGN = { '곱셈': '×', '나눗셈': '÷', '덧셈': '+', '뺄셈': '−' };
   var HOW = {
     '곱셈': '왼쪽 수 × 위쪽 수를 칸에 써요.',
@@ -123,6 +141,8 @@
     '뺄셈': '왼쪽 수 − 위쪽 수를 칸에 써요.'
   };
 
+  // 화면에는 단계 번호 없이 보임: '6단계: 나눗셈 100칸' → '나눗셈 100칸' (저장하는 이름은 그대로, 2026-12-26)
+  function shown(name) { return String(name).replace(/^\d+단계:\s*/, ''); }
   function $(id) { return document.getElementById(id); }
   function ask(msg) { return window.confirmNear ? window.confirmNear(msg) : Promise.resolve(confirm(msg)); }
   function fmt(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -158,7 +178,7 @@
   function setStage(name) {
     var s = STAGES.filter(function (x) { return x[0] === name; })[0] || STAGES[2];
     stage = { name: s[0], op: s[1], cells: s[2], rows: s[2] === 100 ? 10 : 5, cols: s[2] === 25 ? 5 : 10 };
-    $('stageName').textContent = stage.name;
+    $('stageName').textContent = shown(stage.name);
     $('startText').innerHTML = HOW[stage.op] + (stage.op === '나눗셈'
       ? ' 몫은 한 자리라서 <b>쓰면 저절로 다음 칸</b>(고른 방향)으로 가요.'
       : ' 답을 쓰면 <b>저절로 다음 칸</b>으로 가요.') + ' <b>정확하게</b>가 먼저예요.';
@@ -210,6 +230,7 @@
       }
       html += '</tr>';
     }
+    $('grid').className = 'g' + (op === '나눗셈' ? ' div' : '');
     $('grid').innerHTML = html;
     makeOrder();
     [].forEach.call($('grid').querySelectorAll('td input'), function (inp, k) {
@@ -417,7 +438,7 @@
 
   function exit() {
     var busy = (started && !finished) || (lastPack && session);
-    (busy ? ask('풀던 기록이 저장되지 않습니다. 단계 선택으로 돌아갈까요?') : Promise.resolve(true)).then(function (ok) {
+    (busy ? ask('풀던 기록이 저장되지 않습니다. 계산 선택으로 돌아갈까요?') : Promise.resolve(true)).then(function (ok) {
       if (!ok) return;
       if (embedded) post({ type: 'frac-exit' }); else location.href = '../';
     });
@@ -440,7 +461,7 @@
     $('bar').classList.add('practice');
     $('stageName').classList.add('hidden');
     $('stageSel').classList.remove('hidden');
-    $('stageSel').innerHTML = STAGES.map(function (s) { return '<option>' + s[0] + '</option>'; }).join('');
+    $('stageSel').innerHTML = STAGES.filter(function (s) { return s[2] === 100; }).sort(function (a, b) { return OPS.indexOf(a[1]) - OPS.indexOf(b[1]); }).map(function (s) { return '<option value="' + s[0] + '">' + shown(s[0]) + '</option>'; }).join('');
     $('stageSel').value = STAGES[2][0];
     $('stageSel').onchange = function () {   // 단계를 바꾸면 새 숫자로 바로 시작
       clearInterval(timerId); started = false; finished = false; lastPack = null;

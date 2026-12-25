@@ -961,7 +961,7 @@ function renderItems(nums, nameOf) {
     }
     const avg = Math.round(recs.reduce((s, [, r]) => s + r.score, 0) / recs.length);
     return `<div class="item"><div class="t">${esc(g.op)} · ${esc(shortLevel(g.level))}</div>
-      <div class="s">${g.op === '구구단' ? '' : esc(g.op === '100칸 계산' ? String(g.level).split(' · ')[0] : g.level) + '<br>'}${recs.length}명 · 평균 ${avg}점</div>${rows.join('')}</div>`;
+      <div class="s">${g.op === '구구단' ? '' : esc(g.op === '100칸 계산' ? shortLevel(g.level) : g.level) + '<br>'}${recs.length}명 · 평균 ${avg}점</div>${rows.join('')}</div>`;
   };
   const list = Object.values(groups);
   if (!list.length) { $('items').style.display = ''; $('items').innerHTML = '<div class="notice">아직 제출이 없습니다.</div>'; return; }

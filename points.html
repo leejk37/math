@@ -507,7 +507,7 @@ function renderStudent(d, teacher) {
   ${(d.hundred || []).length ? `<div class="card">
     <h3>💯 100칸 계산 <small>통과 = 기준 점수 이상을 목표 시간 안에 · 25칸 ×1 · 50칸 ×2 · 100칸 ×4</small></h3>
     ${d.hundred.map((h) => `<div class="lvrow">
-      <div class="nm"><b>${esc(h.name.split(':')[0])}</b><small>${esc((h.name.split(':')[1] || '').trim())} · ×${h.weight}</small></div>
+      <div class="nm"><b>${esc((h.name.split(':')[1] || h.name).trim())}</b><small>×${h.weight}</small></div>
       <div>${masterChip(h)}</div>
       <div class="sc">${h.tries}번 · 기준 ${h.rate}점 · ${h.target}초 · 최고 기록 ${h.bestTime ? h.bestTime + '초' : '—'}
         ${h.nextRecord ? ` · 기록경신은 ${h.nextRecord.sec}초 이하` : (h.baseNeed > 0 ? ` · 기록경신까지 ${h.baseNeed}번 더` : '')}</div>

@@ -299,6 +299,8 @@
     body.quiz-focus .container > :not(.screen) { display: none !important; }
     body.quiz-focus { padding-top: 4px; padding-bottom: 4px; }
     body.quiz-focus .container { padding-top: 6px; padding-bottom: 6px; }
+    /* 스마트폰: 옆 여백을 줄여 100칸 표가 넓게 보이게 (2026-12-26) */
+    @media (max-width: 640px) { body.quiz-focus { padding-left: 4px; padding-right: 4px; } body.quiz-focus .container { padding-left: 4px; padding-right: 4px; } }
   </style>
 </head>
 <body>
@@ -5966,24 +5968,27 @@ setTimeout(() => {
       frame.src = 'gugudan.html?embed=1';
     }
 
-    // 💯 100칸 계산: 단계 버튼 (곱셈·나눗셈·덧셈·뺄셈 × 25·50·100칸) — 누르면 바로 시작
+    // 💯 100칸 계산: 단계 버튼 (곱셈·나눗셈·덧셈·뺄셈 × 100칸) — 누르면 바로 시작
+    // 25칸·50칸은 메뉴에서 숨김 (2026-12-26). 다시 보이려면 SHOW_SMALL = true
     // 1학년은 덧셈·뺄셈 25칸만 보임 (2026-12-23). 학년을 바꾸면 다시 그림
     (function () {
       const box = document.getElementById('h100-picker'), sel = document.getElementById('h100-subLevel');
       if (!box || !sel) return;
       const list = curriculumData['100칸 계산'] || [], icon = { '곱셈': '✖️', '나눗셈': '➗', '덧셈': '➕', '뺄셈': '➖' };
       const gradeSel = document.getElementById('grade');
+      const SHOW_SMALL = false;
+      // 단계 번호 대신 덧셈·뺄셈·곱셈·나눗셈 단추로 보임. 기록에 저장되는 단계 이름은 그대로 (2026-12-26)
       function drawPicker() {
       const first = gradeSel.value === '1';
       let html = '';
-      for (let i = 0; i < list.length; i += 3) {
-        const op = (list[i].split(': ')[1] || '').split(' ')[0];
-        if (first && op !== '덧셈' && op !== '뺄셈') continue;
-        html += '<div class="op">' + (icon[op] || '') + ' ' + op + '</div>' + list.slice(i, first ? i + 1 : i + 3).map(function (t, j) {
-          return '<button type="button" data-i="' + (i + j) + '" title="' + t + '">' + t.split(' ').pop() + '</button>';
-        }).join('');
-      }
-      box.style.gridTemplateColumns = first ? 'max-content 1fr' : '';
+      (first ? ['덧셈', '뺄셈'] : ['덧셈', '뺄셈', '곱셈', '나눗셈']).forEach(function (op) {
+        list.forEach(function (t, i) {
+          const n = t.split(' ').pop();
+          if (t.indexOf(': ' + op + ' ') < 0 || (first ? n !== '25칸' : !SHOW_SMALL && n !== '100칸')) return;
+          html += '<button type="button" data-i="' + i + '" title="' + op + ' ' + n + '">' + icon[op] + ' ' + op + (SHOW_SMALL && !first ? ' ' + n : '') + '</button>';
+        });
+      });
+      box.style.gridTemplateColumns = SHOW_SMALL && !first ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)';
       box.innerHTML = html;
       box.querySelectorAll('button').forEach(function (b) {
         b.onclick = function () { sel.selectedIndex = +b.dataset.i; startFracQuiz('h100'); };
