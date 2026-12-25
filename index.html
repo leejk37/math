@@ -4384,9 +4384,22 @@ setTimeout(() => {
       const subSelect = document.getElementById('sub-subLevel');
       if (!subSelect || !curriculumData['뺄셈']) return;
       subSelect.innerHTML = '';
+      const importantLevels = [2, 4]; // 💡 중요 단계: 굵은 빨간 글씨, 배경은 흰색 — 나눗셈과 같은 모양 (2026-12-25)
+      const isImportant = (text) => importantLevels.includes(parseInt(String(text).split('단계')[0], 10));
+      const color = (el, text) => {   // 목록의 단계마다, 그리고 닫힌 선택 칸도 고른 단계에 맞춰
+        const important = isImportant(text);
+        el.style.color = important ? '#dc2626' : '#0f172a';
+        el.style.fontWeight = important ? 'bold' : 'normal';
+        el.style.backgroundColor = '#fff';
+      };
       curriculumData['뺄셈'].forEach(levelText => {
-        subSelect.add(new Option(levelText, levelText));
+        const opt = new Option(levelText, levelText);
+        color(opt, levelText);
+        subSelect.add(opt);
       });
+      const paint = () => color(subSelect, subSelect.value);
+      if (!subSelect.dataset.paintBound) { subSelect.addEventListener('change', paint); subSelect.dataset.paintBound = '1'; }
+      paint();
     }
 
     function startSubQuiz() {
