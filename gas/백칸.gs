@@ -12,6 +12,7 @@
  *   - 100칸 기록경신: 처음 3번(기준 기록 만들기) 뒤, 점수 기준을 넘고 내 최고기록보다 빨리 풀었을 때
  *                     — 단계마다 하루 한 번 (기본 2 × 배율)
  *   - 100칸 마스터  : 한 단계를 서로 다른 3일에 통과 — 단계마다 한 번 (기본 10, 배율 없음)
+ *   - (2026-12-26 바꿈) 이 날부터 푼 25칸·50칸 기록에는 포인트를 주지 않음(1학년 덧셈·뺄셈 25칸은 그대로) — hundredPointOk_
  *   - 배율 = 25칸 1 · 50칸 2 · 100칸 4. 배율·목표시간·도달정답률은 '100칸기준' 탭에서 고칩니다.
  *   - 포인트 숫자는 '수학포인트규칙' 탭, 하루 3번 제한은 설정 탭 '포인트_하루통과횟수'에서 고칩니다.
  *   - 오늘의 훈련 완료·연속 훈련 포인트는 포인트.gs가 이 파일의 passDays와 구구단 기록을 합쳐 계산합니다.
@@ -44,6 +45,21 @@ var H100_STAGES = [
   ['11단계: 뺄셈 50칸', '뺄셈', 50, 120, 95, 2],
   ['12단계: 뺄셈 100칸', '뺄셈', 100, 200, 95, 4]
 ];
+
+// 이 날짜부터 푼 25칸·50칸은 포인트에서 뺌 (메뉴에서도 숨김). 전에 받은 포인트는 그대로. 되돌리려면 '9999-12-31'
+var H100_BIG_FROM = '2026-12-26';
+
+/** 이 기록이 포인트(통과·기록경신·마스터·오늘의 훈련)에 들어가는지. 1학년은 메뉴에 있는 덧셈·뺄셈 25칸도 들어감 */
+function hundredPointOk_(st, grade, day) {
+  if (day < H100_BIG_FROM || st.cells === 100) return true;
+  return String(grade) === '1' && st.cells === 25 && (st.op === '덧셈' || st.op === '뺄셈');
+}
+
+/** 오늘의 훈련 완료에 필요한 계산: 1학년 덧셈·뺄셈, 2학년 곱셈까지, 3~6학년 나눗셈까지 (전교 현황판 작은 불과 같음) */
+function hundredOpsOf_(grade) {
+  var all = ['덧셈', '뺄셈', '곱셈', '나눗셈'];
+  return String(grade) === '1' ? all.slice(0, 2) : String(grade) === '2' ? all.slice(0, 3) : all;
+}
 
 function hundredInstall_(ss, report) {
   mpEnsureSheet_(ss, SHEET_H100, HEADERS_H100, null, report);
@@ -181,7 +197,8 @@ function hundredBuild_(o) {
       a.forEach(function (z, k) {
         sum += z.score;
         var ok = z.score >= st.rate;          // 점수 기준(도달정답률) 통과
-        var pass = ok && z.sec <= st.target;  // 점수 + 시간 기준 모두 통과
+        var pt = hundredPointOk_(st, G, z.day);   // 2026-12-26부터 25·50칸은 포인트에서 뺌
+        var pass = pt && ok && z.sec <= st.target;  // 점수 + 시간 기준 모두 통과
         if (pass) {
           if (!reached) { reached = z.day; counts.h100reach++; }
           // 통과: 풀 때마다, 같은 단계는 하루 cap(기본 3)번까지
@@ -199,7 +216,7 @@ function hundredBuild_(o) {
         }
         // 기록경신: 처음 3번은 기준 기록 만들기, 그 뒤 점수 기준을 넘고 내 최고기록보다 빠르면 (단계마다 하루 한 번)
         //  — 목표시간 안이 아니어도 줌 (느린 학생도 어제의 나를 넘으면 보상)
-        if (ok && k >= H100_BASE_TRIES && best !== null && z.sec < best && !recordDays[z.day]) {
+        if (pt && ok && k >= H100_BASE_TRIES && best !== null && z.sec < best && !recordDays[z.day]) {
           recordDays[z.day] = true;
           got += give(z, '100칸 기록경신', best + '초 → ' + z.sec + '초');
         }

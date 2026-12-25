@@ -505,7 +505,7 @@ function renderStudent(d, teacher) {
   </div>`; })()}
 
   ${(d.hundred || []).length ? `<div class="card">
-    <h3>💯 100칸 계산 <small>통과 = 기준 점수 이상을 목표 시간 안에 · 25칸 ×1 · 50칸 ×2 · 100칸 ×4</small></h3>
+    <h3>💯 100칸 계산 <small>통과 = 기준 점수 이상을 목표 시간 안에 · 25칸·50칸은 2026년 12월 26일부터 포인트에서 빠져요 (1학년 25칸은 그대로)</small></h3>
     ${d.hundred.map((h) => `<div class="lvrow">
       <div class="nm"><b>${esc((h.name.split(':')[1] || h.name).trim())}</b><small>×${h.weight}</small></div>
       <div>${masterChip(h)}</div>

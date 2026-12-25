@@ -51,16 +51,23 @@ var MP_RULE_DEFAULTS = [
   ['성장', 2, '그 단계에서 처음으로 첫 시도보다 높은 점수를 받았을 때 (단계마다 한 번)'],
   ['도달 5단계마다', 10, '도달한 단계가 5개·10개·15개… 될 때마다'],
   // ── 매일 훈련 (100칸 계산: 백칸.gs, 구구단: 학생기록.gs) ── 통과·기록경신은 × 단계 배율(작은 단계 1 · 중간 2 · 큰 단계 4)
-  ['100칸 통과', 1, '100칸 계산: 점수 기준 이상, 목표시간 안에 풀 때마다 (같은 단계 하루 3번까지, × 배율 25칸 1 · 50칸 2 · 100칸 4)'],
-  ['100칸 기록경신', 2, '100칸 계산: 처음 3번 뒤, 점수 기준 이상으로 내 최고기록보다 빨리 풀었을 때 (단계마다 하루 한 번, × 배율)'],
+  ['100칸 통과', 1, '100칸 계산: 100칸을 점수 기준 이상, 목표시간 안에 풀 때마다 (같은 계산은 하루 3번까지, × 4). 1학년은 덧셈·뺄셈 25칸 (× 1)'],
+  ['100칸 기록경신', 2, '100칸 계산: 처음 3번 뒤, 점수 기준 이상으로 내 최고기록보다 빨리 풀었을 때 (계산마다 하루 한 번, 100칸은 × 4, 1학년 25칸은 × 1)'],
   ['100칸 마스터', 10, '100칸 계산: 한 단계를 서로 다른 3일에 통과했을 때 (단계마다 한 번)'],
   ['구구단 통과', 1, '구구단: 정답률 95% 이상 + 3초 안에 맞힌 문항 90% 이상일 때마다 (같은 단계 하루 3번까지, × 배율 20문항 1 · 40문항 2 · 72문항 4)'],
   ['구구단 기록경신', 2, '구구단: 처음 3번 뒤, 정답률 95% 이상으로 정답 반응시간(중앙값)이 내 최고기록보다 빠를 때 (단계마다 하루 한 번, × 배율)'],
   ['구구단 마스터', 10, '구구단: 한 단계(20·40·72문항)를 서로 다른 3일에 통과했을 때 (단계마다 한 번)'],
-  ['오늘의 훈련 완료', 3, '하루에 정한 훈련을 모두 통과했을 때 (설정 탭 포인트_오늘완료_구구단 · 포인트_오늘완료_100칸)'],
+  ['오늘의 훈련 완료', 3, '하루에 100칸 덧셈·뺄셈·곱셈·나눗셈을 한 번씩 통과하고 구구단도 정한 횟수만큼 통과했을 때 (2학년은 곱셈까지, 1학년은 구구단 없이 덧셈·뺄셈 25칸만)'],
   ['연속 5일', 10, '오늘의 훈련 완료가 5일 이어졌을 때 (토·일은 건너뜀)'],
   ['연속 10일', 20, '오늘의 훈련 완료가 10일 이어졌을 때'],
   ['연속 20일', 40, '오늘의 훈련 완료가 20일 이어졌을 때 (그 뒤 20일마다 다시)']
+];
+
+// 2026-12-26에 바뀐 설명: 규칙 탭에 예전 설명이 그대로 있으면 새 설명으로 보여 줌 (선생님이 직접 고친 설명은 그대로)
+var MP_OLD_DESC = [
+  '100칸 계산: 점수 기준 이상, 목표시간 안에 풀 때마다 (같은 단계 하루 3번까지, × 배율 25칸 1 · 50칸 2 · 100칸 4)',
+  '100칸 계산: 처음 3번 뒤, 점수 기준 이상으로 내 최고기록보다 빨리 풀었을 때 (단계마다 하루 한 번, × 배율)',
+  '하루에 정한 훈련을 모두 통과했을 때 (설정 탭 포인트_오늘완료_구구단 · 포인트_오늘완료_100칸)'
 ];
 
 var MP_GIFT_DEFAULTS = [
@@ -76,7 +83,7 @@ var MP_CONFIG_DEFAULTS = [
   ['포인트_80점_시작일', '2026-12-02', "'80점 이상' 포인트: 이 날짜부터 80점 이상 받은 기록만 셈 (비우면 2026-12-02)"],
   ['포인트_하루통과횟수', '3', '매일 훈련: 같은 단계를 하루에 몇 번까지 통과 포인트를 줄지 (100칸·구구단)'],
   ['포인트_오늘완료_구구단', '2', '오늘의 훈련 완료: 하루에 구구단을 몇 번 통과해야 하는지 (20문항 이상)'],
-  ['포인트_오늘완료_100칸', '모든단계', '오늘의 훈련 완료: 100칸 조건 — 모든단계(12단계 모두 1번씩) · 연산별(덧·뺄·곱·나 각 1번) · 아무단계(1번)']
+  ['포인트_오늘완료_100칸', '모든단계', '오늘의 훈련 완료: 100칸 조건 — 모든단계·연산별(100칸 덧·뺄·곱·나 각 1번, 1학년은 덧·뺄 25칸, 2학년은 곱셈까지) · 아무단계(1번)']
 ];
 
 // 뱃지: 누적 기준이라 선물을 받아도 사라지지 않음
@@ -155,7 +162,7 @@ function mpRules_() {
       if (!rules[k]) return; // 모르는 항목 이름은 무시 (이름을 바꾸면 기본값으로 계산)
       var v = Number(r[1]);
       if (String(r[1]).trim() !== '' && !isNaN(v)) rules[k].pts = Math.max(0, Math.round(v));
-      if (String(r[2]).trim()) rules[k].desc = String(r[2]).trim();
+      if (String(r[2]).trim() && MP_OLD_DESC.indexOf(String(r[2]).trim()) === -1) rules[k].desc = String(r[2]).trim();
     });
   }
   return rules;
@@ -260,7 +267,7 @@ function mpBuildAll_(grade, classNum, onlyNum, o) {
   });
   var allStages = stagesH.list.map(function (s) { return s.name; });
   Object.keys(calc).forEach(function (n) {
-    var r = mpDailyBuild_((hund[n] || {}).passDays || {}, (gugu[n] || {}).passDays || {}, o, allStages);
+    var r = mpDailyBuild_((hund[n] || {}).passDays || {}, (gugu[n] || {}).passDays || {}, o, allStages, hundredOpsOf_(normGrade_(grade)), String(normGrade_(grade)) === '1');
     calc[n].events = calc[n].events.concat(r.events);
     calc[n].counts.streak = r.maxStreak;
     calc[n].daily = { days: r.days, streak: r.streak, maxStreak: r.maxStreak };
@@ -276,15 +283,18 @@ function mpBuildAll_(grade, classNum, onlyNum, o) {
 // ------------------------------------------------------------
 var MP_OPS4 = ['덧셈', '뺄셈', '곱셈', '나눗셈'];
 
-function mpDailyBuild_(hp, gp, o, allStages) {
+// ops: 2026-12-26부터 필요한 계산(학년마다 다름, hundredOpsOf_) — 25·50칸을 빼서 '모든단계'도 계산마다 한 번이면 됨
+// noGugu: true면 2026-12-26부터 구구단 조건을 뺌 (1학년은 구구단을 배우지 않음)
+function mpDailyBuild_(hp, gp, o, allStages, ops, noGugu) {
   function pts(k) { return o.rules[k] ? o.rules[k].pts : 0; }
   function hundredOk(d) {
     var x = hp[d]; if (!x) return false;
     if (o.hundredMode === '아무단계') return Object.keys(x.stages).length > 0;
+    if (ops && d >= H100_BIG_FROM) return ops.every(function (op) { return x.ops[op]; });
     if (o.hundredMode === '연산별') return MP_OPS4.every(function (op) { return x.ops[op]; });
     return allStages.every(function (s) { return x.stages[s]; });
   }
-  function guguOk(d) { return o.guguNeed <= 0 || ((gp[d] && gp[d].n) || 0) >= o.guguNeed; }
+  function guguOk(d) { return (noGugu && d >= H100_BIG_FROM) || o.guguNeed <= 0 || ((gp[d] && gp[d].n) || 0) >= o.guguNeed; }
   function nextWeekday(d) {
     var t = new Date(d + 'T12:00:00Z');
     do { t.setUTCDate(t.getUTCDate() + 1); } while (t.getUTCDay() === 0 || t.getUTCDay() === 6);
