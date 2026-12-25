@@ -2105,6 +2105,8 @@ function generateDivProblems() {
 
   for (let i = 0; i < 5; i++) {
     let p = createDivProblem(levelText, i);
+    // 한 회 안에 같은 문제(나누어지는 수·나누는 수가 모두 같음)가 있으면 다시 뽑음 (2026-12-25)
+    for (let n = 0; n < 300 && divProblems.some(q => q.dividend === p.dividend && q.divisor === p.divisor); n++) p = createDivProblem(levelText, i);
     divProblems.push(p);
     // 보조칸 켜고 끄기는 단계 안내의 버튼 하나로 (🤔 도움은 선생님 호출이라 따로 둠)
     let html = `<div class="math-card" id="div-card-${i}"><div class="question-num">문제 ${i + 1}</div>`;
@@ -3306,6 +3308,7 @@ setTimeout(() => {
       } else {
         document.getElementById('add-quizGrid').innerHTML = '<div style="padding: 50px; width: 100%; text-align: center; grid-column: 1 / -1; font-weight: bold; color: #64748b;">해당 레벨의 문제가 아직 연결되지 않았습니다.</div>';
       }
+      redrawIfRepeated('add', lv);   // 한 회 안에 같은 문제가 있으면 다시 뽑음
       // ✏️ 풀이 과정 실시간 보기·오류 진단·풀이 기록 (mathwork.js)
       if (window.MathWork && typeof window['gradeAddLevel' + lv] === 'function')
         MathWork.start(MathWork.addSub('덧셈', lv, levelText, document.getElementById('add-quizGrid'), window['gradeAddLevel' + lv]));
@@ -3456,6 +3459,34 @@ setTimeout(() => {
     // ==========================================
     let expectedAnswersAddLevel1 = [];
     let orderedInputsAddLevel1 = [];
+
+    // ==========================================
+    // 덧셈·뺄셈: 한 회 안에 같은 문제가 두 번 나오지 않게 함 (2026-12-25)
+    //  - 다 그린 뒤 문제끼리 견주어, 같은 것이 있으면 그 단계 문제를 통째로 다시 뽑음 (곱셈·나눗셈은 뽑을 때 바로 걸러냄)
+    //  - 12−5=□ 와 12−□=7 처럼 □ 자리만 다른 것도, 모으기 3·4 와 4·3 처럼 순서만 다른 것도 같은 문제로 봄
+    //  - 덧셈 5단계의 문제 1·2(8+7, 7+8 견주기)는 일부러 짝지은 것이라 그대로 둠
+    // ==========================================
+    function quizKeys(type, lv) {
+      return [...document.getElementById(type + '-quizGrid').querySelectorAll('.math-card')].map((card, i) => {
+        const nums = [...card.querySelectorAll('.static-box, .number-tile')].map(e => Number(e.textContent));
+        if (lv <= 2) return i < 5 ? '모으기' + nums.sort((a, b) => a - b).join() : '가르기' + [Math.max(...nums), Math.min(...nums)].join();
+        if (type === 'add' && (lv === 3 || lv === 4)) return nums.sort((a, b) => a - b).join();
+        if (type === 'add' && lv === 5) return i < 3 ? nums[0] + '+' + nums[1] : nums[0] + '+' + (nums[1] - nums[0]);
+        if (type === 'sub' && lv === 4) return i < 3 ? nums[0] + '-' + nums[1] : nums[0] + '-' + (nums[0] - nums[1]);
+        const copy = card.cloneNode(true);
+        copy.querySelectorAll('.question-num, button').forEach(e => e.remove());
+        return copy.textContent.replace(/[\s=]/g, '');
+      });
+    }
+    function redrawIfRepeated(type, lv) {
+      const make = window['generate' + (type === 'add' ? 'Add' : 'Sub') + 'Level' + lv];
+      if (typeof make !== 'function') return;
+      for (let n = 0; n < 60; n++) {
+        const keys = quizKeys(type, lv);
+        if (new Set(keys).size === keys.length) return;
+        make();
+      }
+    }
 
     function randAddLevel1(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
     function getMergeAddLevel1() { let a, b, sum; do { a = randAddLevel1(1, 8); b = randAddLevel1(1, 8); sum = a + b; } while (sum < 5 || sum > 9); return { a, b, sum }; }
@@ -4380,6 +4411,7 @@ setTimeout(() => {
       const genMap = { 1: generateSubLevel1, 2: generateSubLevel2, 3: generateSubLevel3, 4: generateSubLevel4, 5: generateSubLevel5, 6: generateSubLevel6, 7: generateSubLevel7, 8: generateSubLevel8, 9: generateSubLevel9, 10: generateSubLevel10, 11: generateSubLevel11, 12: generateSubLevel12 };
       if (genMap[lv]) genMap[lv]();
       else document.getElementById('sub-quizGrid').innerHTML = '<div style="padding: 50px; width: 100%; text-align: center; grid-column: 1 / -1; font-weight: bold; color: #64748b;">해당 레벨의 문제가 아직 연결되지 않았습니다.</div>';
+      redrawIfRepeated('sub', lv);   // 한 회 안에 같은 문제가 있으면 다시 뽑음
       // ✏️ 풀이 과정 실시간 보기·오류 진단·풀이 기록 (mathwork.js)
       if (window.MathWork && typeof window['gradeSubLevel' + lv] === 'function')
         MathWork.start(MathWork.addSub('뺄셈', lv, levelText, document.getElementById('sub-quizGrid'), window['gradeSubLevel' + lv]));
