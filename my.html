@@ -239,8 +239,6 @@ function draw(res) {
       <b>${esc(ME.g)}학년 모든 단계</b>가 초록불이면 단계 진단도 초록불! (${esc(ME.g)}학년을 다 통과하면 아래 학년 내용도 이해한 거예요)<br>
       🔴 <b>빨간불</b>: 최근 점수 평균이 ${R.amber}점보다 낮거나, 주황불인데 시간도 많이 느린 단계가 있어요.</div></div>`;
 
-  if (SHOW_H100 && hList.length) h += h100Card(hList);
-
   // 다음에 할 일 (최대 4개): 빨간불 → 주황불(초록불에 가까운 것부터) → 안 푼 단계(이번 학기 먼저) → 100칸 → 구구단
   const todo = [];
   grade.filter((g) => g.x[2] === '레드').forEach((g) => todo.push({ tag: '레드', text: `${g.area} ${g.x[0]}단계`, why: advice(g.x) }));
@@ -272,6 +270,9 @@ function draw(res) {
         <span class="cp 미응시 now">파란 밑줄 = 이번 학기</span><span class="cp 미응시 yr">검정 밑줄 = 이번 학년 다른 학기</span>
         <span>밑줄 없음 = 아래 학년(신호등에는 들어가지 않아요) · 「2/${R.times}」 = ${R.reach}점 이상 받은 횟수 · 🐢 = 시간이 많이 느림 · ★ = 최근에 푼 단계</span></div>`
     + '</div>';
+
+  // 100칸 계산은 보조 자료라 단계 진단(할 일·단계 지도) 다음에 보여 줌 (2026-12-25)
+  if (SHOW_H100 && hList.length) h += h100Card(hList);
 
   // 구구단
   if (SHOW_FLUENCY && gg) {
