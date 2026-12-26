@@ -80,7 +80,7 @@
     table.g td input, table.g th { font-size: 17px; }
     table.g td .dv { left: 2px; top: 1px; font-size: 13px; line-height: 14px; }
     table.g td input { height: calc(var(--row, 32px) - 1px); line-height: 1; }
-    table.g td.div input { padding-top: 13px; }
+    table.g td.div input { padding-top: 12px; }
     table.g td.bad input { font-size: 14px; padding: 0 0 14px 2px; }
     table.g td.div.bad input { padding: 15px 0 0 3px; }
     table.g td .fix { right: 2px; bottom: 1px; font-size: 14px; line-height: 16px; }
@@ -93,13 +93,14 @@
     .bar b.who { font-size: 14px; } .bar .timer { font-size: 19px; }
     .bar select { font-size: 14px; padding: 3px 6px; }
     .play { gap: 6px; }
-    .pad { grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 5px; max-width: 360px; }
+    .pad { grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; max-width: 360px; margin-top: var(--push, 0px); }
     .pad button { height: var(--key, 40px); font-size: 20px; line-height: 1; padding: 0; border-radius: 9px; }
     .pad button.del { font-size: 18px; }
-    /* 키 차례: 7 8 9 ⌫ / 4 5 6 0 / 1 2 3 다음 */
-    .pad button[data-k="7"], .pad button[data-k="8"], .pad button[data-k="9"] { order: 1; } .pad button[data-k="⌫"] { order: 2; }
-    .pad button[data-k="4"], .pad button[data-k="5"], .pad button[data-k="6"] { order: 3; } .pad button[data-k="0"] { order: 4; }
-    .pad button[data-k="1"], .pad button[data-k="2"], .pad button[data-k="3"] { order: 5; } .pad button[data-k="다음"] { order: 6; }
+    /* 키 차례: 1 2 3 / 4 5 6 / 7 8 9 / ⌫ 0 다음 (전화 숫자판 모양, 2026-12-26) */
+    .pad button { order: 4; }
+    .pad button[data-k="1"], .pad button[data-k="2"], .pad button[data-k="3"] { order: 1; }
+    .pad button[data-k="4"], .pad button[data-k="5"], .pad button[data-k="6"] { order: 2; }
+    .pad button[data-k="7"], .pad button[data-k="8"], .pad button[data-k="9"] { order: 3; }
     .wrap.playing .actions { margin-top: 6px; gap: 8px; flex-wrap: nowrap; padding-right: 58px; }   /* 오른쪽은 ✏️ 단추 자리 */
     .wrap.playing .actions .btn { flex: 1 1 0; padding: 0 4px; height: 38px; font-size: 14px; line-height: 1; white-space: nowrap; }
   }
@@ -354,13 +355,14 @@
       top = window.frameElement.getBoundingClientRect().top + window.parent.scrollY;
     } catch (e) { return; }
     var div = stage.op === '나눗셈', lines = stage.rows + 1;
-    var set = function (row, key) { wrap.style.setProperty('--row', row + 'px'); wrap.style.setProperty('--key', key + 'px'); };
-    var minRow = div ? 31 : 26, maxRow = div ? 42 : 40, key = 40;
+    var set = function (row, key, push) { wrap.style.setProperty('--push', (push || 0) + 'px'); wrap.style.setProperty('--row', row + 'px'); wrap.style.setProperty('--key', key + 'px'); };
+    var minRow = div ? 30 : 26, maxRow = div ? 42 : 40, key = 40;
     set(minRow, key);
     var last = document.querySelector('.actions').getBoundingClientRect().bottom + window.scrollY;
     var room = H - top - last - 10;            // 남는(+) 또는 모자라는(−) 높이
-    if (room < 0) { key = Math.max(32, key + Math.floor(room / 3)); room = 0; }
-    set(Math.min(maxRow, minRow + Math.floor(room / lines)), key);
+    if (room < 0) { key = Math.max(30, key + Math.floor(room / 4)); room = 0; }
+    var row = Math.min(maxRow, minRow + Math.floor(room / lines));
+    set(row, key, Math.max(0, room - (row - minRow) * lines));   // 남는 높이는 표와 숫자키 사이에 두어 숫자키를 화면 아래쪽에 붙임
   }
   window.addEventListener('resize', fitPhone);
   if (embedded) try { window.parent.addEventListener('resize', fitPhone); } catch (e) {}
