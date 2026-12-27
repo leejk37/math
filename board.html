@@ -37,9 +37,13 @@
   .who { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--sub); }
   .meta { color: var(--sub); font-size: 13px; }
 
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 16px; font-size: 13px; color: var(--sub);
+  .legend { display: grid; gap: 5px; padding: 8px 16px; font-size: 13px; color: var(--sub);
     border-bottom: 1px solid var(--line); }
-  .legend b { color: var(--ink); }
+  .legend > div { display: flex; flex-wrap: wrap; gap: 3px 16px; align-items: center; }
+  .legend .lt { color: var(--ink); min-width: 142px; }
+  .legend .dl { margin-right: 5px; }
+  .legend .dl.sm { width: 8px; height: 8px; vertical-align: 1px; }
+  .legend .nt { color: #7587ad; }
   .notice { max-width: 640px; margin: 60px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
     padding: 28px; text-align: center; color: var(--sub); line-height: 1.8; }
   .notice b { color: var(--ink); }
@@ -155,16 +159,20 @@
   </div>
 </header>
 <div class="legend hidden" id="legend">
-  <span>이름 옆 신호 하나 = <b id="lgView">종합</b><span id="lgAll">(지금은 단계 진단만 반영 — 100칸·구구단은 아직 빼 둠)</span></span>
-  <span>단계 진단: <span class="dl" style="background:var(--green)"></span> <b>그린</b> 이 학년(1·2학기) 모든 단계 통과
-    (단계 통과 = 80점 이상 3번 + 시간 반평균 수준)</span>
-  <span><span class="dl" style="background:var(--amber)"></span> <b>앰버</b> 아직 통과 못 한 이 학년 단계가 남음</span>
-  <span><span class="dl" style="background:var(--red)"></span> <b>레드</b> 이 학년 단계 가운데 레드(최근 5번 평균 60점 미만 등)가 있음</span>
-  <span>학년 옆 「○단계」 = 그 학년이 1·2학기에 도달해야 할 단계 수</span>
-  <span>이름 뒤 작은 숫자 = 이 학년 남은 단계 수</span>
-  <span>이름 옆 작은 불 = 100칸 계산 덧셈·뺄셈·곱셈·나눗셈 순서, 180초 안에 통과하면 초록, 풀었지만 못 넘으면 주황, 안 풀었으면 꺼짐 (1학년은 덧셈·뺄셈 25칸 60초, 2학년은 곱셈까지)</span>
-  <span><span class="dl" style="border:1.5px solid var(--gray)"></span> 기록 없음</span>
-  <span><span class="dl" style="border:1.5px dashed #2a3654"></span> 해당 없음(아직 배울 때가 아님)</span>
+  <div><b class="lt">큰 불 · 단계 진단</b>
+    <span><i class="dl" style="background:var(--green)"></i>이 학년 단계를 모두 통과</span>
+    <span><i class="dl" style="background:var(--amber)"></i>아직 통과 못 한 단계가 있음</span>
+    <span><i class="dl" style="background:var(--red)"></i>보충이 필요한 단계가 있음</span>
+    <span><i class="dl" style="border:1.5px solid var(--gray)"></i>기록 없음</span>
+    <span class="nt">한 단계 통과 = 80점 이상 3번 + 반평균과 비슷한 시간</span></div>
+  <div><b class="lt">작은 불 · 100칸 계산</b>
+    <span><i class="dl sm" style="background:var(--green)"></i>180초 안에 통과</span>
+    <span><i class="dl sm" style="background:var(--amber)"></i>풀었지만 통과 못 함</span>
+    <span><i class="dl sm" style="background:#2a3654"></i>아직 안 풂</span>
+    <span class="nt">왼쪽부터 덧셈·뺄셈·곱셈·나눗셈 (1학년은 덧셈·뺄셈 25칸 60초, 2학년은 곱셈까지)</span></div>
+  <div><b class="lt">숫자</b>
+    <span>이름 뒤 = 그 학생이 더 통과해야 할 단계 수</span>
+    <span>학년 옆 「○단계」 = 그 학년이 한 해 동안 통과할 단계 수</span></div>
 </div>
 <div id="msg" class="notice">불러오는 중입니다…</div>
 <main id="board"></main>
@@ -334,8 +342,6 @@ function stickSum() {
 window.addEventListener('resize', stickSum);
 function draw() {
   if (!data) return;
-  $('lgView').textContent = view === 'all' ? '종합' : LAMP_NAME[view];
-  $('lgAll').classList.toggle('hidden', view !== 'all');
   [...$('view').children].forEach((b) => b.classList.toggle('on', b.dataset.v === view));
   const gSel = $('gradeSel').value, only = $('only').value, hide = $('hideName').checked;
   const by = {};
