@@ -405,7 +405,7 @@
     <span class="dot" id="conn" title="연결 상태"></span>
     <span id="who"></span>
     <button id="resetBtn" title="지금 이 시각부터 새로 보이게 화면을 비웁니다. 기록은 지워지지 않습니다.">↺ 화면 초기화</button>
-    <button id="taskBtn" title="통과 기준(100칸 등: 반평균+30초, 구구단: 정확도 100%)에 못 미친 학생을 찾아, 확인한 뒤 과제 메일을 보냅니다">📧 과제 보내기</button>
+    <button id="taskBtn" title="통과 기준(100칸 계산: 180초, 구구단: 정확도 100%, 그 밖: 반평균+30초)에 못 미친 학생을 찾아, 확인한 뒤 과제 메일을 보냅니다">📧 과제 보내기</button>
     <button id="ruleBtn" title="곱셈·나눗셈 단계마다 기준(평균 점수·시간·통과 횟수)을 정하면, 못 미친 학생에게 앱 안에서 저절로 과제가 생깁니다">📝 과제 기준</button>
     <button id="fsBtn" title="큰 화면용: 학생 카드를 가로 5 × 세로 4로 크게 보여 줍니다">⛶ 전체화면</button>
     <button id="loginBtn" class="primary">선생님 로그인</button>
@@ -1787,7 +1787,8 @@ function renderWatch() {
 
 /* ---------- 과제 메일 (선생님 확인 후 보내기) ----------
    대상 (2026-11-28 통과 기준):
-   ① 유창성 (100칸 계산 등 구구단 밖의 영역): 같은 날·같은 영역·단계를 푼 학생마다 가장 최근 기록 1개씩으로 반평균을 내고
+   ⓪ 100칸 계산 (2026-12-27): 학생마다 그날 가장 최근 기록이 180초(1학년 25칸은 60초)를 넘은 학생 — 반평균·최소 인원과 상관없음
+   ① 유창성 (100칸 계산·구구단 밖의 영역): 같은 날·같은 영역·단계를 푼 학생마다 가장 최근 기록 1개씩으로 반평균을 내고
       (기록 창의 반평균과 같은 기준), 그 단계를 '최소 인원' 이상 풀었을 때, 통과 기준 '반평균 + 기준 초'보다 느린 학생
    ② 정확성 (구구단): 단마다 가장 최근 기록이 100%가 아닌 학생 — 그날 구구단 기록 전체에서 자주 틀린 단과 곱셈을 횟수와 함께 보냄
    서버(과제메일.gs의 sendSlowTasks)가 선생님 계정을 확인하고, 학생명부의 이메일로 보내고, '과제메일' 탭에 기록.
@@ -1853,6 +1854,10 @@ function guAccuracyItem(n) {
     dans: byCnt(wrongDan, Number).map(([d, c]) => cnt(d + '단', c)),
     redo: byCnt(wrongFact, factNum).map(([f, c]) => cnt(f, c)), faster };
 }
+// 100칸 계산의 통과 시간(초)은 반평균과 상관없이 고정 (2026-12-27: 모든 학년 100칸 180초, 1학년 25칸 60초)
+// 포인트·전교 현황판은 시트 '100칸기준' 탭을 씀 — 그 탭의 시간을 바꾸면 여기도 함께 고칠 것
+const H100_PASS = { 25: 60, 50: 120, 100: 180 };
+const h100Pass = (op, stage) => op === '100칸 계산' ? H100_PASS[(String(stage).match(/(\d+)칸/) || [])[1]] || 0 : 0;
 function slowCandidates(gapSec, minN) {
   const groups = {};   // 영역|단계 -> { op, stage, by: { 번호: 최근 기록 } }  (구구단은 정확성으로 따로)
   Object.keys(data).filter((n) => String(n) !== '0').forEach((n) => attemptsOf(n).forEach((r) => {
@@ -1863,11 +1868,13 @@ function slowCandidates(gapSec, minN) {
   const out = [];
   Object.values(groups).forEach((g) => {
     const recs = Object.entries(g.by);
-    if (recs.length < minN) return;
+    const fixed = h100Pass(g.op, g.stage);   // 100칸은 고정 기준이라 푼 학생 수와 상관없이 찾음
+    if (!fixed && recs.length < minN) return;
     const avg = Math.round(recs.reduce((a, [, r]) => a + (Number(r.sec) || 0), 0) / recs.length);
     recs.forEach(([n, r]) => {
       const sec = Number(r.sec) || 0;
-      if (sec - avg > gapSec) out.push({ num: n, op: g.op, kind: 'fluency', stage: g.stage, sec, avg, pass: avg + gapSec, gap: sec - avg, n: recs.length, score: r.score, ...taskDetail(r) });
+      const pass = fixed || avg + gapSec;
+      if (sec > pass) out.push({ num: n, op: g.op, kind: 'fluency', stage: g.stage, sec, avg, pass, gap: sec - avg, n: recs.length, score: r.score, ...taskDetail(r) });
     });
   });
   Object.keys(data).filter((n) => String(n) !== '0').forEach((n) => { const it = guAccuracyItem(n); if (it) out.push(it); });
@@ -2024,7 +2031,7 @@ function renderTasks() {
       ${first ? `<td${span}>${st}</td>` : ''}</tr>`;
   }).join('');
   $('modal').innerHTML = `<h3>📧 과제 보내기 <small style="color:var(--sub);font-weight:500">${esc($('grade').value)}학년 ${esc($('classNum').value)} · ${esc($('day').value)}</small></h3>
-    <div class="taskopt">통과 기준 — 100칸 등: 반평균 + <input type="number" id="tGap" min="5" max="600" value="${s.gapSec}">초 안 · 구구단: 정확도 100% ·
+    <div class="taskopt">통과 기준 — 100칸 계산: 180초(1학년 25칸은 60초) 안 · 구구단: 정확도 100% · 그 밖의 단계: 반평균 + <input type="number" id="tGap" min="5" max="600" value="${s.gapSec}">초 안,
       그 단계를 <input type="number" id="tMinN" min="1" max="40" value="${s.minN}">명 이상 풀었을 때 <button id="tRefind">다시 찾기</button></div>
     ${s.items.length ? `<table class="tasklist"><thead><tr><th></th><th>학생</th><th>영역·단계</th><th>걸린 시간 / 통과 기준 · 넘은 시간</th><th>메일 (학생당 하루 1통)</th></tr></thead>
       <tbody id="taskRows">${rows}</tbody></table>` : '<div class="taskmsg">조건에 맞는 학생이 없습니다. 👍</div>'}
