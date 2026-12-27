@@ -78,6 +78,7 @@
   /* 100칸 작은 불: 통과하면 초록 (전교 현황판 이름 옆 작은 불과 같은 뜻) */
   .h4 { display: flex; justify-content: center; gap: 12px; min-height: 46px; margin: 2px 0 8px; align-items: center; }
   .h4 i { display: block; width: 24px; height: 24px; border-radius: 50%; margin: 0 auto 2px; background: #e5e7eb; border: 2px solid #d1d5db; }
+  .h4 i.mid { background: var(--amber); border-color: #fde68a; }   /* 풀었지만 아직 통과 못 함 (2026-12-27) */
   .h4 i.on { background: var(--green); border-color: #86efac; box-shadow: 0 0 10px rgba(22,163,74,.6); }
   .light .h4 span { font-size: 12px; }
   details summary { cursor: pointer; font-weight: 700; }
@@ -216,7 +217,7 @@ function h100Card(list) {
       칸마다 가장 잘한 기록이 보여요 (정답률이 충분한 기록 가운데 가장 빠른 것). 100칸 계산은 위의 「단계 진단」 불 색에는 들어가지 않아요.</div></div>`;
 }
 const h100Light = (list) => `<div class="light"><div class="h4">${list.map((x) =>
-  `<div><i class="${x[2] === '통과' ? 'on' : ''}"></i><span>${esc(x[0])}</span></div>`).join('')}</div><b>${ME.g === '1' ? '25칸' : '100칸'} 계산</b><span>${list.length}가지 중 <b style="display:inline">${list.filter((x) => x[2] === '통과').length}가지</b> 통과</span></div>`;
+  `<div><i class="${x[2] === '통과' ? 'on' : x[5] > 0 ? 'mid' : ''}"></i><span>${esc(x[0])}</span></div>`).join('')}</div><b>${ME.g === '1' ? '25칸' : '100칸'} 계산</b><span>${list.length}가지 중 <b style="display:inline">${list.filter((x) => x[2] === '통과').length}가지</b> 통과</span></div>`;
 
 function draw(res) {
   const d = ME.d || {}, areas = d.a || [];

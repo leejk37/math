@@ -24,7 +24,7 @@
  *     - 🔴 이 학년 단계 가운데 레드가 있음 / 🟠 그 밖 / ⚪ 단계 진단 기록 없음
  *     - 「이 학년 남은 단계」: 그린이 아닌 이 학년 단계, 「이 학년 레드 단계」: 레드인 이 학년 단계
  *   100칸 신호: 덧셈(9단계)·뺄셈(12단계)은 1학년 2학기((몇)+(몇)·(십몇)−(몇)을 배우는 때, 2026-12-23), 곱셈(3단계)은 2학년 2학기(곱셈구구를 배우는 때, 2026-12-23), 나눗셈(6단계)은 3학년 1학기 도달
- *               100칸 단계를 정답률(100칸기준 탭, 기본 95%) 이상, 시간 반평균+30초 안에 풀면 통과
+ *               100칸 단계를 정답률(100칸기준 탭, 기본 95%) 이상, 목표시간(100칸기준 탭, 100칸 180초) 안에 풀면 통과 (2026-12-27, 그 전에는 반평균+30초). 풀었지만 못 넘으면 앰버
  *   구구단 신호: 2학년 2학기 도달. 단마다 최근 9문항이 모두 정답이면 그 단 통과, 2~9단 모두 통과면 🟢
  *   문항 수를 늘린 단계 (2026-12-25): 아래 BOARD_QN — 문항 수가 다른 예전 기록은 시간을 견줄 수 없어 판정·반 평균에서 뺌(마지막 학습일에는 넣음)
  *   시작일 (2026-12-22): 설정 '현황판_시작일' 전 기록은 판정·반 평균에서 뺌(비우면 모두 넣음). 마지막 학습일은 모든 기록에서 셈
@@ -52,7 +52,7 @@ var BOARD_CONFIG_DEFAULTS = [
   ['현황판_앰버점수', '60', '🚦 전교 현황판: 최근 5회 평균이 이 점수 미만이면 레드, 이상이면 앰버'],
   ['현황판_유창성비율', '130', '🚦 전교 현황판: 그 단계의 「잘 푼 시간」(80점 이상 가운데 가장 빠른 3번 평균)이 반평균의 이 %보다 느리면 한 칸 내림(그린→앰버, 앰버→레드)'],
   ['현황판_유창성최소초', '15', '🚦 전교 현황판: 짧은 단계를 위한 최소 여유 — 반평균+이 초까지는 느려도 봐줌'],
-  ['현황판_100칸기준', '반평균+30', '🚦 전교 현황판: 100칸 통과 시간 — 반평균+30(반 평균 시간+30초 안) 또는 목표시간(100칸기준 탭)'],
+  ['현황판_100칸기준', '목표시간', '🚦 전교 현황판: 100칸 통과 시간 — 반평균+30(반 평균 시간+30초 안) 또는 목표시간(100칸기준 탭)'],
   ['현황판_제외학급', '2-2반', '🚦 전교 현황판: 보이지 않게 뺄 학급 — 학년-반, 쉼표로 여러 개 (예: 2-2반, 6-달반)'],
   ['현황판_구구단문항', '9', '🚦 전교 현황판: 단마다 최근 몇 문항이 모두 정답이면 그 단 통과']
 ];
@@ -515,7 +515,7 @@ function boardBuild_(o) {
           : gradeGreen === gradeAll ? BOARD_GREEN : gradeRed ? BOARD_RED : BOARD_AMBER;
 
         // 4-2) 100칸
-        var hs = h100[k] || {}, hOut = [], hApplicable = false, hFail = false, hAmber = false, hAny = Object.keys(hs).length > 0;
+        var hs = h100[k] || {}, hOut = [], hApplicable = false, hAmber = false, hAny = Object.keys(hs).length > 0;
         BOARD_H100.forEach(function (q) {
           var rs = q[2] * 10 + q[3]; if (rs > GS) return;
           hApplicable = true;
@@ -531,8 +531,7 @@ function boardBuild_(o) {
           list.forEach(function (x) { if (x.score >= rate && (!best || x.sec < best.sec)) best = x; });
           var pass = !!(best && limit != null && best.sec <= limit);
           var state = pass ? '통과' : tried ? '미통과' : '미응시';
-          if (kind === '필수' && state === '미통과') hFail = true;
-          if (state !== '통과' && (kind === '이번 학기' || state === '미응시')) hAmber = true;
+          if (state !== '통과') hAmber = true;   // 2026-12-27: 풀었지만 못 넘은 것도 레드가 아니라 앰버
           // 내 신호등에 보일 칸 수별 결과 (2026-12-24): [칸수, 점수, 시간(초), 푼 횟수, 정답률 기준을 넘었나]
           //   정답률 기준을 넘은 기록 가운데 가장 빠른 것, 없으면 점수가 가장 높은 것
           var sizes = [];
@@ -552,7 +551,7 @@ function boardBuild_(o) {
           hOut.push([q[0], kind === '필수' ? 0 : 1, state, best ? best.sec : null, limit, list.length, sizes, rate]);
           db.push(base(['100칸 계산', q[0], kind, state, '', '', best ? best.sec : '', limit == null ? '' : limit, list.length, '']));
         });
-        var hLamp = !hApplicable ? BOARD_NA : !hAny ? BOARD_GRAY : hFail ? BOARD_RED : hAmber ? BOARD_AMBER : BOARD_GREEN;
+        var hLamp = !hApplicable ? BOARD_NA : !hAny ? BOARD_GRAY : hAmber ? BOARD_AMBER : BOARD_GREEN;
 
         // 4-3) 구구단
         var gRec = (gugu[k] || []).slice().sort(function (a, b) { return b.t - a.t; });

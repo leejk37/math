@@ -81,6 +81,7 @@
   .h4d { display: flex; flex: none; margin-left: 3px; }
   .h4d circle { fill: #2a3654; }
   .h4d circle.on { fill: var(--green); }
+  .h4d circle.mid { fill: var(--amber); }   /* 100칸을 풀었지만 통과 시간·정답률을 못 넘음 (2026-12-27) */
   .pl.dim { opacity: .18; }
 
   /* 상세 */
@@ -156,7 +157,7 @@
   <span><span class="dl" style="background:var(--red)"></span> <b>레드</b> 이 학년 단계 가운데 레드(최근 5번 평균 60점 미만 등)가 있음</span>
   <span>학년 옆 「○단계」 = 그 학년이 1·2학기에 도달해야 할 단계 수</span>
   <span>이름 뒤 작은 숫자 = 이 학년 남은 단계 수</span>
-  <span>이름 옆 작은 불 = 100칸 계산 덧셈·뺄셈·곱셈·나눗셈 순서, 통과하면 초록 (1학년은 덧셈·뺄셈 25칸, 2학년은 곱셈까지)</span>
+  <span>이름 옆 작은 불 = 100칸 계산 덧셈·뺄셈·곱셈·나눗셈 순서, 180초 안에 통과하면 초록, 풀었지만 못 넘으면 주황, 안 풀었으면 꺼짐 (1학년은 덧셈·뺄셈 25칸 60초, 2학년은 곱셈까지)</span>
   <span><span class="dl" style="border:1.5px solid var(--gray)"></span> 기록 없음</span>
   <span><span class="dl" style="border:1.5px dashed #2a3654"></span> 해당 없음(아직 배울 때가 아님)</span>
 </div>
@@ -220,8 +221,9 @@ const H100_OPS = ['덧셈', '뺄셈', '곱셈', '나눗셈'];
 const h100Ops = (g) => H100_OPS.slice(0, g === '1' ? 2 : g === '2' ? 3 : 4);
 const h100Dots = (s) => {
   const ops = h100Ops(s.g), w = ops.length * 7;
-  const st = ops.map((op) => ((((s.d && s.d.h) || []).find((x) => x[0] === op)) || [])[2] || '미응시');
-  return `<span class="h4d" title="${esc((s.g === '1' ? '25칸 — ' : '100칸 — ') + ops.map((op, i) => op + ': ' + st[i]).join(' · '))}"><svg width="${w}" height="7" viewBox="0 0 ${w} 7" aria-hidden="true">${st.map((v, i) => `<circle cx="${3.5 + i * 7}" cy="3.5" r="2.6" class="${v === '통과' ? 'on' : ''}"/>`).join('')}</svg></span>`;
+  const xs = ops.map((op) => ((s.d && s.d.h) || []).find((x) => x[0] === op) || []);
+  const st = xs.map((x) => x[2] === '통과' ? '통과' : x[5] > 0 ? '연습 더' : '안 풂');
+  return `<span class="h4d" title="${esc((s.g === '1' ? '25칸 — ' : '100칸 — ') + ops.map((op, i) => op + ': ' + st[i]).join(' · '))}"><svg width="${w}" height="7" viewBox="0 0 ${w} 7" aria-hidden="true">${st.map((v, i) => `<circle cx="${3.5 + i * 7}" cy="3.5" r="2.6" class="${v === '통과' ? 'on' : v === '연습 더' ? 'mid' : ''}"/>`).join('')}</svg></span>`;
 };
 const LAMP_NAME = { diag: '단계 진단', h100: '100칸', gugu: '구구단' };
 
@@ -393,10 +395,10 @@ function openStudent(key) {
   if (!(d.a || []).length) h += '<div style="color:#667085">이 학년에 정해진 단계가 없습니다.</div>';
   h += `<div class="key">${chip('그린', '그린', '')}${chip('앰버', '앰버', '')}${chip('레드', '레드', '')}${chip('안 풂', '미응시', '')}${chip('파란 밑줄 = 이번 학기', '미응시', '', 'now')}${chip('검정 밑줄 = 이번 학년 다른 학기', '미응시', '', 'yr')}<span>테두리 없음 = 아래 학년(신호에 넣지 않음) · 숫자 옆 「2/3」 = ${R.reach}점 이상 횟수 · 🐢 = 잘 푼 시간이 반평균의 ${R.ratio}%보다 느림 · ★ = 최근에 푼 3개 단계 · 세로줄 = 학년·학기(또는 분수·소수)가 바뀌는 곳</span></div>`;
 
-  h += `<h4>💯 100칸 계산 <span style="font-weight:400;font-size:12px;color:#667085">기준: ${esc(data.rules.h100)}초 안, 정답률 95% 이상</span></h4>`;
+  h += `<h4>💯 100칸 계산 <span style="font-weight:400;font-size:12px;color:#667085">기준: ${/^반평균/.test(data.rules.h100) ? esc(data.rules.h100) + '초' : '아래 기준 시간'} 안, 정답률 95% 이상</span></h4>`;
   if (d.h && d.h.length) {
     h += '<table class="t"><tr><th>계산</th><th>구분</th><th>판정</th><th>가장 빠른 기록<br><small>(정답률 95% 이상)</small></th><th>기준 시간</th><th>100칸 시도</th></tr>';
-    d.h.forEach((x) => { h += `<tr><td>${esc(x[0])}${s.g === '1' ? ' (25칸)' : ''}</td><td>${x[1] ? '이번 학기' : '필수'}</td><td>${chip(x[2], x[2], '')}</td><td>${x[3] != null ? x[3] + '초' : '-'}</td><td>${x[4] != null ? x[4] + '초' : '-'}</td><td>${x[5]}회</td></tr>`; });
+    d.h.forEach((x) => { h += `<tr><td>${esc(x[0])}${s.g === '1' ? ' (25칸)' : ''}</td><td>${x[1] ? '이번 학기' : '필수'}</td><td>${chip(x[2], x[2] === '미통과' ? '진행중' : x[2], '')}</td><td>${x[3] != null ? x[3] + '초' : '-'}</td><td>${x[4] != null ? x[4] + '초' : '-'}</td><td>${x[5]}회</td></tr>`; });
     h += '</table>';
   } else h += '<div style="color:#667085">아직 배울 때가 아닙니다 (1학년 2학기부터).</div>';
 
