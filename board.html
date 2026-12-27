@@ -47,7 +47,11 @@
   /* 전광판 */
   main { padding: 10px 12px 40px; }
   /* 학년별 요약 줄 + 학급 상자를 한 화면에 빽빽하게 (학급 상자는 학년 순서로 흘러감) */
-  .gsum { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--sub); margin: 0 4px 8px; }
+  /* 2026-12-27: 학년별 요약을 위쪽 메뉴의 로그아웃 단추 왼쪽 빈자리로 옮김 (화면을 내려도 계속 보임) */
+  .gsum { flex: 1 1 600px; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--sub); }
+  .gsum > span { white-space: nowrap; }
+  .gsum:empty { display: none; }
+  @media (max-width: 800px) { .gsum { flex-basis: 100%; order: 9; } }   /* 좁은 화면: 요약을 맨 아랫줄에 두고, 내리면 요약만 위에 남음 (stickSum) */
   .gsum b { color: var(--ink); }
   .gsum .rq { color: #93c5fd; font-weight: 700; }   /* 도달해야 할 단계 수 */
   .classes { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
@@ -143,6 +147,7 @@
     <button id="refresh" class="hidden" title="전교 선생님만: 지금 기록으로 다시 계산 (마지막 계산 5분 뒤부터)">🔄 지금 계산</button>
     <span class="meta" id="meta"></span>
   </div>
+  <div class="gsum" id="gsum"></div>
   <div class="who">
     <span id="who"></span>
     <button id="loginBtn" class="primary hidden">선생님 로그인</button>
@@ -240,7 +245,7 @@ async function boot() {
     $('who').textContent = user ? user.email : '';
     $('loginBtn').classList.toggle('hidden', !!user);
     $('logoutBtn').classList.toggle('hidden', !user);
-    $('ctl').classList.add('hidden'); $('legend').classList.add('hidden'); $('board').innerHTML = '';
+    $('ctl').classList.add('hidden'); $('legend').classList.add('hidden'); $('board').innerHTML = ''; $('gsum').innerHTML = '';
     if (user) load(false);
     else msg('<b>선생님 계정으로 로그인해 주세요.</b><br>교사학급 시트에 등록된 선생님만 볼 수 있습니다.');
   });
@@ -320,6 +325,12 @@ const reqCount = (g) => {
   return { all: n[0] + n[1], s1: n[0], s2: n[1] };
 };
 const todoCount = (s) => ((s.d && s.d.a) || []).reduce((t, a) => t + a.s.filter((x) => (x[1] === 1 || x[1] === 2) && x[2] !== '그린').length, 0);
+// 화면을 내려도 학년별 요약이 위에 남게 함. 좁은 화면에서는 메뉴가 높아서 요약 줄만 남김 (2026-12-27)
+function stickSum() {
+  const hd = document.querySelector('header'), narrow = window.matchMedia('(max-width: 800px)').matches;
+  hd.style.top = narrow && $('gsum').innerHTML ? -Math.max(0, $('gsum').offsetTop - 8) + 'px' : '';
+}
+window.addEventListener('resize', stickSum);
 function draw() {
   if (!data) return;
   $('lgView').textContent = view === 'all' ? '종합' : LAMP_NAME[view];
@@ -357,7 +368,9 @@ function draw() {
       html += '</div></div>';
     });
   });
-  $('board').innerHTML = html ? `<div class="gsum">${sum}</div><div class="classes">${html}</div>`
+  $('gsum').innerHTML = sum;
+  stickSum();
+  $('board').innerHTML = html ? `<div class="classes">${html}</div>`
     : '<div class="notice">보여 줄 학생이 없습니다.</div>';
 }
 
