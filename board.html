@@ -10,7 +10,7 @@
 <!--
   board.html — 🚦 전교 연산 현황판 (선생님 전용, 2026-12-20)
   - 국회 전광판처럼 전교생 이름 옆에 신호등: [단계 진단] [100칸] [구구단]
-  - 서버(gas/전교현황.gs)가 1시간마다 계산해 '전교현황' 탭에 저장한 표를 읽기만 함 → 화면을 열어도 서버 부담이 적음
+  - 서버(gas/전교현황.gs)가 10분마다(새 기록이 있을 때) 계산해 '전교현황' 탭에 저장한 표를 읽기만 함 → 화면을 열어도 서버 부담이 적음
   - 이름을 누르면 영역·단계별 판정이 보임
 -->
 <style>
@@ -295,7 +295,7 @@ async function load(refresh) {
   $('ctl').classList.remove('hidden'); $('legend').classList.remove('hidden');
   $('refresh').classList.toggle('hidden', !data.all);
   const m = data.meta || {};
-  $('meta').textContent = (m.at ? '계산: ' + m.at : '') + (m.sem ? ` · ${m.sem}학기 기준` : '') + ' · 한 시간마다 데이터 갱신';
+  $('meta').textContent = (m.at ? '기록 확인: ' + m.at : '') + (m.sem ? ` · ${m.sem}학기 기준` : '') + ' · 10분마다 데이터 갱신';
   $('meta').title = m.from ? m.from.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일') + '부터의 기록' : '';   // 마우스를 올리면 보임
   if (data.refresh === 'done') flash(`✅ 계산을 마쳤습니다 (${m.at || ''}${m.sec ? ', ' + m.sec + '초 걸림' : ''})`, '#4ade80');
   else if (data.refresh === 'recent') flash(`ℹ️ 방금(5분 안) 계산한 결과입니다. ${Math.ceil((data.waitSec || 0) / 60)}분쯤 뒤에 다시 누를 수 있어요`, '#93c5fd');
@@ -443,7 +443,7 @@ $('board').onclick = (e) => { const p = e.target.closest('.pl'); if (p) openStud
 $('dClose').onclick = () => $('dlg').close();
 $('dlg').addEventListener('click', (e) => { if (e.target === $('dlg')) $('dlg').close(); });
 // 화면을 켜 둔 채로 두면 10분마다 새 표를 읽음 (서버는 계산하지 않고 표만 읽음)
-setInterval(() => { if (auth && auth.currentUser && !document.hidden) load(false); }, 10 * 60 * 1000);
+setInterval(() => { if (auth && auth.currentUser && !document.hidden) load(false); }, 5 * 60 * 1000);
 boot();
 </script>
 </body>

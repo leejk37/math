@@ -5,7 +5,8 @@
  *       [단계 진단] [100칸 계산] [구구단]
  *
  * ★ 서버 부담을 줄이려고 화면이 열릴 때마다 계산하지 않습니다.
- *   1) 전교현황계산()이 1시간마다(시간 트리거) 기록 시트를 한 번 읽어 판정한 뒤
+ *   1) 전교현황자동계산()이 10분마다(시간 트리거, 2026-12-29. 그 전에는 1시간) 새 기록이 있는지 보고,
+ *      있으면(없어도 1시간에 한 번은) 전교현황계산()이 기록 시트를 한 번 읽어 판정한 뒤
  *      '전교현황'(학생 한 줄) · '전교현황_단계'(학생×영역×단계 한 줄) 두 탭에 표로 저장합니다.
  *   2) 화면은 getSchoolBoard로 '전교현황' 탭만 읽어 보여 줍니다.
  *   - 트리거는 전교 선생님이 현황판을 처음 열 때 저절로 만들어집니다.
@@ -41,7 +42,9 @@ var HEADERS_BOARD = ['학년', '반', '번호', '이름', '단계 진단', '100�
   '마지막 학습일', '상세'];
 var HEADERS_BOARD_DB = ['학년', '반', '번호', '이름', '영역', '단계', '구분', '판정', '80점 이상 횟수', '최근 5회 평균',
   '내 잘 푼 시간(초)', '반 평균 시간(초)', '시도', '마지막 학습일'];
-var BOARD_HANDLER = '전교현황계산';
+var BOARD_HANDLER = '전교현황자동계산';   // 10분 트리거가 부르는 함수
+var BOARD_HANDLER_OLD = '전교현황계산';   // 2026-12-29 전의 1시간 트리거가 부르던 함수
+var BOARD_EVERY_MIN = 10;                 // 자동 계산 간격(분): 1·5·10·15·30만 됨. 바꾸면 전교현황_자동계산켜기()를 다시 실행
 var BOARD_PROP_AT = 'BOARD_AT';
 
 var BOARD_CONFIG_DEFAULTS = [
@@ -86,8 +89,11 @@ var BOARD_GUGU = [2, 2];   // 구구단 도달: 2학년 2학기
 // ------------------------------------------------------------
 // 트리거가 부르는 계산 (편집기에서 직접 실행해도 됨)
 // ------------------------------------------------------------
-function 전교현황계산() {
+function 전교현황계산(e) {
+  // 예전 1시간 트리거가 불렀으면 10분 트리거로 바꿔 놓음 (한 번만 일어남)
+  if (e && e.triggerUid) { try { boardSetTrigger_(); } catch (err) { Logger.log('10분 트리거로 바꾸지 못함: ' + err); } }
   var t0 = Date.now();
+  var cnt = boardCounts_();   // 읽기 전에 셈 → 계산하는 동안 들어온 기록은 다음 번에 새 기록으로 잡힘
   boardEnsureConfig_();
   var cfg = getConfig(), tz = getTimeZone_();
   var std = {};
@@ -117,26 +123,53 @@ function 전교현황계산() {
   boardWrite_(ss, SHEET_BOARD_DB, HEADERS_BOARD_DB, out.db);
   var at = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
   PropertiesService.getScriptProperties().setProperty(BOARD_PROP_AT, JSON.stringify({
-    at: at, ms: Date.now(), sem: out.sem, from: boardFrom_(cfg['현황판_시작일'], tz), sec: Math.round((Date.now() - t0) / 1000), students: out.rows.length }));
+    at: at, ms: Date.now(), cnt: cnt, sem: out.sem, from: boardFrom_(cfg['현황판_시작일'], tz), sec: Math.round((Date.now() - t0) / 1000), students: out.rows.length }));
   Logger.log('전교현황 계산 완료: 학생 ' + out.rows.length + '명, 단계 표 ' + out.db.length + '줄, ' + Math.round((Date.now() - t0) / 1000) + '초');
   return out.rows.length;
 }
 
-/** 1시간마다 저절로 계산하게 트리거를 만듦 (여러 번 실행해도 하나만 남음) */
-function 전교현황_자동계산켜기() {
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === BOARD_HANDLER) ScriptApp.deleteTrigger(t);
-  });
-  ScriptApp.newTrigger(BOARD_HANDLER).timeBased().everyHours(1).create();
+/** 기록 시트 세 개의 줄 수 (새 기록이 들어왔는지 가볍게 알아보는 값) */
+function boardCounts_() {
+  var ss = SpreadsheetApp.getActive();
+  return [SHEET_RESULTS, '100칸계산', '구구단'].map(function (name) {
+    var sh = ss.getSheetByName(name);
+    return sh ? sh.getLastRow() : 0;
+  }).join('|');
+}
+
+/** 10분 트리거가 부름: 새 기록이 있거나 마지막 계산이 1시간쯤 지났을 때만 계산. 아니면 확인한 시각만 고침 */
+function 전교현황자동계산() {
+  var props = PropertiesService.getScriptProperties();
+  var meta = JSON.parse(props.getProperty(BOARD_PROP_AT) || 'null');
+  if (meta && meta.cnt === boardCounts_() && Date.now() - (meta.ms || 0) < 55 * 60 * 1000) {
+    meta.at = Utilities.formatDate(new Date(), getTimeZone_(), 'yyyy-MM-dd HH:mm');
+    props.setProperty(BOARD_PROP_AT, JSON.stringify(meta));
+    return;
+  }
   전교현황계산();
-  return '전교현황: 1시간마다 저절로 계산합니다.';
+}
+
+/** 10분 트리거를 만들고 예전 트리거는 지움 (여러 번 실행해도 하나만 남음) */
+function boardSetTrigger_() {
+  var old = ScriptApp.getProjectTriggers().filter(function (t) {
+    return [BOARD_HANDLER, BOARD_HANDLER_OLD].indexOf(t.getHandlerFunction()) !== -1;
+  });
+  ScriptApp.newTrigger(BOARD_HANDLER).timeBased().everyMinutes(BOARD_EVERY_MIN).create();
+  old.forEach(function (t) { ScriptApp.deleteTrigger(t); });   // 새것을 만든 뒤에 지움 → 만들기에 실패해도 예전 것이 남음
+}
+
+/** 10분마다 저절로 계산하게 함 (편집기에서 직접 실행해도 됨) */
+function 전교현황_자동계산켜기() {
+  boardSetTrigger_();
+  전교현황계산();
+  return '전교현황: ' + BOARD_EVERY_MIN + '분마다 저절로 계산합니다.';
 }
 
 function boardHasTrigger_() {
   var cache = CacheService.getScriptCache();
-  if (cache.get('BOARD_TRIGGER')) return true;
+  if (cache.get('BOARD_TRIGGER_10')) return true;
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === BOARD_HANDLER; });
-  if (has) cache.put('BOARD_TRIGGER', '1', 21600);
+  if (has) cache.put('BOARD_TRIGGER_10', '1', 21600);
   return has;
 }
 
@@ -191,9 +224,9 @@ function boardLastText_(v, tz) {
 
 function boardWrite_(ss, name, headers, rows) {
   var sh = ss.getSheetByName(name) || ss.insertSheet(name);
-  sh.clearContents();
-  var all = [headers].concat(rows);
-  sh.getRange(1, 1, all.length, headers.length).setValues(all);
+  var all = [headers].concat(rows), before = sh.getLastRow();
+  sh.getRange(1, 1, all.length, headers.length).setValues(all);   // 먼저 덮어쓰고 남는 줄만 지움 → 쓰는 동안 화면이 빈 표를 읽지 않게
+  if (before > all.length) sh.getRange(all.length + 1, 1, before - all.length, headers.length).clearContent();
   sh.getRange(1, 1, 1, headers.length).setFontWeight('bold');
   sh.setFrozenRows(1);
 }
@@ -212,7 +245,7 @@ function getSchoolBoard(auth, opts) {
     var sh = SpreadsheetApp.getActive().getSheetByName(SHEET_BOARD);
 
     if (scope.all) {
-      try { if (!boardHasTrigger_()) 전교현황_자동계산켜기(); meta = JSON.parse(props.getProperty(BOARD_PROP_AT) || 'null'); }
+      try { if (!boardHasTrigger_()) boardSetTrigger_(); }
       catch (e) { /* 트리거를 못 만들어도 화면은 보여 줌 */ }
     }
     var stale = !meta || Date.now() - (meta.ms || 0) > 5 * 60 * 1000;
@@ -254,7 +287,7 @@ function getSchoolBoard(auth, opts) {
  * 🚦 나의 신호등(my.html) — 로그인한 학생 본인의 줄만 돌려줌 (2026-12-20)
  *  - 학생: 학생명부 이메일로 찾은 본인만. 다른 학생 이름·색은 보내지 않음
  *  - 선생님: req.k = '학년|반|번호' 로 맡은 학급 학생의 「학생 화면」을 미리 볼 수 있음
- *  - 표는 전교현황계산이 1시간마다 만든 '전교현황' 탭을 읽기만 함
+ *  - 표는 전교현황계산이 10분마다(새 기록이 있을 때) 만든 '전교현황' 탭을 읽기만 함
  */
 function getMyBoard(auth, req) {
   return reportGuard_(function () {
@@ -278,7 +311,7 @@ function getMyBoard(auth, req) {
       var r = data[i];
       if (normGrade_(r[at('학년')]) === g && String(r[at('반')]).trim() === c && String(r[at('번호')]).trim() === n) { row = r; break; }
     }
-    if (!row) throw reportErr_('신호등 표에서 찾지 못했어요. 다음 계산(1시간마다) 뒤에 다시 열어 주세요.');
+    if (!row) throw reportErr_('신호등 표에서 찾지 못했어요. 다음 계산(10분마다) 뒤에 다시 열어 주세요.');
     var d = null;
     try { d = JSON.parse(row[at('상세')] || 'null'); } catch (e) { d = null; }
     var cfg = getConfig(), props = PropertiesService.getScriptProperties();

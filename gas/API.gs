@@ -52,7 +52,7 @@ var OPTIONAL_ACTIONS = [
   'replyFeatureRequest', 'readFeatureReplies',
   // 과제.gs — 곱셈·나눗셈 기준 미달 학생에게 앱 안에서 저절로 과제 (현황판 '📝 과제 기준', 첫 화면 '📌 오늘의 과제', 2026-12-08)
   'getMyTasks', 'getTaskSetup', 'saveTaskRule', 'cancelAppTask',
-  // 전교현황.gs — 🚦 전교 연산 현황판(board.html): 1시간마다 계산해 둔 표를 읽음 (선생님 로그인, 2026-12-20)
+  // 전교현황.gs — 🚦 전교 연산 현황판(board.html): 10분마다 계산해 둔 표를 읽음 (선생님 로그인, 2026-12-20)
   'getSchoolBoard',
   // 전교현황.gs — 🚦 나의 신호등(my.html): 로그인한 학생 본인 줄만 (2026-12-20)
   'getMyBoard',
