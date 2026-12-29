@@ -62,6 +62,9 @@
   /* 단계 아래 굵은 밑줄: 이번 학기 = 파랑, 이번 학년 다른 학기 = 검정 (2026-12-20) */
   .cp.now { box-shadow: 0 5px 0 #1d4ed8; }
   .cp.yr { box-shadow: 0 5px 0 #1f2937; }   /* 검정: 빨강·주황·초록·파랑 어느 칸과도 겹쳐 보이지 않게 */
+  /* 예습 단계 = 노란 밑줄, 아직 안 푼 예습 단계는 칸도 노랑 (2026-12-29) */
+  .cp.pre { box-shadow: 0 5px 0 #facc15; }
+  .cp.pre.미응시 { background: #fef08a; color: #713f12; border-color: #facc15; }
   /* 학년·학기가 바뀌는 곳, 분수 ↔ 소수가 바뀌는 곳: 단계 사이 여백의 2배 + 세로줄 */
   .dv { flex: none; align-self: stretch; width: 2px; background: #94a3b8; margin: 0 4px; border-radius: 1px; }
   .cp.sel { outline: 3px solid #facc15; outline-offset: 1px; }
@@ -113,7 +116,7 @@ const withSem = (list, render, area) => {
 // 한 단계를 쉬운 말로 풀어 줌 — 전교 현황판 말풍선·내 신호등 설명 상자가 같이 씀 (2026-12-20)
 // x = [단계, 구분, 색, 80점 이상 횟수, 최근 5회 평균, 내 잘 푼 시간, 반 평균 시간, 시도, 최근, 느림 기준 시간]
 const LAMP_KO = { 그린: '🟢 초록불', 앰버: '🟠 주황불', 레드: '🔴 빨간불', 미응시: '⚪ 아직 안 풂' };
-const KIND_KO = ['아래 학년 단계 (신호등에는 안 들어가요)', '이번 학년 단계', '이번 학기 단계', '그 밖의 단계'];
+const KIND_KO = ['아래 학년 단계 (신호등에는 안 들어가요)', '이번 학년 단계', '이번 학기 단계', '그 밖의 단계', '예습 단계 (다음 학년에 배울 내용이에요)'];
 function explainLines(x, area) {
   const head = `${area} ${x[0]}단계 — ${LAMP_KO[x[2]] || x[2]}`;
   if (!x[7]) return [head, KIND_KO[x[1]], '아직 안 풀었어요.'];
@@ -172,7 +175,7 @@ async function load() {
 }
 
 /* ---------- 쉬운 말 ---------- */
-const KIND = ['아래 학년', '이번 학년', '이번 학기', '그 밖'];
+const KIND = ['아래 학년', '이번 학년', '이번 학기', '그 밖', '예습'];
 const LAMP_WORD = { 그린: '초록불', 앰버: '주황불', 레드: '빨간불', 기록없음: '아직 기록 없음', 해당없음: '아직 배울 때가 아니에요' };
 // 한 단계를 어떻게 하면 초록불이 되는지
 function advice(x) {
@@ -223,7 +226,8 @@ function draw(res) {
   const d = ME.d || {}, areas = d.a || [];
   // 이 학년 단계
   const grade = [];
-  areas.forEach((a) => a.s.forEach((x) => { if (x[1] === 1 || x[1] === 2) grade.push({ area: a.area, x }); }));
+  areas.forEach((a) => a.s.forEach((x) => { if (x[1] === 1 || x[1] === 2 || x[1] === 4) grade.push({ area: a.area, x }); }));
+  const preN = grade.filter((g) => g.x[1] === 4).length;   // 예습 단계 수
   const greenN = grade.filter((g) => g.x[2] === '그린').length;
   const hList = d.h || [], hPass = hList.filter((x) => x[2] === '통과').length;
   const gg = d.gg, ggD = gg ? Object.keys(gg.d).map((k) => [k, gg.d[k]]) : [], ggPass = ggD.filter((x) => x[1][2] === '통과').length;
@@ -232,12 +236,12 @@ function draw(res) {
   if (res.asTeacher) h += `<div class="teacher">👀 선생님 미리 보기: 학생이 보는 화면과 같습니다.</div>`;
   h += `<div class="card"><div class="me">${esc(ME.g)}학년 ${esc(ME.c)} ${esc(ME.n)}번 ${esc(ME.name)}</div>
     <div class="lights">
-      ${light('단계 진단', ME.diag, grade.length ? `${ME.g}학년 단계 ${grade.length}개 중 <b style="display:inline">${greenN}개</b> 초록불` : '')}
+      ${light('단계 진단', ME.diag, grade.length ? `${ME.g}학년 단계${preN ? '와 예습 단계' : ''} ${grade.length}개 중 <b style="display:inline">${greenN}개</b> 초록불` : '')}
       ${SHOW_FLUENCY ? light('100칸 계산', ME.h100, hList.length ? `${hList.length}가지 중 ${hPass}가지 통과` : '') : SHOW_H100 && hList.length ? h100Light(hList) : ''}
       ${SHOW_FLUENCY ? light('구구단', ME.gugu, gg ? `2~9단 중 ${ggPass}개 단 통과` : '') : ''}
     </div>
     <div class="rule">🟢 <b>초록불</b>: 한 단계에서 <b>${R.reach}점 이상을 ${R.times}번</b> 받고, 가장 잘 푼 3번의 시간이 반 평균에서 많이 늦지 않으면 그 단계는 초록불이에요.
-      <b>${esc(ME.g)}학년 모든 단계</b>가 초록불이면 단계 진단도 초록불! (${esc(ME.g)}학년을 다 통과하면 아래 학년 내용도 이해한 거예요)<br>
+      <b>${esc(ME.g)}학년 모든 단계</b>${preN ? `와 <b style="background:#fef08a">노란색 예습 단계 ${preN}개</b>` : ''}가 ${preN ? '모두 ' : ''}초록불이면 단계 진단도 초록불! (${esc(ME.g)}학년을 다 통과하면 아래 학년 내용도 이해한 거예요)<br>
       🔴 <b>빨간불</b>: 최근 점수 평균이 ${R.amber}점보다 낮거나, 주황불인데 시간도 많이 느린 단계가 있어요.</div></div>`;
 
   // 다음에 할 일 (최대 4개): 빨간불 → 주황불(초록불에 가까운 것부터) → 안 푼 단계(이번 학기 먼저) → 100칸 → 구구단
@@ -245,8 +249,8 @@ function draw(res) {
   grade.filter((g) => g.x[2] === '레드').forEach((g) => todo.push({ tag: '레드', text: `${g.area} ${g.x[0]}단계`, why: advice(g.x) }));
   grade.filter((g) => g.x[2] === '앰버').sort((a, b) => (R.times - a.x[3]) - (R.times - b.x[3]))
     .forEach((g) => todo.push({ tag: '앰버', text: `${g.area} ${g.x[0]}단계`, why: advice(g.x) }));
-  grade.filter((g) => g.x[2] === '미응시').sort((a, b) => b.x[1] - a.x[1])
-    .forEach((g) => todo.push({ tag: '안풂', text: `${g.area} ${g.x[0]}단계`, why: '아직 안 풀었어요.' }));
+  grade.filter((g) => g.x[2] === '미응시').sort((a, b) => (b.x[1] % 4) - (a.x[1] % 4))
+    .forEach((g) => todo.push({ tag: '안풂', text: `${g.area} ${g.x[0]}단계`, why: g.x[1] === 4 ? '예습 단계예요. 아직 안 풀었어요.' : '아직 안 풀었어요.' }));
   if (SHOW_FLUENCY) hList.filter((x) => x[2] !== '통과').forEach((x) => todo.push({ tag: x[2] === '미통과' ? '레드' : '안풂', text: `100칸 ${x[0]}`,
     why: x[4] != null ? `정답률 95% 이상, ${x[4]}초 안에 풀면 통과예요.${x[3] != null ? ` (지금 가장 빠른 기록 ${x[3]}초)` : ''}` : '정답률 95% 이상으로 풀어 보세요.' }));
   if (SHOW_FLUENCY) ggD.filter((x) => x[1][2] !== '통과').forEach((x) => todo.push({ tag: x[1][2] === '미통과' ? '레드' : '안풂', text: `구구단 ${x[0]}단`,
@@ -259,7 +263,7 @@ function draw(res) {
   // 단계 지도
   // 전교 현황판과 같은 모양: 영역마다 모든 단계를 한 줄로 (아래 학년 단계도 함께, 밑줄 없음 = 신호등에 들어가지 않음)
   const chipsOf = (list, area) => withSem(list, (x) => {
-    const b = x[1] === 2 ? 'now' : x[1] === 1 ? 'yr' : '';
+    const b = x[1] === 2 ? 'now' : x[1] === 1 ? 'yr' : x[1] === 4 ? 'pre' : '';
     const slow = x[7] && x[5] != null && x[9] != null && x[5] > x[9];
     return `<span class="cp ${esc(x[2])} ${b}" data-a="${esc(area)}" data-no="${x[0]}">${x[0]}${x[7] ? ` <small>${x[3]}/${R.times}</small>` : ''}${slow ? '🐢' : ''}${x[8] ? '★' : ''}</span>`;
   }, area);
@@ -268,7 +272,7 @@ function draw(res) {
     + all.map((a) => `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${chipsOf(a.s, a.area)}</div></div>`).join('')
     + `<div id="why" class="why hidden"></div>
       <div class="key"><span class="cp 그린">초록</span><span class="cp 앰버">주황</span><span class="cp 레드">빨강</span><span class="cp 미응시">안 풂</span>
-        <span class="cp 미응시 now">파란 밑줄 = 이번 학기</span><span class="cp 미응시 yr">검정 밑줄 = 이번 학년 다른 학기</span>
+        <span class="cp 미응시 now">파란 밑줄 = 이번 학기</span><span class="cp 미응시 yr">검정 밑줄 = 이번 학년 다른 학기</span>${preN ? '<span class="cp 미응시 pre">노랑 = 예습</span>' : ''}
         <span>밑줄 없음 = 아래 학년(신호등에는 들어가지 않아요) · 「2/${R.times}」 = ${R.reach}점 이상 받은 횟수 · 🐢 = 시간이 많이 느림 · ★ = 최근에 푼 단계</span></div>`
     + '</div>';
 

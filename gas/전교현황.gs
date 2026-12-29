@@ -24,6 +24,8 @@
  *     - 이 학년 단계를 모두 통과했다면 아래 학년·학기를 이해한 것으로 봄 → 아래 학년 단계는 신호에 넣지 않음
  *     - 🔴 이 학년 단계 가운데 레드가 있음 / 🟠 그 밖 / ⚪ 단계 진단 기록 없음
  *     - 「이 학년 남은 단계」: 그린이 아닌 이 학년 단계, 「이 학년 레드 단계」: 레드인 이 학년 단계
+ *   예습 (2026-12-29): 아래 BOARD_PREVIEW — 정한 기간에 윗학년 단계를 「예습」으로 더함. 예습 단계도 모두 그린이어야 학생 신호 그린
+ *     예습 시작일부터 예습 단계를 푼 기록은 윗학년 단계여도 판정에 넣음. 기간이 끝나면 저절로 빠짐
  *   100칸 신호: 덧셈(9단계)·뺄셈(12단계)은 1학년 2학기((몇)+(몇)·(십몇)−(몇)을 배우는 때, 2026-12-23), 곱셈(3단계)은 2학년 2학기(곱셈구구를 배우는 때, 2026-12-23), 나눗셈(6단계)은 3학년 1학기 도달
  *               100칸 단계를 정답률(100칸기준 탭, 기본 95%) 이상, 목표시간(100칸기준 탭, 100칸 180초) 안에 풀면 통과 (2026-12-27, 그 전에는 반평균+30초). 풀었지만 못 넘으면 앰버
  *   구구단 신호: 2학년 2학기 도달. 단마다 최근 9문항이 모두 정답이면 그 단 통과, 2~9단 모두 통과면 🟢
@@ -78,6 +80,20 @@ var BOARD_REQ = [
   ['6학년 분수', 6, 1, 1, 5], ['6학년 분수', 6, 2, 6, 11],
   ['6학년 소수', 6, 1, 1, 7], ['6학년 소수', 6, 2, 8, 13]
 ];
+// 예습 단계: 이 기간에만 그 학년이 풀어야 할 단계에 윗학년 단계를 더함 (2026-12-29, 4학년 겨울방학)
+//   grade = 예습하는 학년, from~to = 기간(마지막 날 포함), req = [영역, 배우는 학년, 배우는 학기, 시작 단계, 끝 단계]
+var BOARD_PREVIEW = [
+  { grade: 4, from: '2026-12-29', to: '2027-02-28', req: [['혼합계산', 5, 1, 1, 5], ['5학년 분수', 5, 1, 1, 16]] }
+];
+/** 오늘(yyyy-MM-dd) 적용되는 예습 단계만: [[영역, 예습하는 학년, 배우는 학기, 시작, 끝, 배우는 학년, 시작일]] */
+function boardPreview_(today) {
+  var out = [];
+  BOARD_PREVIEW.forEach(function (p) {
+    if (!today || today < p.from || today > p.to) return;
+    p.req.forEach(function (q) { out.push([q[0], p.grade, q[2], q[3], q[4], q[1], p.from]); });
+  });
+  return out;
+}
 // 문항 수를 늘린 단계: '영역|단계' → 지금 문항 수. O·X가 이보다 적은 기록(늘리기 전 기록)은 판정에 넣지 않음
 var BOARD_QN = { '뺄셈|4': 10 };   // 2026-12-25: 5문제 → 10문제 (계산 5 + 빼는 수 □ 5)
 // 100칸: [계산, 판정에 쓰는 100칸 단계, 학년, 학기]
@@ -105,6 +121,7 @@ function 전교현황계산(e) {
     gugu: reportReadSheet_('구구단'),
     sem: boardSemester_(cfg, new Date()),
     from: boardFrom_(cfg['현황판_시작일'], tz),
+    preview: boardPreview_(Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')),
     reach: Number(cfg['현황판_통과점수']) || Number(cfg['보고서_도달기준']) || 80,
     times: Number(cfg['현황판_이해횟수']) || 3,
     amberScore: Number(cfg['현황판_앰버점수']) || 60,
@@ -278,7 +295,7 @@ function getSchoolBoard(auth, opts) {
         times: Number(cfg['현황판_이해횟수']) || 3, amber: Number(cfg['현황판_앰버점수']) || 60,
         ratio: Number(cfg['현황판_유창성비율']) || 130, minSec: cfg['현황판_유창성최소초'] === '' || cfg['현황판_유창성최소초'] == null ? 15 : Number(cfg['현황판_유창성최소초']) || 0, h100: String(cfg['현황판_100칸기준'] || '반평균+30'),
         guguN: Number(cfg['현황판_구구단문항']) || 9 },
-      req: BOARD_REQ, h100Req: BOARD_H100, guguReq: BOARD_GUGU,
+      req: BOARD_REQ, preview: boardPreview_(Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')), h100Req: BOARD_H100, guguReq: BOARD_GUGU,
       schoolName: cfg['학교명'] || '' };
   });
 }
@@ -357,13 +374,17 @@ function boardRanges_(list) {
 function boardT_(v) { var t = v instanceof Date ? v.getTime() : new Date(v).getTime(); return isNaN(t) ? 0 : t; }
 
 /**
- * o = { roster, results, h100, gugu (시트 값 2차원 배열), sem, from('yyyy-MM-dd' 또는 ''), reach, times, amberScore, ratio, minSec, h100Mode, h100Std, guguN, dayOf }
+ * o = { roster, results, h100, gugu (시트 값 2차원 배열), sem, preview(boardPreview_ 결과), from('yyyy-MM-dd' 또는 ''), reach, times, amberScore, ratio, minSec, h100Mode, h100Std, guguN, dayOf }
  * 돌려줌 { sem, rows: 전교현황 줄들, db: 전교현황_단계 줄들 }
  */
 function boardBuild_(o) {
   var reach = o.reach || 80, guguN = o.guguN || 9, SEM = o.sem || 1;
   var last = {};   // 학생 열쇠 → 마지막 학습 일시(밀리초)
   var from = o.from || '';
+  var preview = o.preview || [];
+  function isPreview(G, op, no, day) {   // 예습 시작일부터 푼 기록만 (그 전에 시험 삼아 푼 기록은 넣지 않음)
+    return preview.some(function (p) { return String(p[1]) === String(G) && p[0] === op && no >= p[3] && no <= p[4] && day >= p[6]; });
+  }
   /** 시작일 전 기록인가 (날짜를 못 읽은 기록도 시작일이 있으면 뺌) */
   function old(day) { return !!from && (!day || day < from); }
   function seen(k, t) { if (t && (!last[k] || t > last[k])) last[k] = t; }
@@ -381,9 +402,9 @@ function boardBuild_(o) {
       var no = parseInt(String(r[cLv]).split('단계')[0], 10), op = String(r[cOp]).trim(), sc = Number(r[cSc]);
       if (!no || !op || isNaN(sc)) continue;
       var G0 = normGrade_(r[cG]), C0 = String(r[cC]).trim();
-      // 자기 학년보다 높은 학년 단계(단계 코드 첫 숫자 = 학년, 예: 4134 → 4학년)를 푼 기록은 판정·반 평균에서 뺌
+      // 자기 학년보다 높은 학년 단계(단계 코드 첫 숫자 = 학년, 예: 4134 → 4학년)를 푼 기록은 판정·반 평균에서 뺌 (예습 단계는 넣음)
       var cg = String(r[cLv]).match(/\((\d)\d{3}\)/);
-      if (cg && Number(cg[1]) > (parseInt(G0, 10) || 9)) continue;
+      if (cg && Number(cg[1]) > (parseInt(G0, 10) || 9) && !isPreview(G0, op, no, o.dayOf(r[cAt]))) continue;
       var k = boardKey_(G0, C0, n), t = boardT_(r[cAt]), day = o.dayOf(r[cAt]), sec = Number(r[cSec]);
       seen(k, t);
       if (old(day)) continue;
@@ -517,12 +538,17 @@ function boardBuild_(o) {
           var A = byArea[q[0]] = byArea[q[0]] || { stages: [] };
           for (var s = q[3]; s <= q[4]; s++) { A.stages.push({ no: s, kind: kind, gs: q[1] * 10 + q[2] }); reqd[q[0] + '|' + s] = kind; }
         });
+        preview.forEach(function (p) {
+          if (p[1] !== Gn) return;
+          var A = byArea[p[0]] = byArea[p[0]] || { stages: [] };
+          for (var s = p[3]; s <= p[4]; s++) { A.stages.push({ no: s, kind: '예습', gs: p[5] * 10 + p[2] }); reqd[p[0] + '|' + s] = '예습'; }
+        });
         // 정해진 단계가 아니어도 푼 단계(아래 학년 다른 영역 등)는 상세에 보임
         solved.forEach(function (s) {
           if (reqd[s.op + '|' + s.no]) return;
           (byArea[s.op] = byArea[s.op] || { stages: [] }).stages.push({ no: s.no, kind: '그 밖' });
         });
-        var KIND_NO = { '아래 학년': 0, '이번 학년': 1, '이번 학기': 2, '그 밖': 3 };
+        var KIND_NO = { '아래 학년': 0, '이번 학년': 1, '이번 학기': 2, '그 밖': 3, '예습': 4 };
         Object.keys(byArea).forEach(function (an) {
           var A = byArea[an], touched = !!mine[an];
           A.stages.sort(function (a, b) { return a.no - b.no; });
@@ -530,7 +556,7 @@ function boardBuild_(o) {
           var out = { area: an, s: [] };
           A.stages.forEach(function (x) {
             var z = info[an + '|' + x.no], state = z ? z.color : '미응시';
-            if (x.kind === '이번 학년' || x.kind === '이번 학기') {
+            if (x.kind === '이번 학년' || x.kind === '이번 학기' || x.kind === '예습') {
               gradeAll++;
               if (state === BOARD_GREEN) gradeGreen++;
               else todo.push([an, x.no]);

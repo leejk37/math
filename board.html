@@ -118,6 +118,9 @@
   /* 단계 아래 굵은 밑줄: 이번 학기 = 파랑, 이번 학년 다른 학기 = 검정 (2026-12-20) */
   .cp.now { box-shadow: 0 5px 0 #1d4ed8; }
   .cp.yr { box-shadow: 0 5px 0 #1f2937; }   /* 검정: 빨강·주황·초록·파랑 어느 칸과도 겹쳐 보이지 않게 */
+  /* 예습 단계 = 노란 밑줄, 아직 안 푼 예습 단계는 칸도 노랑 (2026-12-29) */
+  .cp.pre { box-shadow: 0 5px 0 #facc15; }
+  .cp.pre.미응시 { background: #fef08a; color: #713f12; border-color: #facc15; }
   /* 학년·학기가 바뀌는 곳, 분수 ↔ 소수가 바뀌는 곳: 단계 사이 여백의 2배 + 세로줄 */
   .dv { flex: none; align-self: stretch; width: 2px; background: #94a3b8; margin: 0 4px; border-radius: 1px; }
   .sep { flex: none; align-self: stretch; width: 2px; background: #94a3b8; margin: 0 4px; border-radius: 1px; }
@@ -160,7 +163,7 @@
 </header>
 <div class="legend hidden" id="legend">
   <div><b class="lt">큰 불 · 단계 진단</b>
-    <span><i class="dl" style="background:var(--green)"></i>이 학년 단계를 모두 통과</span>
+    <span><i class="dl" style="background:var(--green)"></i>이 학년 단계(예습 포함)를 모두 통과</span>
     <span><i class="dl" style="background:var(--amber)"></i>아직 통과 못 한 단계가 있음</span>
     <span><i class="dl" style="background:var(--red)"></i>보충이 필요한 단계가 있음</span>
     <span><i class="dl" style="border:1.5px solid var(--gray)"></i>기록 없음</span>
@@ -196,7 +199,7 @@ const withSem = (list, render, area) => {
 // 한 단계를 쉬운 말로 풀어 줌 — 전교 현황판 말풍선·내 신호등 설명 상자가 같이 씀 (2026-12-20)
 // x = [단계, 구분, 색, 80점 이상 횟수, 최근 5회 평균, 내 잘 푼 시간, 반 평균 시간, 시도, 최근, 느림 기준 시간]
 const LAMP_KO = { 그린: '🟢 초록불', 앰버: '🟠 주황불', 레드: '🔴 빨간불', 미응시: '⚪ 아직 안 풂' };
-const KIND_KO = ['아래 학년 단계 (신호등에는 안 들어가요)', '이번 학년 단계', '이번 학기 단계', '그 밖의 단계'];
+const KIND_KO = ['아래 학년 단계 (신호등에는 안 들어가요)', '이번 학년 단계', '이번 학기 단계', '그 밖의 단계', '예습 단계 (다음 학년에 배울 내용이에요)'];
 function explainLines(x, area) {
   const R = data.rules;
   const head = `${area} ${x[0]}단계 — ${LAMP_KO[x[2]] || x[2]}`;
@@ -325,15 +328,16 @@ const lampOf = (s, v) => {
   const ls = LAMPS.map((k) => s[k] || '기록없음');
   return ls.includes('레드') ? '레드' : ls.includes('앰버') ? '앰버' : ls.includes('그린') ? '그린' : ls.includes('기록없음') ? '기록없음' : '해당없음';
 };
-// 단계 구분: 0 아래 학년 · 1 이번 학년(다른 학기) · 2 이번 학기 · 3 그 밖
-const KIND = ['아래 학년', '이번 학년', '이번 학기', '그 밖'];
+// 단계 구분: 0 아래 학년 · 1 이번 학년(다른 학기) · 2 이번 학기 · 3 그 밖 · 4 예습
+const KIND = ['아래 학년', '이번 학년', '이번 학기', '그 밖', '예습'];
 // 학년마다 도달해야 할 단계 수(1학기·2학기) — 서버 BOARD_REQ([영역, 학년, 학기, 시작, 끝])로 셈. 단계를 바꾸면 저절로 따라 바뀜 (2026-12-23)
 const reqCount = (g) => {
   const n = [0, 0];
   (data.req || []).forEach((q) => { if (String(q[1]) === String(g)) n[q[2] - 1] += q[4] - q[3] + 1; });
-  return { all: n[0] + n[1], s1: n[0], s2: n[1] };
+  const pre = (data.preview || []).reduce((t, q) => t + (String(q[1]) === String(g) ? q[4] - q[3] + 1 : 0), 0);   // 예습 단계
+  return { all: n[0] + n[1] + pre, s1: n[0], s2: n[1], pre };
 };
-const todoCount = (s) => ((s.d && s.d.a) || []).reduce((t, a) => t + a.s.filter((x) => (x[1] === 1 || x[1] === 2) && x[2] !== '그린').length, 0);
+const todoCount = (s) => ((s.d && s.d.a) || []).reduce((t, a) => t + a.s.filter((x) => (x[1] === 1 || x[1] === 2 || x[1] === 4) && x[2] !== '그린').length, 0);
 // 화면을 내려도 학년별 요약이 위에 남게 함. 좁은 화면에서는 메뉴가 높아서 요약 줄만 남김 (2026-12-27)
 function stickSum() {
   const hd = document.querySelector('header'), narrow = window.matchMedia('(max-width: 800px)').matches;
@@ -359,7 +363,7 @@ function draw() {
   Object.keys(by).sort((a, b) => a - b).forEach((g) => {
     const all = Object.values(by[g]).flat();
     const rq = reqCount(g);
-    sum += `<span><b>${esc(g)}학년</b> ${all.length}명${rq.all ? ` <span class="rq" title="${esc(g)}학년이 도달해야 할 단계 진단 ${rq.all}개 (1학기 ${rq.s1}개, 2학기 ${rq.s2}개)">${rq.all}단계</span>` : ''}</span>`;   // 신호 수는 각 반 카드에서 보임 (2026-12-27)
+    sum += `<span><b>${esc(g)}학년</b> ${all.length}명${rq.all ? ` <span class="rq" title="${esc(g)}학년이 도달해야 할 단계 진단 ${rq.all}개 (1학기 ${rq.s1}개, 2학기 ${rq.s2}개${rq.pre ? `, 예습 ${rq.pre}개` : ''})">${rq.all}단계</span>${rq.pre ? ` <span style="color:#facc15">(예습 ${rq.pre})</span>` : ''}` : ''}</span>`;   // 신호 수는 각 반 카드에서 보임 (2026-12-27)
     Object.keys(by[g]).sort(clsOrder).forEach((cls) => {
       const list = by[g][cls], cc = count(list);
       const cols = g === '1' ? 1 : 2, rows = Math.ceil(list.length / cols);
@@ -396,24 +400,24 @@ function openStudent(key) {
   let h = `<div class="sum">
     <div><b>최근에 푼 3개 단계</b>${((d.r) || []).map((x) => `${esc(x[0])} ${x[1]}단계 ${x[2] === '그린' ? '🟢' : x[2] === '레드' ? '🔴' : '🟠'}`).join(' · ') || '없음'}</div>
     <div><b>이 학년 레드 단계</b>${esc(s.gap) || '없음'}</div>
-    <div><b>이 학년 남은 단계</b>${esc(s.todo) || '없음'} <span style="color:#98a2b3;font-size:12px">(그린이 아닌 이 학년 1·2학기 단계 — 모두 그린이면 단계 진단 그린)</span></div>
+    <div><b>이 학년 남은 단계</b>${esc(s.todo) || '없음'} <span style="color:#98a2b3;font-size:12px">(그린이 아닌 이 학년 1·2학기 단계와 예습 단계 — 모두 그린이면 단계 진단 그린)</span></div>
     <div><b>미진단 영역</b>${esc(s.none) || '없음'} <span style="color:#98a2b3;font-size:12px">(기록이 하나도 없는 앞 학기 영역 — 신호에는 넣지 않음)</span></div>
     <div><b>마지막 학습일</b>${esc(s.last) || '-'}</div></div>`;
 
   const R = data.rules;
   h += `<h4>📘 단계 진단 <span style="font-weight:400;font-size:12px;color:#667085">그린 = ${R.reach}점 이상 ${R.times}번 · 레드 = 최근 5번 평균 ${R.amber}점 미만 · 잘 푼 시간이 반평균의 ${R.ratio}%(적어도 +${R.minSec}초)보다 느리면 한 칸 내림 · 칸에 마우스를 올리면 자세히</span></h4>`;
   (d.a || []).forEach((a) => {
-    const kinds = [0, 1, 2, 3].map((k) => a.s.filter((x) => x[1] === k)).filter((l) => l.length);
+    const kinds = [0, 1, 2, 4, 3].map((k) => a.s.filter((x) => x[1] === k)).filter((l) => l.length);
     const one = (x) => {
       // x = [단계, 구분(0 아래 학년·1 이번 학년·2 이번 학기·3 그 밖), 색, 80점 이상 횟수, 최근 5회 평균, 내 잘 푼 시간, 반 평균 시간, 시도, 최근 3단계, 느림 기준 시간]
       const tip = explainLines(x, a.area).join('\n');
       const slow = x[7] && x[5] != null && x[9] != null && x[5] > x[9];
-      return chip(x[0] + (x[7] ? ` <small>${x[3]}/${R.times}</small>` : '') + (slow ? '🐢' : '') + (x[8] ? '★' : ''), x[2], tip, (x[1] === 2 ? 'now' : x[1] === 1 ? 'yr' : '') + ' ' + gapCls(a.area, x[0]));
+      return chip(x[0] + (x[7] ? ` <small>${x[3]}/${R.times}</small>` : '') + (slow ? '🐢' : '') + (x[8] ? '★' : ''), x[2], tip, (x[1] === 2 ? 'now' : x[1] === 1 ? 'yr' : x[1] === 4 ? 'pre' : '') + ' ' + gapCls(a.area, x[0]));
     };
     h += `<div class="ar"><div class="an">${esc(a.area)}</div><div class="chips">${kinds.map((l) => withSem(l, one, a.area)).join('<span class="sep"></span>')}</div></div>`;
   });
   if (!(d.a || []).length) h += '<div style="color:#667085">이 학년에 정해진 단계가 없습니다.</div>';
-  h += `<div class="key">${chip('그린', '그린', '')}${chip('앰버', '앰버', '')}${chip('레드', '레드', '')}${chip('안 풂', '미응시', '')}${chip('파란 밑줄 = 이번 학기', '미응시', '', 'now')}${chip('검정 밑줄 = 이번 학년 다른 학기', '미응시', '', 'yr')}<span>테두리 없음 = 아래 학년(신호에 넣지 않음) · 숫자 옆 「2/3」 = ${R.reach}점 이상 횟수 · 🐢 = 잘 푼 시간이 반평균의 ${R.ratio}%보다 느림 · ★ = 최근에 푼 3개 단계 · 세로줄 = 학년·학기(또는 분수·소수)가 바뀌는 곳</span></div>`;
+  h += `<div class="key">${chip('그린', '그린', '')}${chip('앰버', '앰버', '')}${chip('레드', '레드', '')}${chip('안 풂', '미응시', '')}${chip('파란 밑줄 = 이번 학기', '미응시', '', 'now')}${chip('검정 밑줄 = 이번 학년 다른 학기', '미응시', '', 'yr')}${(d.a || []).some((a) => a.s.some((x) => x[1] === 4)) ? chip('노랑 = 예습', '미응시', '', 'pre') : ''}<span>테두리 없음 = 아래 학년(신호에 넣지 않음) · 숫자 옆 「2/3」 = ${R.reach}점 이상 횟수 · 🐢 = 잘 푼 시간이 반평균의 ${R.ratio}%보다 느림 · ★ = 최근에 푼 3개 단계 · 세로줄 = 학년·학기(또는 분수·소수)가 바뀌는 곳</span></div>`;
 
   h += `<h4>💯 100칸 계산 <span style="font-weight:400;font-size:12px;color:#667085">기준: ${/^반평균/.test(data.rules.h100) ? esc(data.rules.h100) + '초' : '아래 기준 시간'} 안, 정답률 95% 이상</span></h4>`;
   if (d.h && d.h.length) {
