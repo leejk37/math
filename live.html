@@ -285,6 +285,14 @@
   .wki .opt.ok::before { content: '정답 '; font-size: .75em; font-weight: 700; }
   .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
   .wkgrid.frac .wki { font-size: 15px; }
+  /* 혼합계산 (2026-12-31): 학생 화면처럼 기호 아래에 순서 칸(보라), 그 아래 줄에 ①②③ 계산 값 */
+  .wki .mixex { display: flex; align-items: flex-start; justify-content: center; white-space: nowrap; font-size: 1.15em; line-height: 1.5; color: var(--ink); }
+  .wki .mixex .mo { display: inline-flex; flex-direction: column; align-items: center; min-width: 1.6em; }
+  .wki .mixex .in { font-size: .72em; line-height: 1.35; min-width: 20px; padding: 0 3px; }
+  .wki .mixex .in:not(.err):not(.root) { color: #7c3aed; border-color: #c4b5fd; background: #faf5ff; }
+  .wki .mixst { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 5px; margin-top: 5px; }
+  .wki .mixst > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .wki .mixst .ar { color: #98a2b3; }
   .wkgrid.frac .wki .ln + .ln { margin-top: 4px; }
   .wcol .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .wcol .wkgrid.frac .wki { font-size: 13px; }
@@ -1249,7 +1257,36 @@ function picHtml(s) {
   picCache.set(s, html);
   return html;
 }
-function drawSnap(g, errs, rk) {
+// 혼합계산(5111~5115) 풀이를 학생이 본 문제 모양 그대로: 식 / 기호 아래 순서 칸 / ①②③ 계산 값 (2026-12-31)
+//   학생 화면은 「16, ÷, [순서 칸], 8 …, ①, [값], → …」 차례로 보내므로 기호 바로 뒤의 칸을 기호 아래로 내림 (예전 기록에도 적용)
+//   이 모양이 아니면(2026-12-22 전의 고르기 문제 등) null → 원래 방식으로 그림
+function mixCalcHtml(toks, tok) {
+  const cut = toks.findIndex((t) => !t[1] && String(t[0]).trim() === '①');
+  if (cut < 1) return null;
+  const ex = [], isOp = (t) => !t[1] && /^[+−×÷]$/.test(String(t[0]).trim());
+  let ops = 0;
+  for (let i = 0; i < cut; i++) {
+    const t = toks[i];
+    if (isOp(t)) {
+      const box = toks[i + 1];
+      if (i + 1 >= cut || !box || !(box[1] & 4)) return null;
+      ex.push(`<span class="mo">${tok(t)}${tok(box)}</span>`); ops++; i++;
+    } else if (!t[1] && /^(\d+|[()])$/.test(String(t[0]).trim())) ex.push(tok(t));
+    else return null;
+  }
+  if (!ops) return null;
+  const st = [];
+  toks.slice(cut).forEach((t) => {
+    if (t[1] & 128) return;
+    const s = String(t[0]).trim();
+    if (!t[1] && s === '→') { st.push(['<span class="ar">→</span>']); return; }
+    if (!t[1] && /^[①-⑨]$/.test(s) && st.length && st[st.length - 1].length > 1) st.push([]);
+    if (!st.length) st.push([]);
+    st[st.length - 1].push(tok(t));
+  });
+  return `<div class="wki"><div class="mixex">${ex.join('')}</div><div class="mixst">${st.map((x) => `<span>${x.join('')}</span>`).join('')}</div></div>`;
+}
+function drawSnap(g, errs, rk, op) {
   const mark = (key) => (key && errs[key] ? (rk.has(key) ? ' root' : ' err') : '');
   // 칸 표시: 1 가로 실선 · 2 나눗셈 괄호 · 4 학생이 쓰는 칸 · 8 받아올림·받아내림 칸 · 16 빌려준 자리 사선 · 1024 곱 줄의 자릿값 0 칸(점선, 학생이 씀)
   const table = (rows) => `<table class="wkg">${(rows || []).map((tr) => `<tr>${tr.map((c) => {
@@ -1268,6 +1305,7 @@ function drawSnap(g, errs, rk) {
       : (t[1] & 4096) ? `<span class="opt${t[1] & 8192 ? ' ok' : ''}" title="${t[1] & 8192 ? '정답' : '고르지 않은 보기'}">${esc(t[0])}</span>`   // 고르기 보기 (2026-12-20)
       : (t[1] & 4) ? `<span class="in${mark(t[2])}" title="${esc(t[2] && errs[t[2]] ? errs[t[2]] + ' 오류' : '')}">${esc(t[0]) || '&nbsp;'}</span>`
       : `<span>${esc(t[0])}</span>`;
+    if (op === '혼합계산') { const m = mixCalcHtml(g.toks || [], tok); if (m) return m; }
     // 풀이 줄 이름(512, 예: '1. 십의 자리 몫')은 바로 다음 식과 한 줄로: '1. 십의 자리 몫 : 47 × 1 0 = 470' (2026-12-08)
     //   예전 화면이 보낸 '… 몫 구하기'는 '… 몫'으로 줄여 보여 줌
     const ls = lines.filter((l) => l.length), html = [];
@@ -1288,7 +1326,7 @@ function workHtml(num, compact, picked) {
   if (!w) return compact ? '<div class="wcol-none">아직 풀이가 없습니다.</div>' : '';
   const ps = Object.entries(w.p || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
   // 분수·소수 영역(문장 문제·고르기 문제 포함)이거나 분수가 들어 있는 풀이면 카드를 넓게 (.wkgrid.frac)
-  let isFrac = /분수|소수/.test(String(w.op || ''));
+  let isFrac = /분수|소수|혼합계산/.test(String(w.op || ''));
   const cards = ps.map(([q, pr]) => {
     let g = {}, e = {};
     try { g = normSnap(JSON.parse(pr.g || '{}')); } catch (x) { /* 빈 칸 */ }
@@ -1298,7 +1336,7 @@ function workHtml(num, compact, picked) {
     if (g && g.t === 2 && JSON.stringify(g.toks || []).includes(',256,')) isFrac = true;
     // 풀이 줄 이름(512)이 있는 카드(나눗셈 10~13단계 문제 5)는 두 칸 너비로 — 식이 중간에서 꺾이지 않게
     const wide = g && g.t === 2 && (g.toks || []).some((t) => t[1] & 512);
-    return `<div class="wkc${pr.r ? ' bad' : ''}${wide ? ' wide' : ''}"><div class="wkt">문제 ${Number(q) + 1} ${showX ? `<span>${esc(pr.x || '')}</span>` : ''}${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []))}</div>`;
+    return `<div class="wkc${pr.r ? ' bad' : ''}${wide ? ' wide' : ''}"><div class="wkt">문제 ${Number(q) + 1} ${showX ? `<span>${esc(pr.x || '')}</span>` : ''}${pr.r ? `<b class="wkr">원인: ${esc(pr.r)}</b>` : ''}</div>${drawSnap(g, e.e || {}, new Set(e.k || []), w.op)}</div>`;
   }).join('');
   const after = picked ? null : laterAttempt(num, w);
   const state = w.done ? '제출함' : after ? '제출 안 하고 그만둠' : '풀이 중';
