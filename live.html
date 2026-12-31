@@ -290,9 +290,8 @@
   .wki .mixex .mo { display: inline-flex; flex-direction: column; align-items: center; min-width: 1.6em; }
   .wki .mixex .in { font-size: .72em; line-height: 1.35; min-width: 20px; padding: 0 3px; }
   .wki .mixex .in:not(.err):not(.root) { color: #7c3aed; border-color: #c4b5fd; background: #faf5ff; }
-  .wki .mixst { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 5px; margin-top: 5px; }
+  .wki .mixst { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin-top: 5px; }
   .wki .mixst > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-  .wki .mixst .ar { color: #98a2b3; }
   .wkgrid.frac .wki .ln + .ln { margin-top: 4px; }
   .wcol .wkgrid.frac { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .wcol .wkgrid.frac .wki { font-size: 13px; }
@@ -1279,8 +1278,8 @@ function mixCalcHtml(toks, tok) {
   toks.slice(cut).forEach((t) => {
     if (t[1] & 128) return;
     const s = String(t[0]).trim();
-    if (!t[1] && s === '→') { st.push(['<span class="ar">→</span>']); return; }
-    if (!t[1] && /^[①-⑨]$/.test(s) && st.length && st[st.length - 1].length > 1) st.push([]);
+    if (!t[1] && (s === '→' || s === '(답)')) return;   // 한 줄에 들어오게 화살표·「(답)」은 뺌 (마지막 번호가 답)
+    if (!t[1] && /^[①-⑨]$/.test(s) && st.length) st.push([]);
     if (!st.length) st.push([]);
     st[st.length - 1].push(tok(t));
   });
