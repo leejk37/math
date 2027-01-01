@@ -53,8 +53,42 @@ var H100_BIG_FROM = '2026-12-26';
 var H100_180_FROM = '2026-12-28';
 var H100_OLD_TARGET = 200;
 
-/** 그 날짜에 맞는 100칸 통과 시간(초) */
-function hundredTargetOn_(st, day) {
+// 학급별 100칸 통과 시간 (2027-01-01, 4학년 해반만): [이 날부터, 통과 시간(초)] — 날짜가 되면 저절로 바뀜
+//   네 연산의 100칸에만 적용. 여기에 없는 학급, 첫 날짜 전, until 다음 날부터는 '100칸기준' 탭의 시간(180초)
+//   포인트는 푼 날의 시간으로, 전교 현황판·내 신호등은 오늘의 시간으로 판정
+//   ★ 고칠 때는 config.js의 H100_CLASS_CUTS도 똑같이 고칠 것 (실시간 현황판 과제 보내기·전교 현황판 안내 글이 씀)
+var H100_CLASS_CUTS = [
+  { grade: '4', cls: '해반', until: '2027-02-28', steps: [
+    ['2027-01-01', 175], ['2027-01-10', 170], ['2027-01-20', 165],
+    ['2027-01-30', 160], ['2027-02-10', 155], ['2027-02-20', 150]
+  ] }
+];
+
+/** 그 학급의 그 날짜 100칸 통과 시간(초). 따로 정한 것이 없으면 null */
+function hundredClassCut_(grade, classNum, day) {
+  var g = String(grade == null ? '' : grade).replace(/[^0-9]/g, ''), c = String(classNum == null ? '' : classNum).trim().replace(/반$/, ''), v = null;
+  H100_CLASS_CUTS.forEach(function (r) {
+    if (r.grade !== g || r.cls.replace(/반$/, '') !== c || !day || day > r.until) return;
+    r.steps.forEach(function (s) { if (day >= s[0]) v = s[1]; });
+  });
+  return v;
+}
+
+/** 오늘 날짜 'yyyy-MM-dd' */
+function hundredToday_() { return Utilities.formatDate(new Date(), getTimeZone_(), 'yyyy-MM-dd'); }
+
+/** 단계 기준을 복사해 이 학급의 오늘 통과 시간을 넣음 (화면에 보여 줄 값) */
+function hundredStageFor_(st, grade, classNum, day) {
+  var x = {};
+  Object.keys(st).forEach(function (k) { x[k] = st[k]; });
+  x.target = hundredTargetOn_(st, day, grade, classNum);
+  return x;
+}
+
+/** 그 날짜(와 학급)에 맞는 100칸 통과 시간(초) */
+function hundredTargetOn_(st, day, grade, classNum) {
+  var cut = st.cells === 100 ? hundredClassCut_(grade, classNum, day) : null;
+  if (cut) return cut;
   return st.cells === 100 && day < H100_180_FROM ? Math.max(st.target, H100_OLD_TARGET) : st.target;
 }
 
@@ -105,7 +139,9 @@ function getHundredStatus(grade, classNum, num, level) {
   if (!st) return { status: 'error', message: '알 수 없는 단계입니다: ' + level };
   var me = hundredForStudent_(grade, classNum, num);
   var s = (me && me.stages[st.name]) || null;
-  return { status: 'success', stage: st, mine: s, stages: hundredStages_().list };
+  var today = hundredToday_();
+  return { status: 'success', stage: hundredStageFor_(st, grade, classNum, today), mine: s,
+    stages: hundredStages_().list.map(function (x) { return hundredStageFor_(x, grade, classNum, today); }) };
 }
 
 /** 100칸 계산 결과 저장 — 저장 뒤 이번에 받은 포인트를 돌려줌 */
@@ -136,7 +172,7 @@ function submitHundred(data) {
     return now.getTime();
   });
 
-  var out = { status: 'success', score: score, seconds: sec, saved: savedAt !== null, earned: [], stage: st };
+  var out = { status: 'success', score: score, seconds: sec, saved: savedAt !== null, earned: [], stage: hundredStageFor_(st, data.grade, data.classNum, hundredToday_()) };
   try {
     var me = hundredForStudent_(data.grade, data.classNum, num);
     if (me) {
@@ -168,7 +204,7 @@ function hundredBuild_(o) {
   var nIdx = colIdx_(h, '이름', 4), lvIdx = colIdx_(h, '단계', 5), totIdx = colIdx_(h, '칸수', 7), okIdx = colIdx_(h, '정답수', 8);
   var scIdx = colIdx_(h, '점수', 9), secIdx = colIdx_(h, '소요시간(초)', 10);
   var G = normGrade_(o.grade), C = String(o.classNum).trim(), only = o.onlyNum != null ? String(o.onlyNum).trim() : null;
-  var from = o.from || '', cap = o.dailyCap || 3;
+  var from = o.from || '', cap = o.dailyCap || 3, today = o.today || o.dayOf(new Date());   // today: 화면에 보일 지금 통과 시간용
   function base(kind) { return o.rules[kind] ? o.rules[kind].pts : 0; }
 
   var by = {};
@@ -207,7 +243,7 @@ function hundredBuild_(o) {
         sum += z.score;
         var ok = z.score >= st.rate;          // 점수 기준(도달정답률) 통과
         var pt = hundredPointOk_(st, G, z.day);   // 2026-12-26부터 25·50칸은 포인트에서 뺌
-        var pass = pt && ok && z.sec <= hundredTargetOn_(st, z.day);  // 점수 + 시간 기준 모두 통과
+        var pass = pt && ok && z.sec <= hundredTargetOn_(st, z.day, G, C);  // 점수 + 시간 기준 모두 통과
         if (pass) {
           if (!reached) { reached = z.day; counts.h100reach++; }
           // 통과: 풀 때마다, 같은 단계는 하루 cap(기본 3)번까지
@@ -235,7 +271,7 @@ function hundredBuild_(o) {
         if (z.score > bestScore) bestScore = z.score;
       });
       stages[lv] = {
-        name: st.name, no: st.no, op: st.op, cells: st.cells, target: st.target, rate: st.rate, weight: st.weight,
+        name: st.name, no: st.no, op: st.op, cells: st.cells, target: hundredTargetOn_(st, today, G, C), rate: st.rate, weight: st.weight,
         tries: a.length, avgScore: Math.round(sum / a.length), bestScore: bestScore, bestTime: best,
         lastScore: a[a.length - 1].score, lastTime: a[a.length - 1].sec,
         baseAvg: baseAvg, baseNeed: baseAvg ? 0 : H100_BASE_TRIES - a.length,

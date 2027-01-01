@@ -169,7 +169,7 @@
     <span><i class="dl" style="border:1.5px solid var(--gray)"></i>기록 없음</span>
     <span class="nt">한 단계 통과 = 80점 이상 3번 + 반평균과 비슷한 시간</span></div>
   <div><b class="lt">작은 불 · 100칸 계산</b>
-    <span><i class="dl sm" style="background:var(--green)"></i>180초 안에 통과</span>
+    <span><i class="dl sm" style="background:var(--green)"></i>180초 안에 통과<span id="h100Cut"></span></span>
     <span><i class="dl sm" style="background:var(--amber)"></i>풀었지만 통과 못 함</span>
     <span><i class="dl sm" style="background:#2a3654"></i>아직 안 풂</span>
     <span class="nt">왼쪽부터 덧셈·뺄셈·곱셈·나눗셈 (1학년은 덧셈·뺄셈 25칸 60초, 2학년은 곱셈까지)</span></div>
@@ -220,6 +220,12 @@ function explainLines(x, area) {
 const GAP_BEFORE = { '3학년 분수·소수': [7, 10], '4학년 분수·소수': [8] };
 const gapCls = () => '';   // (예전 여백 — 이제 세로줄로 대신함)
 const $ = (id) => document.getElementById(id);
+// 작은 불 안내: 학급별로 따로 정한 100칸 통과 시간 (config.js의 H100_CLASS_CUTS, 2027-01-01)
+(() => {
+  const t = (window.H100_CLASS_CUTS || []).map((r) => [r, window.h100ClassCut(r.grade, r.cls, window.liveToday())]).filter((x) => x[1])
+    .map(([r, v]) => `${r.grade}학년 ${r.cls} ${v}초`).join(', ');
+  if (t) $('h100Cut').textContent = ` (${t})`;
+})();
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get(k, d) { try { const v = localStorage.getItem('board_' + k); return v == null ? d : v; } catch (e) { return d; } },

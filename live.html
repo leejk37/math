@@ -1894,7 +1894,13 @@ function guAccuracyItem(n) {
 // 100칸 계산의 통과 시간(초)은 반평균과 상관없이 고정 (2026-12-27: 모든 학년 100칸 180초, 1학년 25칸 60초)
 // 포인트·전교 현황판은 시트 '100칸기준' 탭을 씀 — 그 탭의 시간을 바꾸면 여기도 함께 고칠 것
 const H100_PASS = { 25: 60, 50: 120, 100: 180 };
-const h100Pass = (op, stage) => op === '100칸 계산' ? H100_PASS[(String(stage).match(/(\d+)칸/) || [])[1]] || 0 : 0;
+// 학급별로 따로 정한 시간(4학년 해반, config.js의 H100_CLASS_CUTS)이 있으면 보고 있는 날짜의 그 시간 (2027-01-01)
+const h100Pass = (op, stage) => {
+  if (op !== '100칸 계산') return 0;
+  const n = (String(stage).match(/(\d+)칸/) || [])[1];
+  const cut = n === '100' && window.h100ClassCut ? window.h100ClassCut($('grade').value, $('classNum').value, $('day').value) : 0;
+  return cut || H100_PASS[n] || 0;
+};
 function slowCandidates(gapSec, minN) {
   const groups = {};   // 영역|단계 -> { op, stage, by: { 번호: 최근 기록 } }  (구구단은 정확성으로 따로)
   Object.keys(data).filter((n) => String(n) !== '0').forEach((n) => attemptsOf(n).forEach((r) => {
@@ -2068,7 +2074,7 @@ function renderTasks() {
       ${first ? `<td${span}>${st}</td>` : ''}</tr>`;
   }).join('');
   $('modal').innerHTML = `<h3>📧 과제 보내기 <small style="color:var(--sub);font-weight:500">${esc($('grade').value)}학년 ${esc($('classNum').value)} · ${esc($('day').value)}</small></h3>
-    <div class="taskopt">통과 기준 — 100칸 계산: 180초(1학년 25칸은 60초) 안 · 구구단: 정확도 100% · 그 밖의 단계: 반평균 + <input type="number" id="tGap" min="5" max="600" value="${s.gapSec}">초 안,
+    <div class="taskopt">통과 기준 — 100칸 계산: ${h100Pass('100칸 계산', '100칸')}초(1학년 25칸은 60초) 안 · 구구단: 정확도 100% · 그 밖의 단계: 반평균 + <input type="number" id="tGap" min="5" max="600" value="${s.gapSec}">초 안,
       그 단계를 <input type="number" id="tMinN" min="1" max="40" value="${s.minN}">명 이상 풀었을 때 <button id="tRefind">다시 찾기</button></div>
     ${s.items.length ? `<table class="tasklist"><thead><tr><th></th><th>학생</th><th>영역·단계</th><th>걸린 시간 / 통과 기준 · 넘은 시간</th><th>메일 (학생당 하루 1통)</th></tr></thead>
       <tbody id="taskRows">${rows}</tbody></table>` : '<div class="taskmsg">조건에 맞는 학생이 없습니다. 👍</div>'}

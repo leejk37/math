@@ -112,7 +112,7 @@ function 전교현황계산(e) {
   var cnt = boardCounts_();   // 읽기 전에 셈 → 계산하는 동안 들어온 기록은 다음 번에 새 기록으로 잡힘
   boardEnsureConfig_();
   var cfg = getConfig(), tz = getTimeZone_();
-  var std = {};
+  var std = {}, today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   try { std = hundredStages_().map; } catch (e) { /* 백칸.gs가 없으면 기본값 */ }
   var out = boardBuild_({
     roster: boardExclude_(getStudentList(), cfg['현황판_제외학급']),
@@ -128,6 +128,7 @@ function 전교현황계산(e) {
     ratio: Number(cfg['현황판_유창성비율']) || 130, minSec: cfg['현황판_유창성최소초'] === '' || cfg['현황판_유창성최소초'] == null ? 15 : Number(cfg['현황판_유창성최소초']) || 0,
     h100Mode: String(cfg['현황판_100칸기준'] || '반평균+30').trim(),
     h100Std: std,
+    h100Cut: typeof hundredClassCut_ === 'function' ? function (g, c) { return hundredClassCut_(g, c, today); } : null,   // 학급별 100칸 통과 시간 (백칸.gs, 2027-01-01)
     guguN: Number(cfg['현황판_구구단문항']) || 9,
     dayOf: function (d) {
       var t = d instanceof Date ? d : new Date(d);
@@ -584,6 +585,8 @@ function boardBuild_(o) {
           var rate = Number(std.rate) || 95;
           var avg = clsSec[G + '|' + C + '|' + stgName];
           var limit = useAvg ? (avg != null ? Math.round(avg + plus) : null) : (Number(std.target) || null);
+          var cut = o.h100Cut && /100칸/.test(stgName) ? o.h100Cut(G, C) : null;   // 학급별로 따로 정한 시간이 있으면 그 시간 (4학년 해반, 날짜마다 저절로 바뀜)
+          if (cut) limit = cut;
           var list = hs[stgName] || [];
           var tried = Object.keys(hs).some(function (sn) { return (hs[sn][0] || {}).op === q[0]; });
           var best = null;

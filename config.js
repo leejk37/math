@@ -29,3 +29,23 @@ window.APP_CONFIG = {
   // 예) { '4': 'div' } → 4학년 모두 나눗셈,  { '4-2': 'div' } → 4학년 2반만 나눗셈
   DEFAULT_SCREEN: { '4': 'div' }
 };
+
+/*
+ * 학급별 100칸 통과 시간 (2027-01-01): [이 날부터, 통과 시간(초)] — 날짜가 되면 저절로 바뀝니다. 적지 않은 학급은 180초.
+ * until 다음 날부터는 다시 180초(새 학년). ★ gas/백칸.gs의 H100_CLASS_CUTS와 똑같이 적어야 합니다.
+ */
+window.H100_CLASS_CUTS = [
+  { grade: '4', cls: '해반', until: '2027-02-28', steps: [
+    ['2027-01-01', 175], ['2027-01-10', 170], ['2027-01-20', 165],
+    ['2027-01-30', 160], ['2027-02-10', 155], ['2027-02-20', 150]
+  ] }
+];
+// 그 학급의 그 날짜(yyyy-MM-dd) 통과 시간(초). 따로 정한 것이 없으면 0
+window.h100ClassCut = function (grade, cls, day) {
+  var g = String(grade || '').replace(/[^0-9]/g, ''), c = String(cls || '').trim().replace(/반$/, ''), v = 0;
+  window.H100_CLASS_CUTS.forEach(function (r) {
+    if (r.grade !== g || r.cls.replace(/반$/, '') !== c || !day || day > r.until) return;
+    r.steps.forEach(function (s) { if (day >= s[0]) v = s[1]; });
+  });
+  return v;
+};
